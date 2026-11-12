@@ -1,0 +1,146 @@
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/jetbrains-mono';
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, monospace;
+
+  --color-ink-950: #070c17;
+  --color-ink-900: #0b1220;
+  --color-ink-850: #0e1627;
+  --color-ink-800: #121c31;
+  --color-ink-700: #1a2742;
+  --color-ink-600: #263655;
+  --color-ink-500: #3a4d72;
+  --color-mist-400: #8a99b5;
+  --color-mist-300: #aab6cc;
+  --color-mist-100: #e6edf7;
+
+  --color-tide-300: #8ff5e3;
+  --color-tide-400: #5eead4;
+  --color-tide-500: #2dd4bf;
+  --color-tide-700: #0f766e;
+  --color-brass-300: #fbd38d;
+  --color-brass-400: #f5b84b;
+  --color-brass-500: #e39a1c;
+  --color-iris-300: #c7d2fe;
+  --color-iris-400: #a5b4fc;
+  --color-orchid-400: #d8b4fe;
+  --color-coral-400: #fb7185;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-ink-900);
+  color: var(--color-mist-100);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-tide-400) 35%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-tide-400);
+  outline-offset: 2px;
+}
+
+/* thin, quiet scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink-600) transparent;
+}
+
+@layer components {
+  .panel {
+    background: color-mix(in oklab, var(--color-ink-850) 92%, transparent);
+    border-color: var(--color-ink-700);
+  }
+  .field {
+    @apply w-full rounded-lg border border-ink-600 bg-ink-950/60 px-2.5 py-1.5 text-[13px] text-mist-100 placeholder:text-mist-400/60 transition-colors outline-none;
+  }
+  .field:focus {
+    border-color: var(--color-tide-500);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-tide-400) 18%, transparent);
+  }
+  .field.invalid {
+    border-color: var(--color-coral-400);
+  }
+  .label {
+    @apply mb-1 block text-[11px] font-semibold tracking-[0.08em] text-mist-400 uppercase;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-ink-600 bg-ink-800 px-3 py-1.5 text-[13px] font-medium text-mist-100 transition hover:border-ink-500 hover:bg-ink-700 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-tide-400/60 bg-tide-400 px-3 py-1.5 text-[13px] font-semibold text-ink-950 shadow-[0_0_0_1px_rgba(94,234,212,.2),0_8px_24px_-8px_rgba(45,212,191,.6)] transition hover:bg-tide-300 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] text-mist-300 transition hover:bg-ink-700/70 hover:text-mist-100 disabled:opacity-40;
+  }
+  .kbd {
+    @apply rounded border border-ink-600 bg-ink-800 px-1.5 py-px font-mono text-[10.5px] text-mist-300;
+  }
+}
+
+/* canvas backdrop: drafting-paper dots plus a soft vignette */
+.canvas-bg {
+  background-color: var(--color-ink-900);
+  background-image:
+    radial-gradient(ellipse at 50% 40%, transparent 40%, rgba(3, 6, 14, 0.55) 100%),
+    radial-gradient(circle, rgba(138, 153, 181, 0.16) 1px, transparent 1.2px);
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+.edge-flow {
+  stroke-dasharray: 6 6;
+  animation: flow 0.7s linear infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(245, 184, 75, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgba(245, 184, 75, 0);
+  }
+}
+.pulse {
+  animation: pulse-ring 1.4s ease-out infinite;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.rise {
+  animation: rise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-flow,
+  .pulse,
+  .rise {
+    animation: none;
+  }
+}

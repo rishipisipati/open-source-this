@@ -1,0 +1,30 @@
+services:
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite:///data/porchlight.db}
+      SEED_DEMO: ${SEED_DEMO:-true}
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - porchlight-data:/data
+    # No host port: the web container proxies /api and /ical over the internal
+    # network, so nothing else on your machine (e.g. another app on :8080) can clash.
+    # To hit the API directly, add:  ports: ["127.0.0.1:8081:8080"]
+    expose:
+      - "8080"
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    # WEB_PORT is chosen by ./start.sh (first free port from 3000). With a plain
+    # `docker compose up`, 0 lets Docker pick any free port; find it with
+    # `docker compose port web 80`.
+    ports:
+      - "${WEB_PORT:-0}:80"
+    restart: unless-stopped
+
+volumes:
+  porchlight-data:

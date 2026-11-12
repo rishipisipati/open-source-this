@@ -1,0 +1,46 @@
+# Run everything locally:   docker compose up --build   →  http://localhost:3000
+# With PostgreSQL instead of SQLite:
+#   DATABASE_URL=postgres://sluice:sluice@postgres:5432/sluice docker compose --profile postgres up --build
+name: sluice
+
+services:
+  web:
+    build: ./web
+    ports:
+      - "${WEB_PORT:-3000}:80"
+    environment:
+      API_UPSTREAM: http://server:8080
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  server:
+    build: ./server
+    ports:
+      - "${API_PORT:-8080}:8080"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite:///data/sluice.db?mode=rwc}
+      RUST_LOG: ${RUST_LOG:-sluice_server=info,tower_http=info}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    volumes:
+      - sluice-data:/data
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: sluice
+      POSTGRES_PASSWORD: sluice
+      POSTGRES_DB: sluice
+    volumes:
+      - sluice-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sluice"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  sluice-data:
+  sluice-pg:
