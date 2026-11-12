@@ -1,0 +1,55 @@
+# Open Source This
+
+An experiment in rebuilding existing enterprise software as open-source reworks, written almost entirely by an LLM.
+
+Each folder here is a working, self-hostable app built from an existing commercial product. The goal isn't a pixel-perfect copy. Each rework rebuilds the core workflow people pay for, then tries to improve on it: faster, local-first, more transparent, easier to extend.
+
+## Why
+
+I mainly want to learn **how far LLMs can be pushed toward professional-grade software**. That means more than demos: real products with a real front end, a real backend, tests, Docker and deployment docs. Every project asks the same question: if you give a model one shot at a real product category, how close does it get to something you'd ship?
+
+What I'm watching for:
+
+- **Product judgment:** Can it work out what users actually pay for and cut scope to a slice that's actually good?
+- **Design quality:** Does the UI feel deliberate and distinctive, or generic and templated?
+- **Engineering quality:** Does it type-check, test cleanly and lint without warnings? Does it hold up under scripted interaction?
+- **Self-critique:** Does it screenshot its own work, catch what's wrong and fix it before calling it done?
+- **Honesty:** Does it say what's rough, what wasn't verified and what's next?
+
+## How each project is made
+
+Each project is built in a single automated run:
+
+1. **Pick a product.** The run takes one company and checks that it has a real software product people use, as opposed to a service, hardware or a marketplace whose value is the network. It also checks that the core workflow can be shown with seed data or public data, and that nothing makes it illegal to run for real: no moving money, no licensed content, no regulated advice.
+2. **Write a concept.** It studies the product, defines the core experience and commits to 2–3 concrete ways the open-source version will be *better*.
+3. **Build it.** The front end is Svelte 5 + TypeScript + Tailwind. When the product needs persistence, sync or feeds, the back end is Rust (Axum + Tokio + SQLite). Every project includes `docker-compose.yml`, a README and step-by-step AWS deployment docs.
+4. **Repeat until it's ready to show.** The run builds, tests, screenshots each flow in a headless browser, critiques what it sees, fixes it and repeats.
+5. **Ship it here** as a self-contained folder.
+
+## Projects
+
+| Project | Category it reworks | What's different |
+|---|---|---|
+| [**Sluice**](sluice/) | Low-code business process automation | A canvas process designer you can simulate instantly in the browser, plus a small Rust engine that runs processes with a shared task inbox |
+| [**Porchlight**](porchlight/) | Short-term-rental property management | A drag-and-drop multi-property calendar with live conflict checks, a single guest inbox with template previews, and open iCal channel sync |
+| [**Shiftloom**](shiftloom/) | Workforce management for hourly teams | Demand forecast → staffing needs → an auto-scheduler that explains each shift → a drag-and-drop board with live labor-rule checks and a calendar feed for every employee |
+
+Every project runs the same way:
+
+```bash
+cd <project>
+docker compose up --build
+```
+
+Each project's README has the port, local dev instructions, screenshots and architecture notes.
+
+## Ground rules
+
+- **No copying.** Each project gets an original name and visual identity. No logos, branding, copy or proprietary assets from the products that inspired them. Each one is described as "an open-source alternative inspired by *a category*", not as a clone of a named product.
+- **Not affiliated** with any of the companies whose products inspired these reworks.
+- **Demo data is fictional.** Sample businesses, people and history are generated.
+- **Built by an LLM, reviewed by a human.** Treat these as strong prototypes, not audited production software. Each README lists what's still rough.
+
+## License
+
+Every project is MIT-licensed. See the `LICENSE` file in each folder.
