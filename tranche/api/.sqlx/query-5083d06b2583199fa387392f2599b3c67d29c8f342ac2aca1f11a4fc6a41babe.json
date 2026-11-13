@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE imports SET committed_at = $2, idempotency_key = $3, commit_result = $4 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5083d06b2583199fa387392f2599b3c67d29c8f342ac2aca1f11a4fc6a41babe"
+}

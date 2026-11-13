@@ -1,0 +1,1 @@
+seq,date,type,stakeholder,stakeholder_external_id,stakeholder_type,counterparty,counterparty_external_id,share_class,quantity,price_per_share,amount,grant_ref,safe_ref,strike_price,vesting_start,vesting_months,cliff_months,vesting_frequency,expiration_date,option_type,valuation_cap,discount,conversion_price,reason,return_to_pool,certificate_id,ref,status,void_reason,note

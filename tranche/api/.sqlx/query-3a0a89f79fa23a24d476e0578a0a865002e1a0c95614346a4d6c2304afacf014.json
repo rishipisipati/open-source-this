@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id, u.username::text AS \"username!\", u.display_name, u.role::text AS \"role!\",\n                      (s.last_seen_at < now() - interval '5 minutes') AS \"touch!\"\n               FROM sessions s JOIN users u ON u.id = s.user_id\n               WHERE s.id_hash = $1 AND s.expires_at > now() AND u.disabled_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "username!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "display_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "role!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "touch!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "3a0a89f79fa23a24d476e0578a0a865002e1a0c95614346a4d6c2304afacf014"
+}

@@ -1,0 +1,95 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id, s.name, s.revision, s.base_as_of, s.base_ledger_version, s.inputs, s.result, s.engine_version, s.created_at, s.updated_at,\n                  s.updated_by, u.display_name AS updated_by_name, c.ledger_version\n           FROM scenarios s JOIN users u ON u.id = s.updated_by JOIN companies c ON c.id = s.company_id\n           WHERE s.company_id = $1 AND s.id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "revision",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "base_as_of",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 4,
+        "name": "base_ledger_version",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "inputs",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "result",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
+        "name": "engine_version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "updated_by",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 11,
+        "name": "updated_by_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "ledger_version",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "eb086aa70925d1719cd548d2328ef0fb9558258c10233d52baf194c8ab8591d1"
+}

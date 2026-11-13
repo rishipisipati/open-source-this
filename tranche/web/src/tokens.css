@@ -1,0 +1,344 @@
+/* =============================================================================
+   Tranche design tokens (Tailwind CSS 4)
+   -----------------------------------------------------------------------------
+   Brand: "Registry" — the calm precision of a share register. Sage-tinted
+   paper neutrals, pine-ink accent, brass "trace" colour for show-your-work.
+   Full rationale: handoff/design/brand.md · component specs: components.md
+
+   HOW TO USE
+   In web/src/app.css (the app's main stylesheet), import Tailwind FIRST, then
+   this file:
+
+       @import "tailwindcss";
+       @import "./tokens.css";
+
+   This file must NOT contain `@import "tailwindcss"`.
+
+   FONTS — install these exact npm packages:
+
+       npm i @fontsource-variable/bricolage-grotesque \
+             @fontsource-variable/schibsted-grotesk \
+             @fontsource-variable/spline-sans-mono
+
+   and import them once in web/src/main.ts (before the CSS):
+
+       import "@fontsource-variable/bricolage-grotesque/opsz.css"; // wght + opsz axes
+       import "@fontsource-variable/schibsted-grotesk";
+       import "@fontsource-variable/spline-sans-mono";
+
+   Roles:
+     --font-display  Bricolage Grotesque Variable  page titles, hero figures, wordmark
+     --font-sans     Schibsted Grotesk Variable    all UI and body text (default)
+     --font-num      Spline Sans Mono Variable     every figure in tables, inputs,
+                                                   charts, explain panel (fixed-width
+                                                   digits so columns align exactly)
+   Utilities: font-display, font-sans, font-num (+ .num helper below).
+   Custom utilities defined at the bottom: num, caps-label, traced, hatch-pool.
+
+   ICONS: @lucide/svelte (1.5px stroke, 16px in UI, 14px in dense tables).
+
+   THEMING
+   Light values live in @theme (emitted on :root). Dark values override the
+   same variables under [data-theme="dark"] and under prefers-color-scheme:
+   dark when no explicit theme is set. Set data-theme="light" | "dark" on
+   <html> from the theme toggle; remove the attribute for "system".
+   Tailwind `dark:` variant is wired to the same rule (see @custom-variant).
+   ============================================================================= */
+
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
+@theme static {
+  /* ---------------------------------------------------------------- colour
+     Contrast (WCAG 2.x) measured against --color-bg / --color-surface:
+       text 15.3 / 16.3   text-muted 5.7 / 6.1   accent 5.9 / 6.3
+       trace 5.4 / 5.8    success 5.4   warning 5.6   danger 6.0
+       accent-contrast on accent 6.45                                        */
+  --color-*: initial; /* drop Tailwind's default palette; use only these */
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  /* neutrals: sage-biased "register paper" */
+  --color-bg: #f3f5f2;              /* app canvas */
+  --color-surface: #fbfcfa;         /* panels, table body */
+  --color-surface-raised: #ffffff;  /* popovers, modals, menus, inputs */
+  --color-surface-sunken: #e9eee9;  /* table header, wells, slider track */
+  --color-surface-hover: #eef2ee;   /* row hover */
+  --color-border: #d7ddd6;          /* hairlines, dividers */
+  --color-border-strong: #b9c2b8;   /* input borders, totals rule (≥1.8:1) */
+  --color-text: #14201c;            /* ink */
+  --color-text-muted: #56635e;      /* secondary text, labels (≥4.5:1) */
+  --color-text-subtle: #7b8782;     /* placeholders, disabled — never sole carrier of meaning */
+
+  /* accent: pine ink */
+  --color-accent: #0d6b57;
+  --color-accent-hover: #0a5747;
+  --color-accent-soft: #dcede6;     /* selected row, active nav bg */
+  --color-accent-contrast: #ffffff; /* text on accent */
+
+  /* trace: brass highlighter — marks values that feed an Explain derivation */
+  --color-trace: #8a5a00;
+  --color-trace-soft: #fbefcf;
+  --color-trace-line: #d9a63a;
+
+  /* semantic */
+  --color-success: #1e7338;
+  --color-success-soft: #dff1e4;
+  --color-warning: #8f5300;
+  --color-warning-soft: #fcebd2;
+  --color-danger: #b42318;
+  --color-danger-soft: #fbe3df;
+  --color-focus: #0d6b57;           /* 2px ring + 2px offset in bg colour */
+
+  /* categorical data-viz (stakeholders / share classes). Assign in this order;
+     ≥3:1 vs surface in both themes. Dark values are lifted, same hues. */
+  --color-viz-1: #1f8a70;  /* pine     */
+  --color-viz-2: #3a62d6;  /* cobalt   */
+  --color-viz-3: #b9820e;  /* brass    */
+  --color-viz-4: #9a4c9d;  /* plum     */
+  --color-viz-5: #d2552f;  /* vermilion*/
+  --color-viz-6: #1f93b8;  /* lagoon   */
+  --color-viz-7: #71842a;  /* moss     */
+  --color-viz-8: #c4416f;  /* rose     */
+  --color-viz-pool: #b9c2b8;      /* unallocated option pool (always hatched) */
+  --color-viz-grid: #e3e8e2;      /* chart gridlines */
+  --color-viz-axis: #56635e;      /* axis labels = text-muted */
+  --color-on-viz: #ffffff;        /* labels inside viz segments (≥44px wide only) */
+
+  /* ------------------------------------------------------------- typography */
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-num: "Spline Sans Mono Variable", "Spline Sans Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-mono: var(--font-num);
+
+  /* Dense product scale (base 14px). Pairs: size / line-height. */
+  --text-2xs: 0.6875rem;  --text-2xs--line-height: 1rem;      /* 11 — overline labels, axis ticks */
+  --text-xs: 0.75rem;     --text-xs--line-height: 1.125rem;   /* 12 — table meta, badges */
+  --text-sm: 0.8125rem;   --text-sm--line-height: 1.25rem;    /* 13 — table cells, inputs */
+  --text-base: 0.875rem;  --text-base--line-height: 1.375rem; /* 14 — body UI */
+  --text-md: 0.9375rem;   --text-md--line-height: 1.5rem;     /* 15 — prose, drawer body */
+  --text-lg: 1.0625rem;   --text-lg--line-height: 1.5rem;     /* 17 — panel titles */
+  --text-xl: 1.25rem;     --text-xl--line-height: 1.75rem;    /* 20 — section titles */
+  --text-2xl: 1.5rem;     --text-2xl--line-height: 2rem;      /* 24 — page title */
+  --text-3xl: 1.875rem;   --text-3xl--line-height: 2.25rem;   /* 30 — key figure */
+  --text-4xl: 2.375rem;   --text-4xl--line-height: 2.625rem;  /* 38 — hero figure (overview) */
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --tracking-tight: -0.02em;   /* display sizes ≥ xl */
+  --tracking-normal: 0;
+  --tracking-label: 0.06em;    /* uppercase overline labels */
+
+  /* ---------------------------------------------------------------- spacing
+     4px base grid (Tailwind's --spacing multiplier). Named layout sizes too. */
+  --spacing: 0.25rem;
+  --spacing-row: 2.25rem;        /* default table row, 36px */
+  --spacing-row-dense: 1.875rem; /* compact table row, 30px */
+  --spacing-control: 2.25rem;    /* input / button md height */
+  --spacing-topbar: 3.25rem;     /* 52px */
+  --spacing-sidenav: 13.5rem;    /* 216px expanded */
+  --spacing-sidenav-collapsed: 3.5rem;
+  --spacing-explain: 22.5rem;    /* 360px explain panel */
+  --spacing-drawer: 30rem;       /* 480px form drawer */
+
+  /* ----------------------------------------------------------------- radius
+     Crisp, ledger-like. Large radii are reserved for overlays only. */
+  --radius-xs: 2px;   /* bar segments, chips inside tables */
+  --radius-sm: 4px;   /* inputs, buttons, badges */
+  --radius-md: 6px;   /* panels, cards */
+  --radius-lg: 10px;  /* modals, command palette, toasts */
+  --radius-pill: 999px;
+
+  /* ---------------------------------------------------------------- shadows
+     Ink-tinted, low and tight. Panels use borders, not shadows. */
+  --shadow-xs: 0 1px 0 rgb(20 32 28 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(20 32 28 / 0.06), 0 1px 1px rgb(20 32 28 / 0.04);
+  --shadow-md: 0 4px 12px -2px rgb(20 32 28 / 0.10), 0 2px 4px -2px rgb(20 32 28 / 0.06);
+  --shadow-lg: 0 18px 40px -12px rgb(20 32 28 / 0.22), 0 4px 10px -4px rgb(20 32 28 / 0.08);
+  --shadow-focus: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-focus);
+
+  /* ----------------------------------------------------------------- motion */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);      /* default enter */
+  --ease-in-out: cubic-bezier(0.6, 0, 0.3, 1);     /* drawers, reflow */
+  --ease-snap: cubic-bezier(0.3, 1.3, 0.5, 1);     /* slider thumb settle */
+  --duration-instant: 80ms;  /* hover, press */
+  --duration-fast: 140ms;    /* tooltips, toggles, row select */
+  --duration-base: 200ms;    /* popovers, toasts, chart tween */
+  --duration-slow: 320ms;    /* drawers, modals, explain panel */
+  --duration-chart: 0ms;     /* live scrub: charts follow the pointer with NO tween */
+
+  --animate-trace-pulse: trace-pulse 900ms var(--ease-out) 1;
+
+  @keyframes trace-pulse {
+    0% { background-color: var(--color-trace-soft); box-shadow: 0 0 0 0 var(--color-trace-line); }
+    60% { box-shadow: 0 0 0 4px transparent; }
+    100% { background-color: transparent; box-shadow: 0 0 0 0 transparent; }
+  }
+}
+
+/* ------------------------------------------------------------------ dark theme
+   Same token names, lifted values. Keep both blocks identical. */
+@layer base {
+  :root { color-scheme: light; }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-bg: #0e1412;
+    --color-surface: #141b19;
+    --color-surface-raised: #1b2421;
+    --color-surface-sunken: #0a0f0e;
+    --color-surface-hover: #1a2320;
+    --color-border: #29332f;
+    --color-border-strong: #46534e;
+    --color-text: #e6ece8;
+    --color-text-muted: #9aa8a2;
+    --color-text-subtle: #6f7d77;
+    --color-accent: #4fc9a6;
+    --color-accent-hover: #6ed8b9;
+    --color-accent-soft: #153a31;
+    --color-accent-contrast: #04211a;
+    --color-trace: #e8b54a;
+    --color-trace-soft: #3a2c0c;
+    --color-trace-line: #b98a26;
+    --color-success: #5ccb7e;
+    --color-success-soft: #12301c;
+    --color-warning: #f0a23b;
+    --color-warning-soft: #36250b;
+    --color-danger: #ff7a6b;
+    --color-danger-soft: #3d1713;
+    --color-focus: #6ed8b9;
+    --color-viz-1: #3fbf98;
+    --color-viz-2: #7c9bf2;
+    --color-viz-3: #e0ae3e;
+    --color-viz-4: #c784ca;
+    --color-viz-5: #f08460;
+    --color-viz-6: #4cc0e3;
+    --color-viz-7: #a6ba52;
+    --color-viz-8: #ee7fa5;
+    --color-viz-pool: #46534e;
+    --color-viz-grid: #222b28;
+    --color-viz-axis: #9aa8a2;
+    --color-on-viz: #0a0f0e;
+    --shadow-xs: 0 1px 0 rgb(0 0 0 / 0.3);
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 6px 16px -4px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.03);
+    --shadow-lg: 0 24px 48px -12px rgb(0 0 0 / 0.65), 0 0 0 1px rgb(255 255 255 / 0.04);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --color-bg: #0e1412;
+      --color-surface: #141b19;
+      --color-surface-raised: #1b2421;
+      --color-surface-sunken: #0a0f0e;
+      --color-surface-hover: #1a2320;
+      --color-border: #29332f;
+      --color-border-strong: #46534e;
+      --color-text: #e6ece8;
+      --color-text-muted: #9aa8a2;
+      --color-text-subtle: #6f7d77;
+      --color-accent: #4fc9a6;
+      --color-accent-hover: #6ed8b9;
+      --color-accent-soft: #153a31;
+      --color-accent-contrast: #04211a;
+      --color-trace: #e8b54a;
+      --color-trace-soft: #3a2c0c;
+      --color-trace-line: #b98a26;
+      --color-success: #5ccb7e;
+      --color-success-soft: #12301c;
+      --color-warning: #f0a23b;
+      --color-warning-soft: #36250b;
+      --color-danger: #ff7a6b;
+      --color-danger-soft: #3d1713;
+      --color-focus: #6ed8b9;
+      --color-viz-1: #3fbf98;
+      --color-viz-2: #7c9bf2;
+      --color-viz-3: #e0ae3e;
+      --color-viz-4: #c784ca;
+      --color-viz-5: #f08460;
+      --color-viz-6: #4cc0e3;
+      --color-viz-7: #a6ba52;
+      --color-viz-8: #ee7fa5;
+      --color-viz-pool: #46534e;
+      --color-viz-grid: #222b28;
+      --color-viz-axis: #9aa8a2;
+    --color-on-viz: #0a0f0e;
+      --shadow-xs: 0 1px 0 rgb(0 0 0 / 0.3);
+      --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+      --shadow-md: 0 6px 16px -4px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.03);
+      --shadow-lg: 0 24px 48px -12px rgb(0 0 0 / 0.65), 0 0 0 1px rgb(255 255 255 / 0.04);
+    }
+  }
+
+  html {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--color-bg);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  ::selection { background: var(--color-accent-soft); color: var(--color-text); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ utilities */
+/* Every figure: fixed-width digits, slashed zero off, lining figures. */
+@utility num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  letter-spacing: -0.01em;
+}
+/* Uppercase overline label (panel headers, table group headers). */
+@utility caps-label {
+  font-size: var(--text-2xs);
+  line-height: var(--text-2xs--line-height);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+/* A value that participates in an open Explain derivation. */
+@utility traced {
+  background: var(--color-trace-soft);
+  color: var(--color-trace);
+  box-shadow: inset 0 -1.5px 0 var(--color-trace-line);
+  border-radius: var(--radius-xs);
+}
+/* Unallocated pool fill — diagonal hatch over the pool colour. */
+@utility hatch-pool {
+  background-color: color-mix(in oklab, var(--color-viz-pool) 35%, transparent);
+  background-image: repeating-linear-gradient(135deg, var(--color-viz-pool) 0 1.5px, transparent 1.5px 5px);
+}

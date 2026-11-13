@@ -1,0 +1,75 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id, s.name, s.kind::text AS \"kind!\", s.email::text AS email, s.external_id, s.created_at, s.updated_at,\n                  EXISTS (SELECT 1 FROM transactions t WHERE t.stakeholder_id = s.id OR t.counterparty_id = s.id) AS \"has_tx!\",\n                  (SELECT max(t.effective_date) FROM transactions t WHERE (t.stakeholder_id = s.id OR t.counterparty_id = s.id) AND t.status = 'active') AS last_activity\n           FROM stakeholders s\n           WHERE s.company_id = $1\n             AND ($2::text IS NULL OR s.kind::text = $2)\n             AND ($3::text IS NULL OR s.name ILIKE $3 OR s.email::text ILIKE $3 OR s.external_id ILIKE $3)\n             AND ($4::text IS NULL OR (lower(s.name), s.id) > ($4, $5::uuid))\n           ORDER BY lower(s.name), s.id\n           LIMIT $6",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "kind!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "external_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "has_tx!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "last_activity",
+        "type_info": "Date"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      true,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "759e6d38de09acbce12721be5805b5d79d36666d2ac922b9b2516c519e4ec5df"
+}

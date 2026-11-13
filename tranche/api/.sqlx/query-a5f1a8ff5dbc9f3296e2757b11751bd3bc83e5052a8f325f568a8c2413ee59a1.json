@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO users (id, username, display_name, password_hash, role)\n         SELECT $1, $2::text, $3, $4, 'admin' WHERE NOT EXISTS (SELECT 1 FROM users)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a5f1a8ff5dbc9f3296e2757b11751bd3bc83e5052a8f325f568a8c2413ee59a1"
+}

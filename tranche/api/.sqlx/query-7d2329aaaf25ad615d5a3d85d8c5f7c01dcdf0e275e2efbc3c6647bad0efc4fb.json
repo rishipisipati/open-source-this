@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE stakeholders SET name = $3, kind = $4::text::stakeholder_kind, email = $5::text, external_id = $6, updated_at = now() WHERE company_id = $1 AND id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7d2329aaaf25ad615d5a3d85d8c5f7c01dcdf0e275e2efbc3c6647bad0efc4fb"
+}

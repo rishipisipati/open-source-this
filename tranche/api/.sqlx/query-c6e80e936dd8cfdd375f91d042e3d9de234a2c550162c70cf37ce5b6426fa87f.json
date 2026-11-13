@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO transactions (id, company_id, seq, effective_date, type, payload, derived, stakeholder_id, counterparty_id,\n                                   share_class_id, ref_tx_id, certificate_id, note, replaces_tx_id, import_id, created_by)\n         VALUES ($1, $2, $3, $4, $5::text::tx_type, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8",
+        "Date",
+        "Text",
+        "Jsonb",
+        "Jsonb",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c6e80e936dd8cfdd375f91d042e3d9de234a2c550162c70cf37ce5b6426fa87f"
+}

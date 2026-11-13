@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT username::text AS \"u!\", display_name, role::text AS \"r!\", disabled_at IS NOT NULL AS \"d!\" FROM users ORDER BY username",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "u!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "display_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "r!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "d!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "4967f06b13ea5f48eaf26327b4ff7c60199cedb9f2308b1d43ca4f328dba1a31"
+}

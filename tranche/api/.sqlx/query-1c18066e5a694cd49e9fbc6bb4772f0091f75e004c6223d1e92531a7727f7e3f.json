@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id, s.name, s.kind::text AS \"kind!\", s.email::text AS email, s.external_id, s.created_at, s.updated_at,\n                  EXISTS (SELECT 1 FROM transactions t WHERE t.stakeholder_id = s.id OR t.counterparty_id = s.id) AS \"has_tx!\",\n                  (SELECT max(t.effective_date) FROM transactions t WHERE (t.stakeholder_id = s.id OR t.counterparty_id = s.id) AND t.status = 'active') AS last_activity\n           FROM stakeholders s WHERE s.company_id = $1 AND s.id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "kind!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "external_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "has_tx!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "last_activity",
+        "type_info": "Date"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      true,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "1c18066e5a694cd49e9fbc6bb4772f0091f75e004c6223d1e92531a7727f7e3f"
+}

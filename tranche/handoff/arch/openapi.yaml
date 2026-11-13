@@ -1,0 +1,3185 @@
+openapi: 3.1.0
+info:
+  title: Tranche API
+  version: 1.0.0
+  summary: Self-hosted cap table, round modeler and exit waterfall.
+  description: |
+    Frozen contract for the Tranche vertical slice. Companion docs in `handoff/arch/`: `ADR.md`
+    (decisions), `domain-math.md` (normative math), `flow-endpoint-map.md` (UX flow ↔ endpoint),
+    `schema.sql` (storage). Any post-freeze change is logged in `changes.md`.
+
+    ## Conventions
+    - **Base path** `/api`. JSON keys are camelCase. IDs are UUIDv7 strings.
+    - **Numbers** (ADR D4). Share counts are JSON integers in `[0, 2^53−1]` (signed where noted).
+      Money is a decimal string with at most 2 dp (`"2000000.00"`). Prices per share are decimal
+      strings with at most 6 dp (`"1.600000"`). Ratios and ownership are decimal-fraction strings,
+      10 dp on output (`"0.3944530046"` = 39.44530046%). No exponents, no separators, never JSON
+      floats. The engine computes in exact rationals and rounds once at output.
+    - **Dates** are `YYYY-MM-DD` with no time zone; "as of D" includes D. Timestamps are RFC 3339 UTC.
+    - **Errors** are RFC 9457 `application/problem+json` (`Problem`). Switch on `code`, never on
+      `title`. Field errors carry an RFC 6901 `pointer`, a stable `code` and `params`, so the web app
+      renders the exact UX copy.
+    - **Auth**: every operation needs the `tranche_session` cookie unless marked public. A missing or
+      expired session is `401 unauthenticated`.
+    - **CSRF**: mutating requests must send `Content-Type: application/json` (multipart for the
+      import upload) and an `Origin` equal to `TRANCHE_PUBLIC_URL`, else `403 csrf_rejected`.
+    - **Roles**: `admin` and `member`. Members can do everything except operations marked
+      *Admin only* (`403 forbidden`). Users are managed with the `tranche user` CLI, not the API.
+    - **Pagination**: `{items, nextCursor, total}`; pass `nextCursor` back as `cursor`. Only
+      transactions and stakeholders are cursor-paginated; other lists are bounded and always return
+      `nextCursor: null`.
+    - **Concurrency**: `ledgerVersion` bumps on every transaction or share-class write. Ledger reads
+      return `ETag: "<ledgerVersion>"`; ledger writes require `If-Match: "<ledgerVersion>"`
+      (`412 ledger_conflict` on mismatch, `428 precondition_required` if missing). Scenarios use their
+      own `revision` the same way. The cap-table projection carries a weak tag over
+      `dataVersion` (bumps on any company write) and honors `If-None-Match` with `304`.
+  license: { name: AGPL-3.0-only, identifier: AGPL-3.0-only }
+servers:
+  - url: /api
+    description: Same origin as the web app (single binary).
+security: [{ sessionCookie: [] }]
+tags:
+  - name: Auth
+    description: Sign in, sign out and the current user (F1).
+  - name: Companies
+    description: Workspace companies, settings and demo data (F2).
+  - name: Cap table
+    description: Ledger projection as of a date (F3, F4).
+  - name: Ledger
+    description: Append-only transactions, drawer validation, grants and SAFEs (F5, F6, F8).
+  - name: Stakeholders
+    description: People and entities that hold securities (F7, F8).
+  - name: Share classes
+    description: Common, preferred and option-pool classes (F9).
+  - name: Modeling
+    description: Round scenarios, exit waterfall and engine inputs (F10–F12).
+  - name: Explain
+    description: Step-by-step derivations of computed numbers (F13).
+  - name: Import
+    description: CSV ledger import wizard (F14.2).
+
+paths:
+  /auth/status:
+    get:
+      tags: [Auth]
+      operationId: getAuthStatus
+      summary: Instance sign-in status (public)
+      description: |
+        Lets the sign-in page show the "No admin account is configured" notice instead of the form
+        (F1). `setupRequired` is true when the users table is empty and `TRANCHE_ADMIN_USERNAME` /
+        `TRANCHE_ADMIN_PASSWORD_HASH` are not set.
+      security: []
+      responses:
+        '200':
+          description: Status.
+          headers: { X-Request-Id: { $ref: '#/components/headers/XRequestId' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthStatus' }
+              example: { setupRequired: false, instanceHost: cap.northwind.example, version: 1.0.0 }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Sign in and receive a session cookie (public)
+      description: |
+        On success sets `tranche_session` (HttpOnly, SameSite=Lax, Secure on https, Path=/).
+        Failures return a generic `401 invalid_credentials`. Throttled per (ip, username): 5 per minute.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+            example: { username: admin, password: correct-horse-battery }
+      responses:
+        '200':
+          description: Signed in.
+          headers:
+            Set-Cookie:
+              description: Session cookie.
+              schema: { type: string }
+              example: tranche_session=q8V0b1Zx; HttpOnly; SameSite=Lax; Secure; Path=/; Max-Age=604800
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+              examples: { admin: { $ref: '#/components/examples/UserAdmin' } }
+        '401': { $ref: '#/components/responses/InvalidCredentials' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503':
+          description: No admin account is configured (`auth_not_configured`).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              example:
+                type: https://tranche.dev/problems/auth-not-configured
+                title: No admin account is configured
+                status: 503
+                code: auth_not_configured
+                requestId: 01JCQ8Z3V4N8K2M5P7R9T1W3Y5
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Sign out (deletes the session)
+      responses:
+        '204':
+          description: Signed out; cookie cleared.
+          headers:
+            Set-Cookie:
+              description: Expired session cookie.
+              schema: { type: string }
+              example: tranche_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: Current user
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+              examples: { admin: { $ref: '#/components/examples/UserAdmin' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /companies:
+    get:
+      tags: [Companies]
+      operationId: listCompanies
+      summary: List companies (bounded)
+      responses:
+        '200':
+          description: All companies, ordered by name.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyPage' }
+              example:
+                items:
+                  - id: 0192f0a1-7c3e-7b42-9d1a-3f6c2e8b5a01
+                    name: Northwind Robotics
+                    slug: northwind-robotics
+                    currency: USD
+                    incorporationDate: '2023-01-17'
+                    ledgerVersion: 31
+                    dataVersion: 47
+                    currencyLocked: true
+                    stakeholderCount: 18
+                    lastTxDate: '2026-06-02'
+                    fdShares: 10140625
+                    createdAt: '2026-11-01T09:12:40Z'
+                    updatedAt: '2026-11-10T17:03:22Z'
+                nextCursor: null
+                total: 1
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [Companies]
+      operationId: createCompany
+      summary: Create a company (optionally with Common and an option pool)
+      description: |
+        Atomically creates the company, the optional "Common" class and the optional pool class.
+        A pool with `reservedShares > 0` also appends an `authorize_pool` transaction dated
+        `incorporationDate` (or today when absent), so the first grant is possible immediately.
+        Name is unique case-insensitively (`422 name_taken`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanyCreate' }
+            example:
+              name: Northwind Robotics
+              currency: USD
+              incorporationDate: '2023-01-17'
+              commonClass: { authorized: 15000000 }
+              optionPool:
+                name: 2023 Equity Incentive Plan
+                reservedShares: 1500000
+      responses:
+        '201':
+          description: Created.
+          headers:
+            Location:
+              description: URL of the new company.
+              schema: { type: string }
+              example: /api/companies/0192f0a1-7c3e-7b42-9d1a-3f6c2e8b5a01
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Company' }
+              examples: { northwind: { $ref: '#/components/examples/CompanyNorthwind' } }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /demo-data:
+    post:
+      tags: [Companies]
+      operationId: loadDemoData
+      summary: Load the demo companies (Admin only)
+      description: |
+        Creates the fictional "Northwind Robotics" (Series Seed, converted seed SAFE, outstanding
+        post-money SAFE, 12 employees with grants) and "Larkspur Bio" (pre-seed). Backs the
+        "Load demo companies" button on the empty company list (F2). `409 demo_exists` if a company
+        with either name exists.
+      responses:
+        '201':
+          description: Demo companies created (same shape as the company list).
+          content: { application/json: { schema: { $ref: '#/components/schemas/CompanyPage' } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /companies/{companyId}:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    get:
+      tags: [Companies]
+      operationId: getCompany
+      summary: Get a company (settings, versions)
+      responses:
+        '200':
+          description: The company.
+          headers: { ETag: { $ref: '#/components/headers/LedgerETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Company' }
+              examples: { northwind: { $ref: '#/components/examples/CompanyNorthwind' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Companies]
+      operationId: updateCompany
+      summary: Update company settings
+      description: |
+        `currency` is rejected with `422 currency_locked` once any priced transaction exists.
+        A new `incorporationDate` later than any transaction is `422 before_incorporation`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompanyUpdate' }
+            example:
+              name: Northwind Robotics, Inc.
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Company' }
+              examples: { northwind: { $ref: '#/components/examples/CompanyNorthwind' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [Companies]
+      operationId: deleteCompany
+      summary: Delete a company and its ledger (Admin only)
+      description: The UI requires typing the company name; the server requires the admin role.
+      responses:
+        '204': { description: Deleted. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /companies/{companyId}/cap-table:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    get:
+      tags: [Cap table]
+      operationId: getCapTable
+      summary: Cap table as of a date (both bases, both views)
+      description: |
+        Folds active transactions with `effectiveDate ≤ asOf` through the engine. Every row carries
+        both OS and FD figures, so the basis and view toggles never refetch. `timeline` feeds the
+        scrubber; `pools` and per-holder `holdings` also back the drawer limits (F6) and Overview (F3).
+      parameters: [{ $ref: '#/components/parameters/AsOf' }, { $ref: '#/components/parameters/IfNoneMatch' }]
+      responses:
+        '200':
+          description: Projection.
+          headers: { ETag: { $ref: '#/components/headers/ProjectionETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CapTable' }
+              examples: { northwind: { $ref: '#/components/examples/CapTableNorthwind' } }
+        '304':
+          description: Not modified.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /companies/{companyId}/transactions:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    get:
+      tags: [Ledger]
+      operationId: listTransactions
+      summary: List ledger transactions (keyset cursor)
+      description: |
+        Default order `effectiveDate desc, seq desc`. A cursor is bound to the filters and sort it was
+        issued for; reusing it with different ones is `400 cursor_invalid`.
+      parameters:
+        - { $ref: '#/components/parameters/TxType' }
+        - { $ref: '#/components/parameters/TxStakeholderId' }
+        - { $ref: '#/components/parameters/TxShareClassId' }
+        - { $ref: '#/components/parameters/TxFrom' }
+        - { $ref: '#/components/parameters/TxTo' }
+        - { $ref: '#/components/parameters/TxQuery' }
+        - { name: status, in: query, schema: { type: string, enum: [active, voided, all], default: active } }
+        - name: importId
+          in: query
+          description: Only rows created by this import batch (post-import banner, F14.2).
+          schema: { $ref: '#/components/schemas/Uuid' }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [effectiveDate.desc, effectiveDate.asc], default: effectiveDate.desc }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: A page of transactions.
+          headers: { ETag: { $ref: '#/components/headers/LedgerETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TransactionPage' }
+              examples: { recent: { $ref: '#/components/examples/TransactionPageNorthwind' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Ledger]
+      operationId: createTransaction
+      summary: Append a transaction
+      description: |
+        Locks the company row, checks `If-Match`, replays the full ledger with the new row and
+        commits. Also used for "Undo" after a void: the client re-posts the original's `input`
+        (toast "Restored as #{seq}"). Field errors are `422`; a well-formed write that breaks a later
+        transaction on replay is `409 ledger_invariant`.
+      parameters: [{ $ref: '#/components/parameters/IfMatchLedger' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionInput' }
+            examples:
+              grantOptions: { $ref: '#/components/examples/InputGrantOptions' }
+              authorizePool:
+                summary: Increase the option pool
+                value:
+                  type: authorize_pool
+                  effectiveDate: '2026-11-12'
+                  documentRef: Board consent 2026-11-10
+                  poolClassId: 0192f0a3-2222-7b00-8000-000000000003
+                  quantity: 500000
+      responses:
+        '201':
+          description: Appended.
+          headers: { ETag: { $ref: '#/components/headers/LedgerETag' } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/TransactionWriteResult' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/LedgerInvariant' }
+        '412': { $ref: '#/components/responses/LedgerConflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /companies/{companyId}/transactions/validate:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    post:
+      tags: [Ledger]
+      operationId: validateTransaction
+      summary: Dry-run a drawer draft (no write)
+      description: |
+        Called from the drawer 250 ms after the last change (F0.1). Runs exactly the create (or, with
+        `replacesTransactionId`, correction) checks against the current ledger without writing, and
+        returns field errors, the applicable limit, derived read-only values (consideration,
+        conversion price, vesting preview) and the live impact preview. Business-rule failures are
+        reported in the 200 body (`valid: false`); only malformed JSON is a 400. Partial drafts are
+        fine: missing fields yield `required` errors. The same endpoint answers the drawer's
+        prerequisite check (`missing_prerequisite`, e.g. no option pool).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ValidateRequest' }
+            example:
+              transaction:
+                type: exercise
+                effectiveDate: '2026-11-12'
+                grantId: 0192f0a4-3333-7c00-8000-000000000010
+                quantity: 40000
+      responses:
+        '200':
+          description: Validation result.
+          headers: { ETag: { $ref: '#/components/headers/LedgerETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidateResult' }
+              example:
+                valid: false
+                ledgerVersion: 31
+                errors:
+                  - pointer: /quantity
+                    code: exceeds_vested
+                    message: Only 32,000 options are vested and unexercised on 2026-11-12. Reduce the quantity.
+                    params: { available: 32000, date: '2026-11-12' }
+                    severity: error
+                derived:
+                  amount: '16800.00'
+                  available:
+                    kind: exercisable
+                    quantity: 32000
+                    asOf: '2026-11-12'
+                    explainId: grant:0192f0a4-3333-7c00-8000-000000000010:2026-11-12:exercisable
+                impact: null
+        '404': { $ref: '#/components/responses/NotFound' }
+  /companies/{companyId}/transactions.csv:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    get:
+      tags: [Ledger]
+      operationId: exportTransactionsCsv
+      summary: Export the ledger as canonical CSV
+      description: |
+        Canonical schema, also the import format (F14.1):
+        `seq,date,type,stakeholder,stakeholder_external_id,stakeholder_type,counterparty,counterparty_external_id,share_class,quantity,price_per_share,amount,grant_ref,safe_ref,strike_price,vesting_start,vesting_months,cliff_months,vesting_frequency,expiration_date,option_type,valuation_cap,discount,conversion_price,reason,return_to_pool,certificate_id,ref,status,void_reason,note`.
+        `type` includes `authorize_pool`. `discount` is a percent number (`20`). `ref` is the
+        transaction id. Same filters as the list ("Only filtered"); `status` defaults to `all`
+        ("Include voided" checked). Filename `{slug}_ledger_{YYYY-MM-DD}.csv`. The import template
+        is this header row, served as a static file by the web app.
+      parameters:
+        - { $ref: '#/components/parameters/TxType' }
+        - { $ref: '#/components/parameters/TxStakeholderId' }
+        - { $ref: '#/components/parameters/TxShareClassId' }
+        - { $ref: '#/components/parameters/TxFrom' }
+        - { $ref: '#/components/parameters/TxTo' }
+        - { $ref: '#/components/parameters/TxQuery' }
+        - { name: status, in: query, schema: { type: string, enum: [active, voided, all], default: all } }
+      responses:
+        '200':
+          description: CSV file.
+          headers: { Content-Disposition: { $ref: '#/components/headers/ContentDisposition' } }
+          content:
+            text/csv:
+              schema: { type: string }
+              example: |
+                seq,date,type,stakeholder,stakeholder_external_id,stakeholder_type,counterparty,counterparty_external_id,share_class,quantity,price_per_share,amount,grant_ref,safe_ref,strike_price,vesting_start,vesting_months,cliff_months,vesting_frequency,expiration_date,option_type,valuation_cap,discount,conversion_price,reason,return_to_pool,certificate_id,ref,status,void_reason,note
+                1,2023-02-01,issue_shares,Maya Okafor,,founder,,,Common,4000000,0.0001,400.00,,,,,,,,,,,,,,,CS-001,0192f0a4-3333-7c00-8000-000000000001,active,,Founder stock purchase
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /companies/{companyId}/transactions/{transactionId}:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/TransactionId' }]
+    get:
+      tags: [Ledger]
+      operationId: getTransaction
+      summary: Transaction detail with correction history and dependents
+      responses:
+        '200':
+          description: The transaction.
+          headers: { ETag: { $ref: '#/components/headers/LedgerETag' } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/TransactionDetail' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /companies/{companyId}/transactions/{transactionId}/correction:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/TransactionId' }]
+    post:
+      tags: [Ledger]
+      operationId: correctTransaction
+      summary: Edit = void the original and append a corrected entry (atomic)
+      description: |
+        The replacement keeps the original's `type` and gets `replacesTransactionId`. Rejected with
+        `409 void_has_dependents` if later active transactions depend on the original.
+      parameters: [{ $ref: '#/components/parameters/IfMatchLedger' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CorrectionRequest' }
+            example:
+              reason: Strike price typo; board consent says 0.65
+              transaction:
+                type: grant_options
+                effectiveDate: '2026-01-12'
+                stakeholderId: 0192f0a2-1111-7a00-8000-000000000013
+                poolClassId: 0192f0a3-2222-7b00-8000-000000000003
+                quantity: 50000
+                optionType: iso
+                strikePrice: '0.65'
+                vestingStartDate: '2026-01-12'
+                vestingMonths: 48
+                cliffMonths: 12
+                vestingFrequency: monthly
+                expirationDate: '2036-01-12'
+      responses:
+        '201':
+          description: Corrected. Both rows are returned; see `TransactionWriteResult` for a full row example.
+          headers: { ETag: { $ref: '#/components/headers/LedgerETag' } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/CorrectionResult' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/VoidHasDependents' }
+        '412': { $ref: '#/components/responses/LedgerConflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /companies/{companyId}/transactions/{transactionId}/void:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/TransactionId' }]
+    post:
+      tags: [Ledger]
+      operationId: voidTransaction
+      summary: Void a transaction (never delete)
+      parameters: [{ $ref: '#/components/parameters/IfMatchLedger' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VoidRequest' }
+            example:
+              reason: 'Entered twice; duplicate of #20'
+      responses:
+        '200':
+          description: Voided.
+          headers: { ETag: { $ref: '#/components/headers/LedgerETag' } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/TransactionWriteResult' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/VoidHasDependents' }
+        '412': { $ref: '#/components/responses/LedgerConflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /companies/{companyId}/grants:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    get:
+      tags: [Ledger]
+      operationId: listGrants
+      summary: Option grants with vesting state as of a date (bounded)
+      description: |
+        Backs the exercise/cancel grant pickers (F6.3, F6.5) and the stakeholder grant cards and
+        vesting chart (F8). `include=schedule` adds one vesting point per period.
+      parameters:
+        - { $ref: '#/components/parameters/AsOf' }
+        - { name: stakeholderId, in: query, schema: { $ref: '#/components/schemas/Uuid' } }
+        - name: status
+          in: query
+          description: '`outstanding` = granted − exercised − cancelled > 0 and not expired.'
+          schema: { type: string, enum: [outstanding, all], default: all }
+        - { name: include, in: query, schema: { type: string, enum: [schedule] } }
+      responses:
+        '200':
+          description: Grants ordered by grant date.
+          headers: { ETag: { $ref: '#/components/headers/LedgerETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GrantPage' }
+              examples: { elena: { $ref: '#/components/examples/GrantPageElena' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /companies/{companyId}/safes:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    get:
+      tags: [Ledger]
+      operationId: listSafes
+      summary: SAFEs with status and as-converted estimate (bounded)
+      description: |
+        Backs the Overview convertibles card (F3), the convert picker (F6.7), the stakeholder SAFE
+        section (F8) and the round modeler SAFE checklist (F10).
+      parameters:
+        - { $ref: '#/components/parameters/AsOf' }
+        - { name: stakeholderId, in: query, schema: { $ref: '#/components/schemas/Uuid' } }
+        - { name: status, in: query, schema: { type: string, enum: [outstanding, converted, all], default: all } }
+      responses:
+        '200':
+          description: SAFEs ordered by issue date.
+          headers: { ETag: { $ref: '#/components/headers/LedgerETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SafePage' }
+              examples: { northwind: { $ref: '#/components/examples/SafePageNorthwind' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /companies/{companyId}/stakeholders:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    get:
+      tags: [Stakeholders]
+      operationId: listStakeholders
+      summary: List stakeholders (keyset cursor by name)
+      description: |
+        Identity fields only; share columns and FD % come from the cap table rows (joined by id), so
+        sorting by FD % is client-side. `limit` up to 500 returns every stakeholder of a realistic
+        company in one page. Also feeds drawer comboboxes and the ⌘K "Find stakeholder…" list.
+      parameters:
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/StakeholderKind' } }
+        - name: q
+          in: query
+          description: Case-insensitive substring over name, email and external id.
+          schema: { type: string, maxLength: 160 }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 500 } }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: A page of stakeholders ordered by name, id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StakeholderPage' }
+              examples: { northwind: { $ref: '#/components/examples/StakeholderPageNorthwind' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Stakeholders]
+      operationId: createStakeholder
+      summary: Create a stakeholder
+      description: |
+        Used by the stakeholder drawer and by inline "+ New stakeholder" in ledger and modeler
+        comboboxes. Duplicate names are allowed (the UI warns first); `externalId` must be unique
+        (`422 external_id_taken`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StakeholderInput' }
+            example:
+              name: Noor Haddad
+              kind: employee
+              email: noor@northwind.example
+      responses:
+        '201':
+          description: Created.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Stakeholder' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /companies/{companyId}/stakeholders/{stakeholderId}:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/StakeholderId' }]
+    get:
+      tags: [Stakeholders]
+      operationId: getStakeholder
+      summary: Stakeholder detail (holdings with lots, illustrative value)
+      description: |
+        FD shares, FD % and option counts come from the cap table row; grants from
+        `GET …/grants?stakeholderId=&include=schedule`; SAFEs from `GET …/safes?stakeholderId=`;
+        activity from `GET …/transactions?stakeholderId=`.
+      responses:
+        '200':
+          description: The stakeholder.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StakeholderDetail' }
+              examples: { priya: { $ref: '#/components/examples/StakeholderDetailPriya' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Stakeholders]
+      operationId: updateStakeholder
+      summary: Edit stakeholder details
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StakeholderUpdate' }
+            example: { email: priya.nair@northwind.example }
+      responses:
+        '200':
+          description: Updated.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Stakeholder' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [Stakeholders]
+      operationId: deleteStakeholder
+      summary: Delete a stakeholder with no ledger history
+      description: '`409 stakeholder_has_transactions` if any transaction (active or voided) references it.'
+      responses:
+        '204': { description: Deleted. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /companies/{companyId}/share-classes:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    get:
+      tags: [Share classes]
+      operationId: listShareClasses
+      summary: List share classes ordered by kind and seniority (bounded)
+      description: Also feeds drawer selects and the class edit drawer (no separate GET by id).
+      responses:
+        '200':
+          description: Classes with usage stats as of today.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareClassPage' }
+              examples: { northwind: { $ref: '#/components/examples/ShareClassPageNorthwind' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Share classes]
+      operationId: createShareClass
+      summary: Create a share class
+      description: |
+        For `kind: option_pool`, the pool size lives in the ledger: `initialReserve` (if > 0) appends
+        an `authorize_pool` transaction dated `reserveDate` in the same DB transaction, so this
+        requires `If-Match` like any ledger write. Later increases are `authorize_pool` transactions
+        from the ledger drawer.
+      parameters: [{ $ref: '#/components/parameters/IfMatchLedger' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShareClassCreate' }
+            example:
+              name: Series Seed Preferred
+              kind: preferred
+              authorized: 2000000
+              originalIssuePrice: '1.60'
+              seniority: 1
+              liquidationMultiple: '1'
+              participation: none
+              conversionRatio: '1'
+      responses:
+        '201':
+          description: Created.
+          headers: { ETag: { $ref: '#/components/headers/LedgerETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareClass' }
+              examples: { seed: { $ref: '#/components/examples/ShareClassSeed' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/LedgerConflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /companies/{companyId}/share-classes/{shareClassId}:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/ShareClassId' }]
+    patch:
+      tags: [Share classes]
+      operationId: updateShareClass
+      summary: Edit class terms
+      description: |
+        `kind` and `underlyingClassId` are immutable. Lowering `authorized` below issued at any date
+        is `422 authorized_below_issued`. Term edits bump `ledgerVersion` (saved scenarios go stale).
+      parameters: [{ $ref: '#/components/parameters/IfMatchLedger' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShareClassUpdate' }
+            example: { participation: capped, participationCapMultiple: '3' }
+      responses:
+        '200':
+          description: Updated.
+          headers: { ETag: { $ref: '#/components/headers/LedgerETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareClass' }
+              examples: { seed: { $ref: '#/components/examples/ShareClassSeed' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/LedgerConflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+    delete:
+      tags: [Share classes]
+      operationId: deleteShareClass
+      summary: Delete an unused share class
+      description: '`409 class_in_use` (with `params.count`) if any transaction references it.'
+      responses:
+        '204': { description: Deleted. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /companies/{companyId}/scenarios:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    get:
+      tags: [Modeling]
+      operationId: listScenarios
+      summary: List round scenarios (bounded)
+      responses:
+        '200':
+          description: Scenarios ordered by `updatedAt desc`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScenarioPage' }
+              example:
+                items:
+                  - id: 0192f0a5-4444-7d00-8000-000000000001
+                    name: Series A — lead $6M
+                    revision: 7
+                    baseAsOf: '2026-11-12'
+                    stale: false
+                    preMoney: '24000000.00'
+                    raise: '6000000.00'
+                    postMoney: '30000000.00'
+                    pricePerShare: '2.111117'
+                    poolMode: pre
+                    updatedAt: '2026-11-12T14:58:31Z'
+                    updatedBy:
+                      id: 0192f0a0-0000-7000-8000-000000000001
+                      displayName: Maya Okafor
+                nextCursor: null
+                total: 1
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Modeling]
+      operationId: createScenario
+      summary: Create a scenario (new draft or duplicate)
+      description: |
+        Empty body → a draft named "Series {next letter} — {Mon YYYY}" on today's cap table with
+        documented defaults (pre-money 10,000,000.00; one "New investor" row of 2,000,000.00;
+        pre-money pool with 10% target; all outstanding SAFEs; new class 1× non-participating,
+        senior). With `sourceScenarioId` → a copy named "{name} (copy)". The server computes and
+        stores the result. Names are unique per company (`422 name_taken`).
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScenarioCreate' }
+            example: { sourceScenarioId: 0192f0a5-4444-7d00-8000-000000000001 }
+      responses:
+        '201':
+          description: Created.
+          headers: { ETag: { $ref: '#/components/headers/ScenarioETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Scenario' }
+              examples: { seriesA: { $ref: '#/components/examples/ScenarioSeriesA' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /companies/{companyId}/scenarios/{scenarioId}:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/ScenarioId' }]
+    get:
+      tags: [Modeling]
+      operationId: getScenario
+      summary: Get a scenario with its saved, server-computed result
+      description: |
+        `stale: true` when the ledger changed after the save (UI "Refresh base" = PUT the same
+        inputs). Compare (F11) loads 2–3 scenarios with this call.
+      responses:
+        '200':
+          description: The scenario.
+          headers: { ETag: { $ref: '#/components/headers/ScenarioETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Scenario' }
+              examples: { seriesA: { $ref: '#/components/examples/ScenarioSeriesA' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Modeling]
+      operationId: saveScenario
+      summary: Save scenario inputs (server recomputes the result)
+      description: |
+        Rebases on the current `ledgerVersion` (clears `stale`). Infeasible inputs are
+        `422 engine_infeasible` with a pointer to the offending input.
+      parameters: [{ $ref: '#/components/parameters/IfMatchScenario' }]
+      requestBody:
+        required: true
+        description: Same `name`, `baseAsOf` and `inputs` shape as the `Scenario` example.
+        content: { application/json: { schema: { $ref: '#/components/schemas/ScenarioUpdate' } } }
+      responses:
+        '200':
+          description: Saved.
+          headers: { ETag: { $ref: '#/components/headers/ScenarioETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Scenario' }
+              examples: { seriesA: { $ref: '#/components/examples/ScenarioSeriesA' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/ScenarioConflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+    delete:
+      tags: [Modeling]
+      operationId: deleteScenario
+      summary: Delete a scenario (never touches the ledger)
+      responses: { '204': { description: Deleted. }, '404': { $ref: '#/components/responses/NotFound' } }
+  /companies/{companyId}/waterfall:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    get:
+      tags: [Modeling]
+      operationId: getWaterfall
+      summary: Exit waterfall at one exit value, plus all breakpoints
+      description: |
+        Server-authoritative result; the client mirror runs during drags and this call runs when the
+        slider settles. Breakpoints do not depend on `exitValue`, so one response draws the whole
+        chart (domain-math §6). Unconverted SAFEs follow domain-math §5.5 (stated simplification,
+        echoed in `notes`). Grouping by class / stakeholder / holder type is done client-side.
+      parameters:
+        - name: scenarioId
+          in: query
+          description: Base = this saved scenario's post-money table. Absent = current cap table.
+          schema: { $ref: '#/components/schemas/Uuid' }
+        - { $ref: '#/components/parameters/AsOf' }
+        - name: exitValue
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Money' }
+          example: '45000000.00'
+        - name: expenses
+          in: query
+          description: Transaction expenses / debt, subtracted first. 0 ≤ expenses ≤ exitValue.
+          schema: { $ref: '#/components/schemas/Money' }
+          example: '0.00'
+        - { name: options, in: query, schema: { $ref: '#/components/schemas/OptionsTreatment' } }
+      responses:
+        '200':
+          description: Waterfall.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Waterfall' }
+              examples: { at45m: { $ref: '#/components/examples/WaterfallNorthwind45m' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /companies/{companyId}/explain:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    get:
+      tags: [Explain]
+      operationId: getExplanation
+      summary: Recompute and return the derivation of one number
+      description: |
+        Nothing is stored; the id is a deterministic, recomputable key (deep link
+        `#explain=<id>`). Live round/exit numbers are explained by the client engine; this endpoint
+        serves server-computed numbers and deep links. Grammar (`{date}` = `YYYY-MM-DD`):
+
+        | Id | Number |
+        |---|---|
+        | `captable:{date}:total:{fdShares\|osShares\|poolAvailable\|optionsOutstanding}` | totals |
+        | `captable:{date}:holder:{stakeholderId}:{fdShares\|osShares\|fdPct\|osPct\|safeEstimate}` | holder cells |
+        | `captable:{date}:class:{shareClassId}:{fdShares\|fdPct\|osPct\|liquidationPreference}` | class cells |
+        | `captable:{date}:group:{groupKey}:{fdPct\|osPct}` | group rows, donut |
+        | `captable:{date}:lastPricePerShare` | KPI |
+        | `stakeholder:{stakeholderId}:{date}:illustrativeValue` | detail tile |
+        | `grant:{grantId}:{date}:{vested\|exercisable}` | vesting |
+        | `safe:{safeId}:{date}:estimate` | SAFE estimate |
+        | `tx:{transactionId}:{conversionPrice\|shares\|consideration}` | ledger derived values |
+        | `scenario:{scenarioId}:{stepId}` | saved round (step ids: domain-math §4) |
+        | `waterfall:{current@{date}\|{scenarioId}}:{exitValue}:{expenses}:{options}:{stepId}` | exit |
+        | `breakpoint:{current@{date}\|{scenarioId}}:{options}:{index}` | breakpoint marker |
+
+        If the id embeds a state that has since changed, the trace is recomputed on the current
+        data and `stale: true` is set. Unknown or malformed ids are `404`.
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string, maxLength: 300 }
+          example: captable:2026-11-12:holder:0192f0a2-1111-7a00-8000-000000000001:fdPct
+      responses:
+        '200':
+          description: Trace.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExplainTrace' }
+              examples: { mayaFdPct: { $ref: '#/components/examples/ExplainMayaFdPct' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /companies/{companyId}/imports:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    post:
+      tags: [Import]
+      operationId: uploadImport
+      summary: Upload a CSV (wizard step 1, parse only)
+      description: |
+        Stores the file (≤ 10 MB, ≤ 10,000 rows, UTF-8) for 24 h and returns headers, samples, a
+        suggested mapping (header synonyms) and date-format detection. Nothing touches the ledger.
+        File-level problems are `422` with codes `not_csv`, `file_empty`, `not_utf8`, `too_many_rows`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  contentMediaType: text/csv
+                  description: The CSV file.
+      responses:
+        '201':
+          description: Parsed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportUpload' }
+              examples: { parsed: { $ref: '#/components/examples/ImportUploadNorthwind' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /companies/{companyId}/imports/{importId}/validate:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/ImportId' }]
+    post:
+      tags: [Import]
+      operationId: validateImport
+      summary: Dry-run the mapped rows on top of the current ledger (steps 2–3)
+      description: |
+        Replays the rows in date order on top of the current ledger. Row issues use the same codes
+        and params as the drawer, plus `line` and `column`. All issues are returned (≤ 10,000 rows),
+        so the client builds the "Download errors CSV" file from the original file it holds. Mapping
+        problems are `422` (`mapping_required`, `mapping_duplicate`, `ambiguous_date`). The
+        response's `ledgerVersion` is what `commit` sends as `If-Match`. Re-upload keeps the mapping
+        client-side.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportValidateRequest' }
+            example:
+              mapping:
+                - { columnIndex: 0, field: date }
+                - { columnIndex: 1, field: type }
+                - { columnIndex: 2, field: stakeholder }
+                - { columnIndex: 3, field: quantity }
+                - { columnIndex: 4, field: price_per_share }
+                - { columnIndex: 5, field: note }
+              dateFormat: MM/DD/YYYY
+              createStakeholders: true
+              createShareClasses: false
+              importVoidedRows: false
+      responses:
+        '200':
+          description: Dry-run result.
+          headers: { ETag: { $ref: '#/components/headers/LedgerETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportValidation' }
+              examples: { threeErrors: { $ref: '#/components/examples/ImportValidationErrors' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /companies/{companyId}/imports/{importId}/commit:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/ImportId' }]
+    post:
+      tags: [Import]
+      operationId: commitImport
+      summary: Import all validated rows atomically (step 4)
+      description: |
+        One DB transaction, one replay. Requires zero errors in the latest validation
+        (`409 import_has_errors`) and an unchanged ledger (`412 ledger_conflict` → "Re-validate").
+        `Idempotency-Key` makes retries safe: the same key returns the original result.
+      parameters:
+        - { $ref: '#/components/parameters/IfMatchLedger' }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 128 }
+          example: 7d1e2c8a-4b0f-4f5e-9a51-1c9e8f0b2d33
+      responses:
+        '200':
+          description: Imported.
+          headers: { ETag: { $ref: '#/components/headers/LedgerETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportCommitResult' }
+              example:
+                importId: 0192f0a6-5555-7e00-8000-000000000001
+                createdTransactions: 22
+                createdStakeholders: 18
+                createdShareClasses: 0
+                firstSeq: 1
+                lastSeq: 22
+                ledgerVersion: 23
+                committedAt: '2026-11-12T16:20:05Z'
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/LedgerConflict' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /companies/{companyId}/imports/{importId}/undo:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }, { $ref: '#/components/parameters/ImportId' }]
+    post:
+      tags: [Import]
+      operationId: undoImport
+      summary: Void every active transaction of a committed import
+      description: |
+        Voids all rows with reason "Import undone" (append-only). `409 void_has_dependents` if
+        transactions entered after the import depend on them. Stakeholders and classes created by
+        the import are kept.
+      parameters: [{ $ref: '#/components/parameters/IfMatchLedger' }]
+      responses:
+        '200':
+          description: Undone.
+          headers: { ETag: { $ref: '#/components/headers/LedgerETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportUndoResult' }
+              example: { importId: 0192f0a6-5555-7e00-8000-000000000001, voidedTransactions: 22, ledgerVersion: 24 }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/VoidHasDependents' }
+        '412': { $ref: '#/components/responses/LedgerConflict' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: tranche_session
+      description: Opaque 32-byte session token set by `POST /auth/login` (the server stores its SHA-256).
+  headers:
+    XRequestId:
+      description: Request id, also in problem bodies and server logs.
+      schema: { type: string }
+      example: 01JCQ8Z3V4N8K2M5P7R9T1W3Y5
+    LedgerETag:
+      description: Strong tag of the company ledger state, `"<ledgerVersion>"`. Send it as `If-Match` on ledger writes.
+      schema: { type: string }
+      example: '"31"'
+    ProjectionETag:
+      description: Weak tag over `dataVersion`, `asOf` and (model base only) the scenario revision.
+      schema: { type: string }
+      example: W/"47:2026-11-12"
+    ScenarioETag:
+      description: '`"<revision>"` of the scenario.'
+      schema: { type: string }
+      example: '"7"'
+    RetryAfter:
+      description: Seconds to wait.
+      schema: { type: integer }
+      example: 42
+    ContentDisposition:
+      description: Attachment with the export filename.
+      schema: { type: string }
+      example: attachment; filename="northwind-robotics_ledger_2026-11-12.csv"
+  parameters:
+    CompanyId:
+      name: companyId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+      example: 0192f0a1-7c3e-7b42-9d1a-3f6c2e8b5a01
+    TransactionId:
+      name: transactionId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+      example: 0192f0a4-3333-7c00-8000-000000000004
+    StakeholderId:
+      name: stakeholderId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+      example: 0192f0a2-1111-7a00-8000-000000000003
+    ShareClassId:
+      name: shareClassId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+      example: 0192f0a3-2222-7b00-8000-000000000002
+    ScenarioId:
+      name: scenarioId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+      example: 0192f0a5-4444-7d00-8000-000000000001
+    ImportId:
+      name: importId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+      example: 0192f0a6-5555-7e00-8000-000000000001
+    AsOf:
+      name: asOf
+      in: query
+      description: Projection date (inclusive). Defaults to today in the server's configured zone.
+      schema: { type: string, format: date }
+      example: '2026-11-12'
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque `nextCursor` from the previous page.
+      schema: { type: string, maxLength: 512 }
+    IfMatchLedger:
+      name: If-Match
+      in: header
+      required: true
+      description: '`"<ledgerVersion>"` the client last saw (ETag of any ledger read).'
+      schema: { type: string }
+      example: '"31"'
+    IfMatchScenario:
+      name: If-Match
+      in: header
+      required: true
+      description: '`"<revision>"` from the last GET or PUT of the scenario.'
+      schema: { type: string }
+      example: '"7"'
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: ETag from a previous response; a match returns `304`.
+      schema: { type: string }
+      example: W/"47:2026-11-12"
+    TxType:
+      name: type
+      in: query
+      description: Comma-separated transaction types.
+      style: form
+      explode: false
+      schema: { type: array, items: { $ref: '#/components/schemas/TransactionType' } }
+      example: [grant_options, exercise]
+    TxStakeholderId:
+      name: stakeholderId
+      in: query
+      description: Matches any role (holder, from, to).
+      schema: { $ref: '#/components/schemas/Uuid' }
+    TxShareClassId: { name: shareClassId, in: query, schema: { $ref: '#/components/schemas/Uuid' } }
+    TxFrom:
+      name: from
+      in: query
+      description: Effective date lower bound (inclusive).
+      schema: { type: string, format: date }
+    TxTo:
+      name: to
+      in: query
+      description: Effective date upper bound (inclusive); before `from` is `400 date_range_invalid`.
+      schema: { type: string, format: date }
+    TxQuery:
+      name: q
+      in: query
+      description: Case-insensitive search over stakeholder names, certificate ids and notes.
+      schema: { type: string, maxLength: 200 }
+  responses:
+    BadRequest:
+      description: Malformed request (`bad_request`, `cursor_invalid`, `date_range_invalid`).
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Unauthenticated:
+      description: No or expired session (`unauthenticated`). The UI redirects to `/login?next=`.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://tranche.dev/problems/unauthenticated
+            title: Sign in to continue
+            status: 401
+            code: unauthenticated
+            requestId: 01JCQ8Z3V4N8K2M5P7R9T1W3Y5
+    InvalidCredentials:
+      description: Wrong username or password (`invalid_credentials`).
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Forbidden:
+      description: Role lacks permission (`forbidden`) or the CSRF check failed (`csrf_rejected`).
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotFound:
+      description: Resource does not exist (`not_found`).
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Conflict:
+      description: |
+        State conflict: `demo_exists`, `stakeholder_has_transactions`, `class_in_use`,
+        `import_has_errors`, `import_not_validated`, `import_already_committed`, `import_expired`.
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    LedgerInvariant:
+      description: |
+        The write is well-formed but replaying the ledger with it breaks an invariant at some date
+        (`ledger_invariant`). `errors[]` name the offending transactions (`seq`, `transactionId`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://tranche.dev/problems/ledger-invariant
+            title: This change would make a later transaction impossible
+            status: 409
+            code: ledger_invariant
+            detail: 'With this grant, the pool is overdrawn on 2026-01-12 by transaction #21.'
+            requestId: 01JCQ8Z3V4N8K2M5P7R9T1W3Y5
+            errors:
+              - pointer: /quantity
+                code: exceeds_pool_available
+                message: The pool has only 727,000 options available on 2026-01-12.
+                params: { available: 727000, date: '2026-01-12' }
+                seq: 21
+                transactionId: 0192f0a4-3333-7c00-8000-000000000021
+    VoidHasDependents:
+      description: Later active transactions depend on this one (`void_has_dependents`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://tranche.dev/problems/void-has-dependents
+            title: Later transactions depend on this one
+            status: 409
+            code: void_has_dependents
+            detail: 'This grant has 1 later dependent transaction(s): #20.'
+            requestId: 01JCQ8Z3V4N8K2M5P7R9T1W3Y5
+            dependents:
+              - transactionId: 0192f0a4-3333-7c00-8000-000000000020
+                seq: 20
+                type: exercise
+                effectiveDate: '2025-11-03'
+    LedgerConflict:
+      description: '`If-Match` is stale (`ledger_conflict`). `newTransactions` lists what was appended since.'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://tranche.dev/problems/ledger-conflict
+            title: The ledger changed while you were editing
+            status: 412
+            code: ledger_conflict
+            requestId: 01JCQ8Z3V4N8K2M5P7R9T1W3Y5
+            currentVersion: 32
+            newTransactions:
+              - transactionId: 0192f0a4-3333-7c00-8000-000000000023
+                seq: 23
+                type: grant_options
+                effectiveDate: '2026-11-12'
+    ScenarioConflict:
+      description: '`If-Match` revision is stale (`scenario_conflict`).'
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    PreconditionRequired:
+      description: '`If-Match` header missing (`precondition_required`).'
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    ValidationFailed:
+      description: |
+        Field-level validation (`validation_failed`) or infeasible model inputs
+        (`engine_infeasible`). `errors[].code` values are listed on `FieldError`.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://tranche.dev/problems/validation
+            title: Request has invalid fields
+            status: 422
+            code: validation_failed
+            detail: 1 field is invalid.
+            instance: /api/companies/0192f0a1-7c3e-7b42-9d1a-3f6c2e8b5a01/transactions
+            requestId: 01JCQ8Z3V4N8K2M5P7R9T1W3Y5
+            errors:
+              - pointer: /quantity
+                code: exceeds_vested
+                message: Only 32,000 options are vested and unexercised on 2026-11-12.
+                params: { available: 32000, date: '2026-11-12' }
+    RateLimited:
+      description: Too many attempts (`rate_limited`).
+      headers: { Retry-After: { $ref: '#/components/headers/RetryAfter' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    PayloadTooLarge:
+      description: Upload over 10 MB (`file_too_large`).
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+  schemas:
+    Uuid: { type: string, format: uuid, examples: [0192f0a1-7c3e-7b42-9d1a-3f6c2e8b5a01] }
+    ShareCount: { type: integer, format: int64, minimum: 0, maximum: 9007199254740991, examples: [4000000] }
+    SignedShareCount:
+      type: integer
+      format: int64
+      minimum: -9007199254740991
+      maximum: 9007199254740991
+      examples: [-40000]
+    Money:
+      type: string
+      pattern: ^\d{1,18}(\.\d{1,2})?$
+      description: Non-negative amount in company currency, ≤ 2 dp.
+      examples: ['2000000.00']
+    Price:
+      type: string
+      pattern: ^\d{1,14}(\.\d{1,6})?$
+      description: Non-negative price per share, ≤ 6 dp (outputs always 6 dp).
+      examples: ['1.600000']
+    Ratio:
+      type: string
+      pattern: ^\d{1,6}(\.\d{1,10})?$
+      description: Non-negative decimal fraction or multiple (`"0.2"` = 20%, `"1.5"` = 1.5×). Outputs of ownership are 10 dp.
+      examples: ['0.3944530046']
+    SignedRatio:
+      type: string
+      pattern: ^-?\d{1,6}(\.\d{1,10})?$
+      description: Signed fraction (e.g. Δ ownership; `-0.1` = −10 pp).
+      examples: ['-0.1976988373']
+    Currency:
+      type: string
+      pattern: ^[A-Z]{3}$
+      description: ISO 4217 code.
+      examples: [USD]
+    TransactionType:
+      type: string
+      enum: [issue_shares, grant_options, exercise, transfer, cancel, issue_safe, convert, authorize_pool]
+    StakeholderKind: { type: string, enum: [founder, employee, advisor, investor, entity] }
+    ShareClassKind: { type: string, enum: [common, preferred, option_pool] }
+    Participation: { type: string, enum: [none, full, capped] }
+    OptionsTreatment: { type: string, enum: [all_outstanding, vested_only, exclude], default: all_outstanding }
+    UserRef:
+      type: object
+      required: [id, displayName]
+      properties: { id: { $ref: '#/components/schemas/Uuid' }, displayName: { type: string } }
+    NamedRef:
+      type: object
+      required: [id, name]
+      properties: { id: { $ref: '#/components/schemas/Uuid' }, name: { type: string } }
+    PageMeta:
+      type: object
+      description: |
+        - `nextCursor`: Pass as `cursor` for the next page; null at the end.
+        - `total`: Count of all items matching the filters.
+      required: [nextCursor, total]
+      properties: { nextCursor: { type: [string, 'null'] }, total: { type: integer } }
+    Problem:
+      type: object
+      description: |
+        RFC 9457 problem details with Tranche extensions.
+        - `params`: Values for the UI copy template.
+        - `currentVersion`: Current ledger version / scenario revision (412 only).
+        - `newTransactions`: Transactions appended since the client's version (412 `ledger_conflict`).
+      required: [type, title, status, code, requestId]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        code:
+          type: string
+          description: |
+            Stable machine key: `bad_request`, `cursor_invalid`, `unauthenticated`,
+            `invalid_credentials`, `forbidden`, `csrf_rejected`, `not_found`, `demo_exists`,
+            `stakeholder_has_transactions`, `class_in_use`, `ledger_invariant`, `void_has_dependents`,
+            `import_has_errors`, `import_not_validated`, `import_already_committed`, `import_expired`,
+            `ledger_conflict`, `scenario_conflict`, `file_too_large`, `date_range_invalid`, `validation_failed`,
+            `engine_infeasible`, `precondition_required`, `rate_limited`, `auth_not_configured`,
+            `internal`.
+        requestId: { type: string }
+        params: { type: object, additionalProperties: true }
+        errors: { type: array, items: { $ref: '#/components/schemas/FieldError' } }
+        dependents: { type: array, items: { $ref: '#/components/schemas/TxRef' } }
+        currentVersion: { type: integer }
+        newTransactions: { type: array, items: { $ref: '#/components/schemas/TxRef' } }
+        retryAfterSeconds: { type: integer }
+    FieldError:
+      type: object
+      description: |
+        - `pointer`: RFC 6901 pointer into the request body (`""` = form level).
+        - `message`: English fallback text. The UI renders its own copy from `code` + `params`.
+        - `seq`: Offending ledger transaction (replay errors).
+        - `line`: CSV line (import errors).
+        - `column`: CSV column header (import errors).
+      required: [pointer, code, message]
+      properties:
+        pointer: { type: string }
+        code:
+          type: string
+          description: |
+            `required`, `invalid_format`, `out_of_range`, `too_long`, `name_taken`,
+            `external_id_taken`, `certificate_taken`, `future_date`, `before_incorporation`,
+            `before_grant`, `exceeds_authorized`, `exceeds_pool_available`, `exceeds_vested`,
+            `exceeds_holdings`, `exceeds_outstanding`, `grant_expired`, `safe_already_converted`,
+            `same_stakeholder`, `safe_terms_missing`, `cap_below_principal`,
+            `vesting_frequency_mismatch`, `cliff_exceeds_period`, `vesting_start_too_early`,
+            `expiration_before_grant`, `class_kind_mismatch`, `authorized_below_issued`,
+            `pool_exceeds_authorized`, `participation_cap_too_low`, `currency_locked`,
+            `duplicate_investor`, `pool_target_infeasible`,
+            `safe_ownership_infeasible`, `safe_conversion_unstable`, `conversion_override_deviation` (warning), `expenses_exceed_exit_value`,
+            `missing_prerequisite`, `unknown_stakeholder`, `unknown_share_class`, `unknown_ref`,
+            `ambiguous_date`, `mapping_required`, `mapping_duplicate`, `not_csv`, `file_empty`,
+            `not_utf8`, `too_many_rows`.
+        message: { type: string }
+        params: { type: object, additionalProperties: true }
+        seq: { type: integer }
+        transactionId: { $ref: '#/components/schemas/Uuid' }
+        line: { type: integer }
+        column: { type: string }
+        severity: { type: string, enum: [error, warning], default: error }
+    TxRef:
+      type: object
+      required: [transactionId, seq, type, effectiveDate]
+      properties:
+        transactionId: { $ref: '#/components/schemas/Uuid' }
+        seq: { type: integer }
+        type: { $ref: '#/components/schemas/TransactionType' }
+        effectiveDate: { type: string, format: date }
+    AuthStatus:
+      type: object
+      required: [setupRequired, instanceHost, version]
+      properties: { setupRequired: { type: boolean }, instanceHost: { type: string }, version: { type: string } }
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 1, maxLength: 64 }
+        password: { type: string, minLength: 1, maxLength: 1024 }
+    User:
+      type: object
+      required: [id, username, displayName, role]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        username: { type: string }
+        displayName: { type: string }
+        role: { type: string, enum: [admin, member] }
+    Company:
+      type: object
+      description: |
+        - `slug`: Used in export filenames.
+        - `ledgerVersion`: Bumps on every transaction or share-class write.
+        - `dataVersion`: Bumps on any company write (incl. stakeholder renames).
+        - `currencyLocked`: True once any priced transaction exists.
+      required: [id, name, slug, currency, incorporationDate, ledgerVersion, dataVersion, currencyLocked, stakeholderCount,
+        lastTxDate, fdShares, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        slug: { type: string }
+        currency: { $ref: '#/components/schemas/Currency' }
+        incorporationDate: { type: [string, 'null'], format: date }
+        ledgerVersion: { type: integer }
+        dataVersion: { type: integer }
+        currencyLocked: { type: boolean }
+        stakeholderCount: { type: integer }
+        lastTxDate: { type: [string, 'null'], format: date }
+        fdShares: { $ref: '#/components/schemas/ShareCount' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CompanyCreate:
+      type: object
+      description: |
+        - `commonClass`: Creates a "Common" class. Omit or null to skip.
+        - `optionPool`: Requires `commonClass`. `reservedShares` ≤ common authorized.
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        currency: { $ref: '#/components/schemas/Currency', default: USD }
+        incorporationDate: { type: [string, 'null'], format: date }
+        commonClass:
+          type: [object, 'null']
+          required: [authorized]
+          properties: { authorized: { type: integer, minimum: 1, maximum: 9007199254740991 } }
+        optionPool:
+          type: [object, 'null']
+          required: [reservedShares]
+          properties:
+            name:
+              type: string
+              maxLength: 60
+              default: Equity incentive plan
+            reservedShares: { $ref: '#/components/schemas/ShareCount' }
+    CompanyUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        currency: { $ref: '#/components/schemas/Currency' }
+        incorporationDate: { type: [string, 'null'], format: date }
+    CompanyPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/Company' } } }
+    CapTable:
+      type: object
+      description: |
+        - `dataVersion`: Bumps on any company write (incl. renames).
+        - `lastPricedRound`: Latest priced preferred issuance on or before `asOf`.
+        - `stakeholders`: Every stakeholder with a non-zero position, ordered by FD shares desc.
+      required: [companyId, asOf, ledgerVersion, dataVersion, computedAt, engineVersion, totals, lastPricedRound,
+        stakeholders, groups, classes, pools, timeline]
+      properties:
+        companyId: { $ref: '#/components/schemas/Uuid' }
+        asOf: { type: string, format: date }
+        ledgerVersion: { type: integer }
+        dataVersion: { type: integer }
+        computedAt: { type: string, format: date-time }
+        engineVersion: { type: string }
+        totals:
+          type: object
+          required: [outstandingShares, optionsOutstanding, poolAvailable, fullyDilutedShares, safeEstimateShares,
+            safePrincipal, liquidationPreference]
+          properties:
+            outstandingShares: { $ref: '#/components/schemas/ShareCount' }
+            optionsOutstanding: { $ref: '#/components/schemas/ShareCount' }
+            poolAvailable: { $ref: '#/components/schemas/ShareCount' }
+            fullyDilutedShares: { $ref: '#/components/schemas/ShareCount' }
+            safeEstimateShares: { $ref: '#/components/schemas/ShareCount' }
+            safePrincipal: { $ref: '#/components/schemas/Money' }
+            liquidationPreference: { $ref: '#/components/schemas/Money' }
+        lastPricedRound:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              required: [pricePerShare, shareClassId, className, effectiveDate, transactionId]
+              properties:
+                pricePerShare: { $ref: '#/components/schemas/Price' }
+                shareClassId: { $ref: '#/components/schemas/Uuid' }
+                className: { type: string }
+                effectiveDate: { type: string, format: date }
+                transactionId: { $ref: '#/components/schemas/Uuid' }
+        stakeholders: { type: array, items: { $ref: '#/components/schemas/CapTableHolderRow' } }
+        groups: { type: array, items: { $ref: '#/components/schemas/CapTableGroupRow' } }
+        classes: { type: array, items: { $ref: '#/components/schemas/CapTableClassRow' } }
+        pools: { type: array, items: { $ref: '#/components/schemas/PoolStats' } }
+        timeline:
+          type: object
+          description: |
+            - `events`: One entry per distinct effective date of active transactions (all dates, not just ≤ asOf).
+          required: [firstTxDate, events]
+          properties:
+            firstTxDate: { type: [string, 'null'], format: date }
+            events:
+              type: array
+              items:
+                type: object
+                description: |
+                  - `majorLabels`: Preferred issuances and conversions on that date.
+                required: [date, count, cumulativeCount, majorLabels]
+                properties:
+                  date: { type: string, format: date }
+                  count: { type: integer }
+                  cumulativeCount: { type: integer }
+                  majorLabels: { type: array, items: { type: string } }
+    CapTableHolderRow:
+      type: object
+      required: [stakeholderId, name, kind, group, holdings, options, osShares, fdShares, osPct, fdPct, safePrincipal,
+        safeEstimateShares]
+      properties:
+        stakeholderId: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+        kind: { $ref: '#/components/schemas/StakeholderKind' }
+        group: { $ref: '#/components/schemas/HolderGroup' }
+        holdings: { type: array, items: { $ref: '#/components/schemas/Holding' } }
+        options:
+          type: object
+          description: |
+            - `vested`: Vested and unexercised.
+          required: [outstanding, vested, unvested]
+          properties:
+            outstanding: { $ref: '#/components/schemas/ShareCount' }
+            vested: { $ref: '#/components/schemas/ShareCount' }
+            unvested: { $ref: '#/components/schemas/ShareCount' }
+        osShares: { $ref: '#/components/schemas/ShareCount' }
+        fdShares: { $ref: '#/components/schemas/ShareCount' }
+        osPct: { $ref: '#/components/schemas/Ratio' }
+        fdPct: { $ref: '#/components/schemas/Ratio' }
+        safePrincipal: { $ref: '#/components/schemas/Money' }
+        safeEstimateShares: { $ref: '#/components/schemas/ShareCount' }
+    Holding:
+      type: object
+      required: [shareClassId, shares, asConvertedShares]
+      properties:
+        shareClassId: { $ref: '#/components/schemas/Uuid' }
+        shares: { $ref: '#/components/schemas/ShareCount' }
+        asConvertedShares: { $ref: '#/components/schemas/ShareCount' }
+    HolderGroup:
+      type: string
+      enum: [founders, employees_advisors, investors, other]
+      description: founder → founders; employee/advisor → employees_advisors; investor → investors; entity → other.
+    CapTableGroupRow:
+      type: object
+      required: [group, osShares, fdShares, osPct, fdPct]
+      properties:
+        group: { type: string, enum: [founders, employees_advisors, investors, other, pool_available] }
+        osShares: { $ref: '#/components/schemas/ShareCount' }
+        fdShares: { $ref: '#/components/schemas/ShareCount' }
+        osPct: { $ref: '#/components/schemas/Ratio' }
+        fdPct: { $ref: '#/components/schemas/Ratio' }
+    CapTableClassRow:
+      type: object
+      description: |
+        - `authorized`: For pools, the reserved size from the ledger.
+        - `issued`: Issued and outstanding (0 for pools).
+      required: [shareClassId, name, kind, seniority, authorized, issued, asConvertedShares, optionsOutstanding,
+        poolAvailable, fdShares, fdPct, osPct, liquidationPreference]
+      properties:
+        shareClassId: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+        kind: { $ref: '#/components/schemas/ShareClassKind' }
+        seniority: { type: [integer, 'null'] }
+        authorized: { $ref: '#/components/schemas/ShareCount' }
+        issued: { $ref: '#/components/schemas/ShareCount' }
+        asConvertedShares: { $ref: '#/components/schemas/ShareCount' }
+        optionsOutstanding: { $ref: '#/components/schemas/ShareCount' }
+        poolAvailable: { $ref: '#/components/schemas/ShareCount' }
+        fdShares: { $ref: '#/components/schemas/ShareCount' }
+        fdPct: { $ref: '#/components/schemas/Ratio' }
+        osPct: { $ref: '#/components/schemas/Ratio' }
+        liquidationPreference: { $ref: '#/components/schemas/Money' }
+    PoolStats:
+      type: object
+      description: |
+        - `reserved`: Σ authorize_pool.
+      required: [shareClassId, name, reserved, granted, exercised, cancelledReturned, outstanding, available, fdPct]
+      properties:
+        shareClassId: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+        reserved: { $ref: '#/components/schemas/ShareCount' }
+        granted: { $ref: '#/components/schemas/ShareCount' }
+        exercised: { $ref: '#/components/schemas/ShareCount' }
+        cancelledReturned: { $ref: '#/components/schemas/ShareCount' }
+        outstanding: { $ref: '#/components/schemas/ShareCount' }
+        available: { $ref: '#/components/schemas/ShareCount' }
+        fdPct: { $ref: '#/components/schemas/Ratio' }
+    TxCommon:
+      type: object
+      description: |
+        - `effectiveDate`: ≤ today; ≥ incorporation date if set.
+      required: [type, effectiveDate]
+      properties:
+        type: { $ref: '#/components/schemas/TransactionType' }
+        effectiveDate: { type: string, format: date }
+        note: { type: [string, 'null'], maxLength: 1000 }
+        documentRef: { type: [string, 'null'], maxLength: 200 }
+    TransactionInput:
+      description: Discriminated by `type`. Same shape is returned as `Transaction.input`.
+      oneOf:
+        - { $ref: '#/components/schemas/IssueSharesInput' }
+        - { $ref: '#/components/schemas/GrantOptionsInput' }
+        - { $ref: '#/components/schemas/ExerciseInput' }
+        - { $ref: '#/components/schemas/TransferInput' }
+        - { $ref: '#/components/schemas/CancelInput' }
+        - { $ref: '#/components/schemas/IssueSafeInput' }
+        - { $ref: '#/components/schemas/ConvertInput' }
+        - { $ref: '#/components/schemas/AuthorizePoolInput' }
+      discriminator:
+        propertyName: type
+        mapping:
+          issue_shares: '#/components/schemas/IssueSharesInput'
+          grant_options: '#/components/schemas/GrantOptionsInput'
+          exercise: '#/components/schemas/ExerciseInput'
+          transfer: '#/components/schemas/TransferInput'
+          cancel: '#/components/schemas/CancelInput'
+          issue_safe: '#/components/schemas/IssueSafeInput'
+          convert: '#/components/schemas/ConvertInput'
+          authorize_pool: '#/components/schemas/AuthorizePoolInput'
+    IssueSharesInput:
+      allOf:
+        - { $ref: '#/components/schemas/TxCommon' }
+        - type: object
+          description: |
+            - `shareClassId`: Common or preferred (not a pool).
+            - `pricePerShare`: Required for preferred.
+            - `certificateId`: Unique within the company.
+          required: [type, stakeholderId, shareClassId, quantity]
+          properties:
+            type: { const: issue_shares }
+            stakeholderId: { $ref: '#/components/schemas/Uuid' }
+            shareClassId: { $ref: '#/components/schemas/Uuid' }
+            quantity: { type: integer, minimum: 1, maximum: 9007199254740991 }
+            pricePerShare: { oneOf: [{ $ref: '#/components/schemas/Price' }, { type: 'null' }] }
+            certificateId: { type: [string, 'null'], maxLength: 64 }
+    GrantOptionsInput:
+      allOf:
+        - { $ref: '#/components/schemas/TxCommon' }
+        - type: object
+          description: |
+            - `vestingStartDate`: ≥ grant date − 1 year.
+            - `expirationDate`: Defaults to grant date + 10 years.
+          required: [type, stakeholderId, poolClassId, quantity, strikePrice, vestingStartDate, vestingMonths, cliffMonths,
+            vestingFrequency]
+          properties:
+            type: { const: grant_options }
+            stakeholderId: { $ref: '#/components/schemas/Uuid' }
+            poolClassId: { $ref: '#/components/schemas/Uuid' }
+            quantity: { type: integer, minimum: 1, maximum: 9007199254740991 }
+            optionType: { type: string, enum: [iso, nso], default: iso }
+            strikePrice: { $ref: '#/components/schemas/Price' }
+            vestingStartDate: { type: string, format: date }
+            vestingMonths: { type: integer, minimum: 1, maximum: 120 }
+            cliffMonths: { type: integer, minimum: 0, maximum: 120 }
+            vestingFrequency: { type: string, enum: [monthly, quarterly, annually] }
+            expirationDate: { type: [string, 'null'], format: date }
+    ExerciseInput:
+      allOf:
+        - { $ref: '#/components/schemas/TxCommon' }
+        - type: object
+          description: |
+            - `grantId`: The grant_options transaction id.
+          required: [type, grantId, quantity]
+          properties:
+            type: { const: exercise }
+            grantId: { $ref: '#/components/schemas/Uuid' }
+            quantity: { type: integer, minimum: 1, maximum: 9007199254740991 }
+    TransferInput:
+      allOf:
+        - { $ref: '#/components/schemas/TxCommon' }
+        - type: object
+          required: [type, fromStakeholderId, toStakeholderId, shareClassId, quantity]
+          properties:
+            type: { const: transfer }
+            fromStakeholderId: { $ref: '#/components/schemas/Uuid' }
+            toStakeholderId: { $ref: '#/components/schemas/Uuid' }
+            shareClassId: { $ref: '#/components/schemas/Uuid' }
+            quantity: { type: integer, minimum: 1, maximum: 9007199254740991 }
+            pricePerShare: { oneOf: [{ $ref: '#/components/schemas/Price' }, { type: 'null' }] }
+    CancelInput:
+      allOf:
+        - { $ref: '#/components/schemas/TxCommon' }
+        - type: object
+          description: |
+            - `grantId`: Required when target = options.
+            - `stakeholderId`: Required when target = shares.
+            - `shareClassId`: Required when target = shares.
+            - `returnToPool`: Options only.
+          required: [type, target, quantity, reason]
+          properties:
+            type: { const: cancel }
+            target: { type: string, enum: [options, shares] }
+            grantId: { $ref: '#/components/schemas/Uuid' }
+            stakeholderId: { $ref: '#/components/schemas/Uuid' }
+            shareClassId: { $ref: '#/components/schemas/Uuid' }
+            quantity: { type: integer, minimum: 1, maximum: 9007199254740991 }
+            returnToPool: { type: boolean, default: true }
+            reason: { type: string, enum: [termination, repurchase, forfeiture, correction, other] }
+            repurchasePricePerShare: { oneOf: [{ $ref: '#/components/schemas/Price' }, { type: 'null' }] }
+    IssueSafeInput:
+      allOf:
+        - { $ref: '#/components/schemas/TxCommon' }
+        - type: object
+          description: |
+            At least one of `valuationCap` / `discount` (discount `"0"` is explicit). Cap ≥ principal.
+            - `discount`: Fraction in [0, 1), e.g. `"0.2"`.
+          required: [type, stakeholderId, principal]
+          properties:
+            type: { const: issue_safe }
+            stakeholderId: { $ref: '#/components/schemas/Uuid' }
+            principal: { $ref: '#/components/schemas/Money' }
+            safeType: { type: string, enum: [post_money], default: post_money }
+            valuationCap: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
+            discount: { oneOf: [{ $ref: '#/components/schemas/Ratio' }, { type: 'null' }] }
+    ConvertInput:
+      allOf:
+        - { $ref: '#/components/schemas/TxCommon' }
+        - type: object
+          description: |
+            - `safeId`: The issue_safe transaction id.
+            - `shareClassId`: Preferred class.
+            - `companyCapitalization`: Required if the SAFE has a cap. Prefill from `ValidateResult.derived.defaultCompanyCapitalization`.
+            - `sharesOverride`: Shares from the closing documents; computed shares are still stored.
+          required: [type, safeId, shareClassId, roundPricePerShare]
+          properties:
+            type: { const: convert }
+            safeId: { $ref: '#/components/schemas/Uuid' }
+            shareClassId: { $ref: '#/components/schemas/Uuid' }
+            roundPricePerShare: { $ref: '#/components/schemas/Price' }
+            companyCapitalization: { oneOf: [{ $ref: '#/components/schemas/ShareCount' }, { type: 'null' }] }
+            sharesOverride: { oneOf: [{ type: integer, minimum: 1, maximum: 9007199254740991 }, { type: 'null' }] }
+    AuthorizePoolInput:
+      allOf:
+        - { $ref: '#/components/schemas/TxCommon' }
+        - type: object
+          description: |
+            - `quantity`: Shares added to the pool reserve.
+          required: [type, poolClassId, quantity]
+          properties:
+            type: { const: authorize_pool }
+            poolClassId: { $ref: '#/components/schemas/Uuid' }
+            quantity: { type: integer, minimum: 1, maximum: 9007199254740991 }
+    Transaction:
+      type: object
+      description: |
+        - `seq`: Per-company entry order; displayed as `#seq`.
+      required: [id, seq, type, effectiveDate, status, input, derived, createdAt, createdBy, replacesTransactionId,
+        replacedByTransactionId, voidedAt, voidedBy, voidReason, importId]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        seq: { type: integer }
+        type: { $ref: '#/components/schemas/TransactionType' }
+        effectiveDate: { type: string, format: date }
+        status: { type: string, enum: [active, voided] }
+        input: { $ref: '#/components/schemas/TransactionInput' }
+        derived:
+          type: object
+          description: |
+            Engine-computed values stored at write time; names come from the stakeholder and class
+            lists the client already holds (joined by the ids in `input`).
+            - `quantityDelta`: Signed effect on the primary holder (exercise of 20,000 → +20,000 common).
+            - `amount`: Consideration, principal, exercise cost or repurchase total.
+          required: [quantityDelta]
+          properties:
+            quantityDelta: { $ref: '#/components/schemas/SignedShareCount' }
+            amount: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
+            conversionPrice: { $ref: '#/components/schemas/Price' }
+            conversionTerm: { type: string, enum: [cap, discount, round_price] }
+            computedShares: { $ref: '#/components/schemas/ShareCount' }
+            sharesIssued: { $ref: '#/components/schemas/ShareCount' }
+        createdAt: { type: string, format: date-time }
+        createdBy: { $ref: '#/components/schemas/UserRef' }
+        replacesTransactionId: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }
+        replacedByTransactionId: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }
+        voidedAt: { type: [string, 'null'], format: date-time }
+        voidedBy: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        voidReason: { type: [string, 'null'] }
+        importId: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }
+    TransactionDetail:
+      allOf:
+        - { $ref: '#/components/schemas/Transaction' }
+        - type: object
+          description: |
+            - `history`: All versions in this correction chain, oldest first (includes this one).
+            - `dependents`: Later active transactions that depend on this one (blocks void/edit when non-empty).
+          required: [history, dependents]
+          properties:
+            history:
+              type: array
+              items:
+                type: object
+                description: |
+                  - `changedFields`: Input fields that differ from the previous version.
+                required: [transactionId, seq, status, createdAt, createdBy, changedFields]
+                properties:
+                  transactionId: { $ref: '#/components/schemas/Uuid' }
+                  seq: { type: integer }
+                  status: { type: string, enum: [active, voided] }
+                  createdAt: { type: string, format: date-time }
+                  createdBy: { $ref: '#/components/schemas/UserRef' }
+                  changedFields:
+                    type: array
+                    items:
+                      type: object
+                      required: [field, from, to]
+                      properties: { field: { type: string }, from: {}, to: {} }
+            dependents: { type: array, items: { $ref: '#/components/schemas/TxRef' } }
+    TransactionPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items, ledgerVersion]
+          properties:
+            ledgerVersion: { type: integer }
+            items: { type: array, items: { $ref: '#/components/schemas/Transaction' } }
+    TransactionWriteResult:
+      type: object
+      required: [transaction, ledgerVersion]
+      properties: { transaction: { $ref: '#/components/schemas/Transaction' }, ledgerVersion: { type: integer } }
+    CorrectionRequest:
+      type: object
+      required: [transaction]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500, default: Corrected }
+        transaction: { $ref: '#/components/schemas/TransactionInput' }
+    CorrectionResult:
+      type: object
+      required: [voided, created, ledgerVersion]
+      properties:
+        voided: { $ref: '#/components/schemas/Transaction' }
+        created: { $ref: '#/components/schemas/Transaction' }
+        ledgerVersion: { type: integer }
+    VoidRequest:
+      type: object
+      required: [reason]
+      properties: { reason: { type: string, minLength: 3, maxLength: 500 } }
+    ValidateRequest:
+      type: object
+      description: |
+        - `transaction`: A possibly partial `TransactionInput` (must have `type`).
+        - `replacesTransactionId`: Validate as a correction of this transaction.
+      required: [transaction]
+      properties:
+        transaction:
+          type: object
+          required: [type]
+          properties: { type: { $ref: '#/components/schemas/TransactionType' } }
+          additionalProperties: true
+        replacesTransactionId: { $ref: '#/components/schemas/Uuid' }
+    ValidateResult:
+      type: object
+      description: |
+        - `errors`: Errors and warnings (`severity`). `valid` ignores warnings.
+        - `derived`: Read-only drawer values; present when computable from the draft.
+        - `impact`: "After this: …" preview (null when invalid).
+      required: [valid, errors, ledgerVersion, derived, impact]
+      properties:
+        valid: { type: boolean }
+        ledgerVersion: { type: integer }
+        errors: { type: array, items: { $ref: '#/components/schemas/FieldError' } }
+        derived:
+          type: object
+          description: |
+            - `amount`: Consideration, exercise cost or principal.
+            - `available`: The limit for this draft at its date (authorized remaining, pool available, vested-unexercised, holdings, outstanding).
+          properties:
+            amount: { $ref: '#/components/schemas/Money' }
+            available:
+              type: object
+              required: [kind, quantity, asOf]
+              properties:
+                kind:
+                  type: string
+                  enum: [authorized_remaining, pool_available, exercisable, holdings, grant_outstanding, grant_unvested]
+                quantity: { $ref: '#/components/schemas/ShareCount' }
+                asOf: { type: string, format: date }
+                explainId: { type: string }
+            defaultCompanyCapitalization: { $ref: '#/components/schemas/ShareCount' }
+            conversionPrice: { $ref: '#/components/schemas/Price' }
+            conversionTerm: { type: string, enum: [cap, discount, round_price] }
+            computedShares: { $ref: '#/components/schemas/ShareCount' }
+            vestingPreview:
+              type: object
+              description: |
+                - `perPeriodShares`: Typical installment after the cliff.
+              required: [cliffDate, cliffShares, perPeriodShares, endDate, schedule]
+              properties:
+                cliffDate: { type: [string, 'null'], format: date }
+                cliffShares: { $ref: '#/components/schemas/ShareCount' }
+                perPeriodShares: { $ref: '#/components/schemas/ShareCount' }
+                endDate: { type: string, format: date }
+                schedule: { type: array, items: { $ref: '#/components/schemas/VestingPoint' } }
+        impact:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              required: [stakeholderId, shareClassId, sharesAfter, fdPctBefore, fdPctAfter, deltaPp]
+              properties:
+                stakeholderId: { $ref: '#/components/schemas/Uuid' }
+                shareClassId: { $ref: '#/components/schemas/Uuid' }
+                sharesAfter: { $ref: '#/components/schemas/ShareCount' }
+                fdPctBefore: { $ref: '#/components/schemas/Ratio' }
+                fdPctAfter: { $ref: '#/components/schemas/Ratio' }
+                deltaPp: { $ref: '#/components/schemas/SignedRatio' }
+                poolAvailableAfter: { oneOf: [{ $ref: '#/components/schemas/ShareCount' }, { type: 'null' }] }
+    VestingPoint:
+      type: object
+      required: [date, vested]
+      properties: { date: { type: string, format: date }, vested: { $ref: '#/components/schemas/ShareCount' } }
+    Grant:
+      type: object
+      description: |
+        - `id`: The grant_options transaction id.
+        - `vested`: Cumulative vested (incl. exercised).
+        - `outstanding`: granted − exercised − cancelled.
+        - `exercisable`: vested − exercised (0 if expired).
+        - `schedule`: Only with `include=schedule`. One point per vesting period from start to end.
+      required: [id, seq, stakeholder, poolClass, underlyingClass, grantDate, quantity, strikePrice, optionType, vesting,
+        expirationDate, vested, exercised, cancelled, outstanding, exercisable, unvested, status, exercises]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        seq: { type: integer }
+        stakeholder: { $ref: '#/components/schemas/NamedRef' }
+        poolClass: { $ref: '#/components/schemas/NamedRef' }
+        underlyingClass: { $ref: '#/components/schemas/NamedRef' }
+        grantDate: { type: string, format: date }
+        quantity: { $ref: '#/components/schemas/ShareCount' }
+        strikePrice: { $ref: '#/components/schemas/Price' }
+        optionType: { type: string, enum: [iso, nso] }
+        vesting:
+          type: object
+          required: [startDate, months, cliffMonths, frequency]
+          properties:
+            startDate: { type: string, format: date }
+            months: { type: integer }
+            cliffMonths: { type: integer }
+            frequency: { type: string, enum: [monthly, quarterly, annually] }
+        expirationDate: { type: string, format: date }
+        vested: { $ref: '#/components/schemas/ShareCount' }
+        exercised: { $ref: '#/components/schemas/ShareCount' }
+        cancelled: { $ref: '#/components/schemas/ShareCount' }
+        outstanding: { $ref: '#/components/schemas/ShareCount' }
+        exercisable: { $ref: '#/components/schemas/ShareCount' }
+        unvested: { $ref: '#/components/schemas/ShareCount' }
+        status: { type: string, enum: [outstanding, fully_exercised, cancelled, expired] }
+        exercises:
+          type: array
+          items:
+            type: object
+            required: [transactionId, seq, date, quantity]
+            properties:
+              transactionId: { $ref: '#/components/schemas/Uuid' }
+              seq: { type: integer }
+              date: { type: string, format: date }
+              quantity: { $ref: '#/components/schemas/ShareCount' }
+        schedule: { type: array, items: { $ref: '#/components/schemas/VestingPoint' } }
+    GrantPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/Grant' } } }
+    Safe:
+      type: object
+      description: |
+        - `id`: The issue_safe transaction id.
+        - `estimate`: As-converted estimate as of `asOf` (outstanding, capped SAFEs only; never in FD).
+      required: [id, seq, stakeholder, issueDate, principal, safeType, valuationCap, discount, status, conversion, estimate]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        seq: { type: integer }
+        stakeholder: { $ref: '#/components/schemas/NamedRef' }
+        issueDate: { type: string, format: date }
+        principal: { $ref: '#/components/schemas/Money' }
+        safeType: { type: string, enum: [post_money] }
+        valuationCap: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
+        discount: { oneOf: [{ $ref: '#/components/schemas/Ratio' }, { type: 'null' }] }
+        status: { type: string, enum: [outstanding, converted] }
+        conversion:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              required: [transactionId, seq, date, shareClass, conversionPrice, shares]
+              properties:
+                transactionId: { $ref: '#/components/schemas/Uuid' }
+                seq: { type: integer }
+                date: { type: string, format: date }
+                shareClass: { $ref: '#/components/schemas/NamedRef' }
+                conversionPrice: { $ref: '#/components/schemas/Price' }
+                shares: { $ref: '#/components/schemas/ShareCount' }
+        estimate:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              description: |
+                - `ownership`: principal ÷ cap.
+              required: [asOf, shares, ownership]
+              properties:
+                asOf: { type: string, format: date }
+                shares: { $ref: '#/components/schemas/ShareCount' }
+                ownership: { $ref: '#/components/schemas/Ratio' }
+    SafePage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/Safe' } } }
+    StakeholderInput:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 160 }
+        kind: { $ref: '#/components/schemas/StakeholderKind' }
+        email: { type: [string, 'null'], format: email, maxLength: 254 }
+        externalId: { type: [string, 'null'], maxLength: 64 }
+    StakeholderUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 160 }
+        kind: { $ref: '#/components/schemas/StakeholderKind' }
+        email: { type: [string, 'null'], format: email, maxLength: 254 }
+        externalId: { type: [string, 'null'], maxLength: 64 }
+    Stakeholder:
+      type: object
+      description: |
+        Positions (shares, FD %) are not repeated here; the UI joins on `CapTable.stakeholders[].stakeholderId`.
+        - `hasTransactions`: Delete is allowed only when false.
+      required: [id, name, kind, email, externalId, hasTransactions, lastActivityDate, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+        kind: { $ref: '#/components/schemas/StakeholderKind' }
+        email: { type: [string, 'null'] }
+        externalId: { type: [string, 'null'] }
+        hasTransactions: { type: boolean }
+        lastActivityDate: { type: [string, 'null'], format: date }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    StakeholderPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/Stakeholder' } } }
+    StakeholderDetail:
+      allOf:
+        - { $ref: '#/components/schemas/Stakeholder' }
+        - type: object
+          description: |
+            - `illustrativeValue`: FD shares × last PPS (labelled illustrative); null with no priced round.
+          required: [illustrativeValue, holdings]
+          properties:
+            illustrativeValue:
+              oneOf:
+                - { type: 'null' }
+                - type: object
+                  required: [amount, pricePerShare, source]
+                  properties:
+                    amount: { $ref: '#/components/schemas/Money' }
+                    pricePerShare: { $ref: '#/components/schemas/Price' }
+                    source: { type: string }
+            holdings:
+              type: array
+              items:
+                type: object
+                required: [shareClass, shares, costBasis, lots]
+                properties:
+                  shareClass: { $ref: '#/components/schemas/NamedRef' }
+                  shares: { $ref: '#/components/schemas/ShareCount' }
+                  costBasis: { $ref: '#/components/schemas/Money' }
+                  lots:
+                    type: array
+                    items:
+                      type: object
+                      required: [transactionId, seq, date, type, quantity, pricePerShare]
+                      properties:
+                        transactionId: { $ref: '#/components/schemas/Uuid' }
+                        seq: { type: integer }
+                        date: { type: string, format: date }
+                        type: { $ref: '#/components/schemas/TransactionType' }
+                        quantity: { $ref: '#/components/schemas/SignedShareCount' }
+                        pricePerShare: { oneOf: [{ $ref: '#/components/schemas/Price' }, { type: 'null' }] }
+    ShareClassTerms:
+      type: object
+      description: |
+        - `authorized`: Common/preferred only (required for them). Pools are sized by `authorize_pool`.
+        - `originalIssuePrice`: Preferred only (required).
+        - `seniority`: Preferred only; 1 = paid first; equal = pari passu.
+        - `liquidationMultiple`: 0–10, default 1.
+        - `participationCapMultiple`: Capped only; total return multiple incl. LP; > multiple, ≤ 20.
+        - `conversionRatio`: > 0, ≤ 6 dp, default 1.
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        authorized: { type: [integer, 'null'], minimum: 1, maximum: 9007199254740991 }
+        originalIssuePrice: { oneOf: [{ $ref: '#/components/schemas/Price' }, { type: 'null' }] }
+        seniority: { type: [integer, 'null'], minimum: 1 }
+        liquidationMultiple: { oneOf: [{ $ref: '#/components/schemas/Ratio' }, { type: 'null' }] }
+        participation: { $ref: '#/components/schemas/Participation' }
+        participationCapMultiple: { oneOf: [{ $ref: '#/components/schemas/Ratio' }, { type: 'null' }] }
+        conversionRatio: { oneOf: [{ $ref: '#/components/schemas/Ratio' }, { type: 'null' }] }
+    ShareClassCreate:
+      allOf:
+        - { $ref: '#/components/schemas/ShareClassTerms' }
+        - type: object
+          description: |
+            - `underlyingClassId`: Option pools only (a common class).
+            - `initialReserve`: Option pools only.
+            - `reserveDate`: Option pools only; defaults to today.
+          required: [name, kind]
+          properties:
+            kind: { $ref: '#/components/schemas/ShareClassKind' }
+            underlyingClassId: { $ref: '#/components/schemas/Uuid' }
+            initialReserve: { $ref: '#/components/schemas/ShareCount' }
+            reserveDate: { type: string, format: date }
+    ShareClassUpdate: { allOf: [{ $ref: '#/components/schemas/ShareClassTerms' }, { type: object, minProperties: 1 }] }
+    ShareClass:
+      type: object
+      description: |
+        - `stats`: As of today.
+      required: [id, name, kind, underlyingClassId, authorized, originalIssuePrice, seniority, liquidationMultiple,
+        participation, participationCapMultiple, conversionRatio, stats, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+        kind: { $ref: '#/components/schemas/ShareClassKind' }
+        underlyingClassId: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }
+        authorized: { type: [integer, 'null'] }
+        originalIssuePrice: { oneOf: [{ $ref: '#/components/schemas/Price' }, { type: 'null' }] }
+        seniority: { type: [integer, 'null'] }
+        liquidationMultiple: { oneOf: [{ $ref: '#/components/schemas/Ratio' }, { type: 'null' }] }
+        participation: { oneOf: [{ $ref: '#/components/schemas/Participation' }, { type: 'null' }] }
+        participationCapMultiple: { oneOf: [{ $ref: '#/components/schemas/Ratio' }, { type: 'null' }] }
+        conversionRatio: { oneOf: [{ $ref: '#/components/schemas/Ratio' }, { type: 'null' }] }
+        stats:
+          type: object
+          description: |
+            - `reserved`: Pools only: Σ authorize_pool as of today (full pool stats are in the cap table).
+          required: [issued, reserved, liquidationPreference, usedByTransactionCount]
+          properties:
+            issued: { $ref: '#/components/schemas/ShareCount' }
+            liquidationPreference: { $ref: '#/components/schemas/Money' }
+            usedByTransactionCount: { type: integer }
+            reserved: { oneOf: [{ $ref: '#/components/schemas/ShareCount' }, { type: 'null' }] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ShareClassPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/ShareClass' } } }
+    RoundInputs:
+      type: object
+      description: |
+        - `safes`: Every outstanding SAFE with its include flag.
+      required: [preMoney, investors, newClass, pool, safes]
+      properties:
+        preMoney: { $ref: '#/components/schemas/Money' }
+        investors:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            description: |
+              - `rowId`: Client-generated stable key (step ids `new_shares_{rowId}`).
+              - `stakeholderId`: Existing stakeholder, or null for a new name.
+            required: [rowId, name, amount]
+            properties:
+              rowId: { type: string, pattern: '^[a-z0-9]{1,12}$' }
+              stakeholderId: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }
+              name: { type: string, minLength: 1, maxLength: 160 }
+              amount: { $ref: '#/components/schemas/Money' }
+        newClass:
+          type: object
+          description: |
+            - `seniorityMode`: `senior` = rank 1, existing ranks shift down; `pari_passu` = same rank as the current most senior preferred.
+          required: [name, seniorityMode, liquidationMultiple, participation, conversionRatio]
+          properties:
+            name: { type: string, minLength: 1, maxLength: 60 }
+            seniorityMode: { type: string, enum: [senior, pari_passu] }
+            liquidationMultiple: { $ref: '#/components/schemas/Ratio' }
+            participation: { $ref: '#/components/schemas/Participation' }
+            participationCapMultiple: { oneOf: [{ $ref: '#/components/schemas/Ratio' }, { type: 'null' }] }
+            conversionRatio: { $ref: '#/components/schemas/Ratio' }
+        pool:
+          type: object
+          description: |
+            - `targetAvailable`: Post-round unallocated pool fraction, 0–0.5 (sizing = target).
+            - `exactShares`: sizing = exact.
+            - `poolClassId`: Pool that receives the top-up (default the first pool).
+          required: [mode, sizing]
+          properties:
+            mode: { type: string, enum: [pre, post, none] }
+            sizing: { type: string, enum: [target, exact] }
+            targetAvailable: { oneOf: [{ $ref: '#/components/schemas/Ratio' }, { type: 'null' }] }
+            exactShares: { oneOf: [{ $ref: '#/components/schemas/ShareCount' }, { type: 'null' }] }
+            poolClassId: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }
+        safes:
+          type: array
+          items:
+            type: object
+            required: [safeId, include]
+            properties: { safeId: { $ref: '#/components/schemas/Uuid' }, include: { type: boolean } }
+    RoundResult:
+      type: object
+      description: |
+        - `rows`: Before → after per holder (stakeholders, new investors, unallocated pool).
+        - `trace`: Explain steps (ids per domain-math §4).
+      required: [pricePerShare, preMoney, postMoney, totalRaise, fdPre, fdPost, poolTopUpShares, postPoolPct, investors,
+        safes, rows, groups, trace]
+      properties:
+        pricePerShare: { $ref: '#/components/schemas/Price' }
+        preMoney: { $ref: '#/components/schemas/Money' }
+        postMoney: { $ref: '#/components/schemas/Money' }
+        totalRaise: { $ref: '#/components/schemas/Money' }
+        fdPre: { $ref: '#/components/schemas/ShareCount' }
+        fdPost: { $ref: '#/components/schemas/ShareCount' }
+        poolTopUpShares: { $ref: '#/components/schemas/ShareCount' }
+        postPoolPct: { $ref: '#/components/schemas/Ratio' }
+        investors:
+          type: array
+          items:
+            type: object
+            required: [rowId, name, amount, shares]
+            properties:
+              rowId: { type: string }
+              stakeholderId: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }
+              name: { type: string }
+              amount: { $ref: '#/components/schemas/Money' }
+              shares: { $ref: '#/components/schemas/ShareCount' }
+        safes:
+          type: array
+          items:
+            type: object
+            required: [safeId, stakeholderId, name, principal, capPrice, discountPrice, conversionPrice, term, shares]
+            properties:
+              safeId: { $ref: '#/components/schemas/Uuid' }
+              stakeholderId: { $ref: '#/components/schemas/Uuid' }
+              name: { type: string }
+              principal: { $ref: '#/components/schemas/Money' }
+              capPrice: { oneOf: [{ $ref: '#/components/schemas/Price' }, { type: 'null' }] }
+              discountPrice: { oneOf: [{ $ref: '#/components/schemas/Price' }, { type: 'null' }] }
+              conversionPrice: { $ref: '#/components/schemas/Price' }
+              term: { type: string, enum: [cap, discount, round_price] }
+              shares: { $ref: '#/components/schemas/ShareCount' }
+        rows:
+          type: array
+          items:
+            type: object
+            description: |
+              - `key`: Stakeholder UUID, `new:{rowId}` or `pool:{classId}`.
+            required: [key, label, group, isNew, sharesBefore, fdPctBefore, newShares, sharesAfter, fdPctAfter, deltaPp]
+            properties:
+              key: { type: string }
+              stakeholderId: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }
+              label: { type: string }
+              group: { type: string, enum: [founders, employees_advisors, investors, other, pool_available] }
+              isNew: { type: boolean }
+              sharesBefore: { $ref: '#/components/schemas/ShareCount' }
+              fdPctBefore: { $ref: '#/components/schemas/Ratio' }
+              newShares: { $ref: '#/components/schemas/ShareCount' }
+              sharesAfter: { $ref: '#/components/schemas/ShareCount' }
+              fdPctAfter: { $ref: '#/components/schemas/Ratio' }
+              deltaPp: { $ref: '#/components/schemas/SignedRatio' }
+        groups:
+          type: array
+          items:
+            type: object
+            required: [group, fdPctBefore, fdPctAfter, deltaPp]
+            properties:
+              group: { type: string, enum: [founders, employees_advisors, investors, other, pool_available] }
+              fdPctBefore: { $ref: '#/components/schemas/Ratio' }
+              fdPctAfter: { $ref: '#/components/schemas/Ratio' }
+              deltaPp: { $ref: '#/components/schemas/SignedRatio' }
+        trace: { type: array, items: { $ref: '#/components/schemas/ExplainStep' } }
+    ScenarioSummary:
+      type: object
+      description: |
+        - `stale`: Ledger changed since the last save.
+        - `pricePerShare`: Null if the saved inputs are infeasible on the current base.
+      required: [id, name, revision, baseAsOf, stale, preMoney, raise, postMoney, pricePerShare, poolMode, updatedAt,
+        updatedBy]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+        revision: { type: integer }
+        baseAsOf: { type: string, format: date }
+        stale: { type: boolean }
+        preMoney: { $ref: '#/components/schemas/Money' }
+        raise: { $ref: '#/components/schemas/Money' }
+        postMoney: { $ref: '#/components/schemas/Money' }
+        pricePerShare: { oneOf: [{ $ref: '#/components/schemas/Price' }, { type: 'null' }] }
+        poolMode: { type: string, enum: [pre, post, none] }
+        updatedAt: { type: string, format: date-time }
+        updatedBy: { $ref: '#/components/schemas/UserRef' }
+    Scenario:
+      allOf:
+        - { $ref: '#/components/schemas/ScenarioSummary' }
+        - type: object
+          required: [baseLedgerVersion, inputs, result, engineVersion, createdAt]
+          properties:
+            baseLedgerVersion: { type: integer }
+            inputs: { $ref: '#/components/schemas/RoundInputs' }
+            result: { oneOf: [{ $ref: '#/components/schemas/RoundResult' }, { type: 'null' }] }
+            engineVersion: { type: string }
+            createdAt: { type: string, format: date-time }
+    ScenarioCreate:
+      type: object
+      description: |
+        - `sourceScenarioId`: Duplicate this scenario.
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        baseAsOf: { type: string, format: date }
+        inputs: { $ref: '#/components/schemas/RoundInputs' }
+        sourceScenarioId: { $ref: '#/components/schemas/Uuid' }
+    ScenarioUpdate:
+      type: object
+      required: [name, baseAsOf, inputs]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        baseAsOf: { type: string, format: date }
+        inputs: { $ref: '#/components/schemas/RoundInputs' }
+    ScenarioPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/ScenarioSummary' } } }
+    Waterfall:
+      type: object
+      description: |
+        - `holders`: Payouts by holder; cents allocated by largest remainder so Σ total = netProceeds.
+      required: [basis, exitValue, expenses, netProceeds, optionsTreatment, commonValuePerShare, totalPreference, holders,
+        classes, breakpoints, notes, computedAt, engineVersion]
+      properties:
+        basis:
+          type: object
+          required: [kind, asOf, ledgerVersion]
+          properties:
+            kind: { type: string, enum: [captable, scenario] }
+            asOf: { type: string, format: date }
+            ledgerVersion: { type: integer }
+            scenarioId: { $ref: '#/components/schemas/Uuid' }
+            scenarioName: { type: string }
+        exitValue: { $ref: '#/components/schemas/Money' }
+        expenses: { $ref: '#/components/schemas/Money' }
+        netProceeds: { $ref: '#/components/schemas/Money' }
+        optionsTreatment: { $ref: '#/components/schemas/OptionsTreatment' }
+        commonValuePerShare: { $ref: '#/components/schemas/Price' }
+        totalPreference: { $ref: '#/components/schemas/Money' }
+        holders:
+          type: array
+          items:
+            type: object
+            description: |
+              - `key`: Stakeholder UUID or `new:{rowId}`.
+              - `participation`: Common / as-converted / participation / option spread.
+              - `multiple`: total ÷ invested (investors).
+            required: [key, name, kind, asConvertedShares, preference, participation, total, pctOfProceeds, perShare,
+              invested, multiple, lines]
+            properties:
+              key: { type: string }
+              stakeholderId: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }
+              name: { type: string }
+              kind: { $ref: '#/components/schemas/StakeholderKind' }
+              asConvertedShares: { $ref: '#/components/schemas/ShareCount' }
+              preference: { $ref: '#/components/schemas/Money' }
+              participation: { $ref: '#/components/schemas/Money' }
+              total: { $ref: '#/components/schemas/Money' }
+              pctOfProceeds: { $ref: '#/components/schemas/Ratio' }
+              perShare: { oneOf: [{ $ref: '#/components/schemas/Price' }, { type: 'null' }] }
+              invested: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
+              multiple: { oneOf: [{ $ref: '#/components/schemas/Ratio' }, { type: 'null' }] }
+              lines:
+                type: array
+                items:
+                  type: object
+                  required: [classKey, className, asConvertedShares, takes, total]
+                  properties:
+                    classKey: { type: string }
+                    className: { type: string }
+                    asConvertedShares: { $ref: '#/components/schemas/ShareCount' }
+                    takes: { $ref: '#/components/schemas/WaterfallTakes' }
+                    total: { $ref: '#/components/schemas/Money' }
+        classes:
+          type: array
+          items:
+            type: object
+            description: |
+              - `key`: Share class UUID, `safe:{safeId}` (synthetic SAFE class) or `scenario:{scenarioId}:class`.
+              - `conversionThreshold`: Common value per share above which it converts.
+            required: [key, name, kind, seniority, asConvertedShares, liquidationPreference, takes, payout,
+              conversionThreshold]
+            properties:
+              key: { type: string }
+              name: { type: string }
+              kind: { type: string, enum: [common, preferred, option_pool, safe] }
+              seniority: { type: [integer, 'null'] }
+              asConvertedShares: { $ref: '#/components/schemas/ShareCount' }
+              liquidationPreference: { $ref: '#/components/schemas/Money' }
+              takes: { $ref: '#/components/schemas/WaterfallTakes' }
+              payout: { $ref: '#/components/schemas/Money' }
+              conversionThreshold: { oneOf: [{ $ref: '#/components/schemas/Price' }, { type: 'null' }] }
+        breakpoints: { type: array, items: { $ref: '#/components/schemas/Breakpoint' } }
+        notes: { type: array, items: { type: string } }
+        computedAt: { type: string, format: date-time }
+        engineVersion: { type: string }
+    WaterfallTakes: { type: string, enum: [preference, converts, participates, capped, common, options, nothing] }
+    Breakpoint:
+      type: object
+      description: |
+        - `index`: 0 = start; markers ①②③ use index ≥ 1.
+        - `exitValue`: netProceeds + expenses.
+        - `payouts`: By holder key.
+        - `perClass`: By class key.
+      required: [index, exitValue, netProceeds, labels, classKeys, commonValuePerShare, payouts, perClass]
+      properties:
+        index: { type: integer }
+        exitValue: { $ref: '#/components/schemas/Money' }
+        netProceeds: { $ref: '#/components/schemas/Money' }
+        labels: { type: array, items: { type: string } }
+        classKeys: { type: array, items: { type: string } }
+        commonValuePerShare: { $ref: '#/components/schemas/Price' }
+        payouts: { type: object, additionalProperties: { $ref: '#/components/schemas/Money' } }
+        perClass: { type: object, additionalProperties: { $ref: '#/components/schemas/Money' } }
+    ExplainTrace:
+      type: object
+      description: |
+        - `conventions`: Rounding rules applied, residuals, definitions.
+      required: [explainId, title, context, result, formula, steps, inputs, conventions, sources, stale]
+      properties:
+        explainId: { type: string }
+        title: { type: string }
+        context: { type: string }
+        result:
+          type: object
+          description: |
+            - `value`: Full-precision decimal string.
+          required: [value, unit]
+          properties: { value: { type: string }, unit: { type: string, enum: [shares, money, price, ratio] } }
+        formula: { type: string }
+        steps: { type: array, items: { $ref: '#/components/schemas/ExplainStep' } }
+        inputs: { type: array, items: { $ref: '#/components/schemas/ExplainInput' } }
+        conventions: { type: array, items: { type: string } }
+        sources: { type: array, items: { $ref: '#/components/schemas/ExplainSource' } }
+        stale: { type: boolean }
+    ExplainStep:
+      type: object
+      description: |
+        - `substituted`: Formula with the actual values.
+      required: [id, label, formula, substituted, inputs, value, unit]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        formula: { type: string }
+        substituted: { type: string }
+        inputs: { type: array, items: { $ref: '#/components/schemas/ExplainInput' } }
+        value: { type: string }
+        unit: { type: string, enum: [shares, money, price, ratio] }
+    ExplainInput:
+      type: object
+      description: |
+        - `stepRef`: Id of the step that computed this value (drill-down).
+      required: [name, value]
+      properties:
+        name: { type: string }
+        value: { type: string }
+        stepRef: { type: string }
+        source: { $ref: '#/components/schemas/ExplainSource' }
+    ExplainSource:
+      type: object
+      description: |
+        - `field`: JSON pointer into scenario inputs (for "focus that input").
+      required: [kind, label]
+      properties:
+        kind: { type: string, enum: [transaction, share_class, stakeholder, scenario_input, company_setting, captable] }
+        id: { type: string }
+        seq: { type: integer }
+        field: { type: string }
+        label: { type: string }
+    ImportField:
+      type: string
+      enum: [seq, date, type, stakeholder, stakeholder_external_id, stakeholder_type, counterparty,
+        counterparty_external_id, share_class, quantity, price_per_share, amount, grant_ref, safe_ref, strike_price,
+        vesting_start, vesting_months, cliff_months, vesting_frequency, expiration_date, option_type, valuation_cap,
+        discount, conversion_price, reason, return_to_pool, certificate_id, ref, status, void_reason, note]
+    ImportUpload:
+      type: object
+      required: [importId, fileName, sizeBytes, rowCount, columns, dateFormat, expiresAt]
+      properties:
+        importId: { $ref: '#/components/schemas/Uuid' }
+        fileName: { type: string }
+        sizeBytes: { type: integer }
+        rowCount: { type: integer }
+        columns:
+          type: array
+          items:
+            type: object
+            required: [index, header, samples, suggestedField]
+            properties:
+              index: { type: integer }
+              header: { type: string }
+              samples: { type: array, maxItems: 3, items: { type: string } }
+              suggestedField: { oneOf: [{ $ref: '#/components/schemas/ImportField' }, { type: 'null' }] }
+        dateFormat:
+          type: object
+          description: |
+            - `ambiguous`: True if both day-first and month-first parse every date.
+          required: [detected, ambiguous]
+          properties:
+            detected: { type: [string, 'null'], enum: [YYYY-MM-DD, MM/DD/YYYY, DD/MM/YYYY, null] }
+            ambiguous: { type: boolean }
+        expiresAt: { type: string, format: date-time }
+    ImportValidateRequest:
+      type: object
+      description: |
+        - `mapping`: One entry per mapped column; unmapped columns are ignored.
+      required: [mapping, dateFormat]
+      properties:
+        mapping:
+          type: array
+          items:
+            type: object
+            required: [columnIndex, field]
+            properties: { columnIndex: { type: integer, minimum: 0 }, field: { $ref: '#/components/schemas/ImportField' } }
+        dateFormat: { type: string, enum: [YYYY-MM-DD, MM/DD/YYYY, DD/MM/YYYY] }
+        createStakeholders: { type: boolean, default: true }
+        createShareClasses: { type: boolean, default: false }
+        importVoidedRows: { type: boolean, default: false }
+    ImportValidation:
+      type: object
+      description: |
+        - `ledgerVersion`: Send as `If-Match` on commit.
+        - `issues`: All row errors and warnings (`line`, `column` set).
+      required: [importId, ledgerVersion, summary, issues, preview]
+      properties:
+        importId: { $ref: '#/components/schemas/Uuid' }
+        ledgerVersion: { type: integer }
+        summary:
+          type: object
+          description: |
+            - `skippedRows`: Voided rows not imported.
+          required: [okRows, errorRows, warningCount, skippedRows, newStakeholders, newShareClasses, byType]
+          properties:
+            okRows: { type: integer }
+            errorRows: { type: integer }
+            warningCount: { type: integer }
+            skippedRows: { type: integer }
+            newStakeholders: { type: array, items: { type: string } }
+            newShareClasses: { type: array, items: { type: string } }
+            byType: { type: object, additionalProperties: { type: integer } }
+        issues: { type: array, items: { $ref: '#/components/schemas/FieldError' } }
+        preview:
+          type: object
+          required: [fdSharesBefore, fdSharesAfter]
+          properties:
+            fdSharesBefore: { $ref: '#/components/schemas/ShareCount' }
+            fdSharesAfter: { $ref: '#/components/schemas/ShareCount' }
+    ImportCommitResult:
+      type: object
+      required: [importId, createdTransactions, createdStakeholders, createdShareClasses, firstSeq, lastSeq, ledgerVersion,
+        committedAt]
+      properties:
+        importId: { $ref: '#/components/schemas/Uuid' }
+        createdTransactions: { type: integer }
+        createdStakeholders: { type: integer }
+        createdShareClasses: { type: integer }
+        firstSeq: { type: [integer, 'null'] }
+        lastSeq: { type: [integer, 'null'] }
+        ledgerVersion: { type: integer }
+        committedAt: { type: string, format: date-time }
+    ImportUndoResult:
+      type: object
+      required: [importId, voidedTransactions, ledgerVersion]
+      properties:
+        importId: { $ref: '#/components/schemas/Uuid' }
+        voidedTransactions: { type: integer }
+        ledgerVersion: { type: integer }
+  examples:
+    UserAdmin:
+      summary: Admin user
+      value:
+        id: 0192f0a0-0000-7000-8000-000000000001
+        username: admin
+        displayName: Maya Okafor
+        role: admin
+    CompanyNorthwind:
+      summary: Northwind Robotics
+      value:
+        id: 0192f0a1-7c3e-7b42-9d1a-3f6c2e8b5a01
+        name: Northwind Robotics
+        slug: northwind-robotics
+        currency: USD
+        incorporationDate: '2023-01-17'
+        ledgerVersion: 31
+        dataVersion: 47
+        currencyLocked: true
+        stakeholderCount: 18
+        lastTxDate: '2026-06-02'
+        fdShares: 10140625
+        createdAt: '2026-11-01T09:12:40Z'
+        updatedAt: '2026-11-10T17:03:22Z'
+    CapTableNorthwind:
+      summary: Northwind as of 2026-11-12 (rows abridged)
+      value:
+        companyId: 0192f0a1-7c3e-7b42-9d1a-3f6c2e8b5a01
+        asOf: '2026-11-12'
+        ledgerVersion: 31
+        dataVersion: 47
+        computedAt: '2026-11-12T15:04:31Z'
+        engineVersion: 1.0.0
+        totals:
+          outstandingShares: 8660625
+          optionsOutstanding: 753000
+          poolAvailable: 727000
+          fullyDilutedShares: 10140625
+          safeEstimateShares: 533717
+          safePrincipal: '1000000.00'
+          liquidationPreference: '2625000.00'
+        lastPricedRound:
+          pricePerShare: '1.600000'
+          shareClassId: 0192f0a3-2222-7b00-8000-000000000002
+          className: Series Seed Preferred
+          effectiveDate: '2025-03-14'
+          transactionId: 0192f0a4-3333-7c00-8000-000000000013
+        stakeholders:
+          - stakeholderId: 0192f0a2-1111-7a00-8000-000000000003
+            name: Priya Nair
+            kind: employee
+            group: employees_advisors
+            holdings: [{ shareClassId: 0192f0a3-2222-7b00-8000-000000000001, shares: 20000, asConvertedShares: 20000 }]
+            options: { outstanding: 130000, vested: 114375, unvested: 15625 }
+            osShares: 20000
+            fdShares: 150000
+            osPct: '0.0023093022'
+            fdPct: '0.0147919877'
+            safePrincipal: '0.00'
+            safeEstimateShares: 0
+        groups:
+          - { group: founders, osShares: 7000000, fdShares: 7000000, osPct: '0.8082557553', fdPct: '0.6902927581' }
+          - { group: investors, osShares: 1640625, fdShares: 1640625, osPct: '0.1894352254', fdPct: '0.1617873652' }
+          - { group: employees_advisors, osShares: 20000, fdShares: 773000, osPct: '0.0023093022', fdPct: '0.0762280431' }
+          - { group: pool_available, osShares: 0, fdShares: 727000, osPct: '0.0000000000', fdPct: '0.0716918336' }
+        classes:
+          - shareClassId: 0192f0a3-2222-7b00-8000-000000000002
+            name: Series Seed Preferred
+            kind: preferred
+            seniority: 1
+            authorized: 2000000
+            issued: 1640625
+            asConvertedShares: 1640625
+            optionsOutstanding: 0
+            poolAvailable: 0
+            fdShares: 1640625
+            fdPct: '0.1617873652'
+            osPct: '0.1894352254'
+            liquidationPreference: '2625000.00'
+          - shareClassId: 0192f0a3-2222-7b00-8000-000000000003
+            name: 2023 Equity Incentive Plan
+            kind: option_pool
+            seniority: null
+            authorized: 1500000
+            issued: 0
+            asConvertedShares: 0
+            optionsOutstanding: 753000
+            poolAvailable: 727000
+            fdShares: 1480000
+            fdPct: '0.1459476117'
+            osPct: '0.0000000000'
+            liquidationPreference: '0.00'
+        pools:
+          - shareClassId: 0192f0a3-2222-7b00-8000-000000000003
+            name: 2023 Equity Incentive Plan
+            reserved: 1500000
+            granted: 813000
+            exercised: 20000
+            cancelledReturned: 40000
+            outstanding: 753000
+            available: 727000
+            fdPct: '0.0716918336'
+        timeline:
+          firstTxDate: '2023-02-01'
+          events:
+            - { date: '2025-03-14', count: 2, cumulativeCount: 15, majorLabels: [Series Seed Preferred issued] }
+            - { date: '2026-06-02', count: 1, cumulativeCount: 24, majorLabels: [Bluefin Capital SAFE] }
+    TransactionPageNorthwind:
+      summary: Most recent transaction page (one row shown)
+      value:
+        ledgerVersion: 31
+        items:
+          - id: 0192f0a4-3333-7c00-8000-000000000014
+            seq: 14
+            type: convert
+            effectiveDate: '2025-03-14'
+            status: active
+            input:
+              type: convert
+              effectiveDate: '2025-03-14'
+              note: Converted at Series Seed closing
+              documentRef: SS-CLOSING-2025
+              safeId: 0192f0a4-3333-7c00-8000-000000000006
+              shareClassId: 0192f0a3-2222-7b00-8000-000000000002
+              roundPricePerShare: '1.60'
+              companyCapitalization: 8869565
+              sharesOverride: null
+            derived:
+              quantityDelta: 390625
+              amount: '500000.00'
+              conversionPrice: '1.280000'
+              conversionTerm: discount
+              computedShares: 390625
+              sharesIssued: 390625
+            createdAt: '2025-03-15T11:02:47Z'
+            createdBy:
+              id: 0192f0a0-0000-7000-8000-000000000001
+              displayName: Maya Okafor
+            replacesTransactionId: null
+            replacedByTransactionId: null
+            voidedAt: null
+            voidedBy: null
+            voidReason: null
+            importId: null
+        nextCursor: eyJrIjpbIjIwMjUtMDMtMTQiLDE0XSwiZiI6IjVmM2EifQ
+        total: 22
+    InputGrantOptions:
+      summary: Grant options to a new hire
+      value:
+        type: grant_options
+        effectiveDate: '2026-11-12'
+        note: Senior robotics engineer offer
+        documentRef: BC-2026-11
+        stakeholderId: 0192f0a2-1111-7a00-8000-000000000030
+        poolClassId: 0192f0a3-2222-7b00-8000-000000000003
+        quantity: 48000
+        optionType: iso
+        strikePrice: '0.65'
+        vestingStartDate: '2026-11-12'
+        vestingMonths: 48
+        cliffMonths: 12
+        vestingFrequency: monthly
+        expirationDate: '2036-11-12'
+    GrantPageElena:
+      summary: Elena Petrova's grant with schedule (points abridged)
+      value:
+        items:
+          - id: 0192f0a4-3333-7c00-8000-000000000010
+            seq: 10
+            stakeholder:
+              id: 0192f0a2-1111-7a00-8000-000000000006
+              name: Elena Petrova
+            poolClass:
+              id: 0192f0a3-2222-7b00-8000-000000000003
+              name: 2023 Equity Incentive Plan
+            underlyingClass: { id: 0192f0a3-2222-7b00-8000-000000000001, name: Common }
+            grantDate: '2024-03-01'
+            quantity: 48000
+            strikePrice: '0.420000'
+            optionType: iso
+            vesting: { startDate: '2024-03-01', months: 48, cliffMonths: 12, frequency: monthly }
+            expirationDate: '2034-03-01'
+            vested: 32000
+            exercised: 0
+            cancelled: 0
+            outstanding: 48000
+            exercisable: 32000
+            unvested: 16000
+            status: outstanding
+            exercises: []
+            schedule:
+              - { date: '2025-03-01', vested: 12000 }
+              - { date: '2026-11-01', vested: 32000 }
+              - { date: '2028-03-01', vested: 48000 }
+        nextCursor: null
+        total: 1
+    SafePageNorthwind:
+      summary: Outstanding SAFEs
+      value:
+        items:
+          - id: 0192f0a4-3333-7c00-8000-000000000022
+            seq: 22
+            stakeholder:
+              id: 0192f0a2-1111-7a00-8000-000000000022
+              name: Bluefin Capital
+            issueDate: '2026-06-02'
+            principal: '1000000.00'
+            safeType: post_money
+            valuationCap: '20000000.00'
+            discount: null
+            status: outstanding
+            conversion: null
+            estimate: { asOf: '2026-11-12', shares: 533717, ownership: '0.0500000000' }
+        nextCursor: null
+        total: 1
+    StakeholderPageNorthwind:
+      summary: Northwind stakeholders (abridged)
+      value:
+        items:
+          - id: 0192f0a2-1111-7a00-8000-000000000001
+            name: Maya Okafor
+            kind: founder
+            email: maya@northwind.example
+            externalId: null
+            hasTransactions: true
+            lastActivityDate: '2023-02-01'
+            createdAt: '2026-11-01T09:12:40Z'
+            updatedAt: '2026-11-01T09:12:40Z'
+        nextCursor: null
+        total: 18
+    StakeholderDetailPriya:
+      summary: Priya Nair detail
+      value:
+        id: 0192f0a2-1111-7a00-8000-000000000003
+        name: Priya Nair
+        kind: employee
+        email: priya.nair@northwind.example
+        externalId: EMP-0003
+        hasTransactions: true
+        lastActivityDate: '2025-11-03'
+        createdAt: '2026-11-01T09:12:40Z'
+        updatedAt: '2026-11-12T15:02:11Z'
+        illustrativeValue:
+          amount: '240000.00'
+          pricePerShare: '1.600000'
+          source: Series Seed Preferred, 14 Mar 2025
+        holdings:
+          - shareClass: { id: 0192f0a3-2222-7b00-8000-000000000001, name: Common }
+            shares: 20000
+            costBasis: '2400.00'
+            lots:
+              - transactionId: 0192f0a4-3333-7c00-8000-000000000020
+                seq: 20
+                date: '2025-11-03'
+                type: exercise
+                quantity: 20000
+                pricePerShare: '0.120000'
+    ShareClassSeed:
+      summary: Series Seed Preferred
+      value:
+        id: 0192f0a3-2222-7b00-8000-000000000002
+        name: Series Seed Preferred
+        kind: preferred
+        underlyingClassId: null
+        authorized: 2000000
+        originalIssuePrice: '1.600000'
+        seniority: 1
+        liquidationMultiple: '1'
+        participation: none
+        participationCapMultiple: null
+        conversionRatio: '1'
+        stats: { issued: 1640625, liquidationPreference: '2625000.00', usedByTransactionCount: 2, reserved: null }
+        createdAt: '2026-11-01T09:12:40Z'
+        updatedAt: '2026-11-01T09:12:40Z'
+    ShareClassPageNorthwind:
+      summary: Northwind option pool class (other classes omitted)
+      value:
+        items:
+          - id: 0192f0a3-2222-7b00-8000-000000000003
+            name: 2023 Equity Incentive Plan
+            kind: option_pool
+            underlyingClassId: 0192f0a3-2222-7b00-8000-000000000001
+            authorized: null
+            originalIssuePrice: null
+            seniority: null
+            liquidationMultiple: null
+            participation: null
+            participationCapMultiple: null
+            conversionRatio: null
+            stats: { issued: 0, liquidationPreference: '0.00', usedByTransactionCount: 15, reserved: 1500000 }
+            createdAt: '2026-11-01T09:12:40Z'
+            updatedAt: '2026-11-01T09:12:40Z'
+        nextCursor: null
+        total: 3
+    ScenarioSeriesA:
+      summary: Saved Series A scenario (rows and trace abridged)
+      value:
+        id: 0192f0a5-4444-7d00-8000-000000000001
+        name: Series A — lead $6M
+        revision: 7
+        baseAsOf: '2026-11-12'
+        stale: false
+        preMoney: '24000000.00'
+        raise: '6000000.00'
+        postMoney: '30000000.00'
+        pricePerShare: '2.111117'
+        poolMode: pre
+        updatedAt: '2026-11-12T14:58:31Z'
+        updatedBy:
+          id: 0192f0a0-0000-7000-8000-000000000001
+          displayName: Maya Okafor
+        baseLedgerVersion: 31
+        engineVersion: 1.0.0
+        createdAt: '2026-11-12T14:20:02Z'
+        inputs:
+          preMoney: '24000000.00'
+          investors:
+            - rowId: lead
+              stakeholderId: null
+              name: Granite Peak Partners
+              amount: '6000000.00'
+          newClass:
+            name: Series A Preferred
+            seniorityMode: senior
+            liquidationMultiple: '1'
+            participation: none
+            participationCapMultiple: null
+            conversionRatio: '1'
+          pool:
+            mode: pre
+            sizing: target
+            targetAvailable: '0.10'
+            exactShares: null
+            poolClassId: 0192f0a3-2222-7b00-8000-000000000003
+          safes: [{ safeId: 0192f0a4-3333-7c00-8000-000000000022, include: true }]
+        result:
+          pricePerShare: '2.111117'
+          preMoney: '24000000.00'
+          postMoney: '30000000.00'
+          totalRaise: '6000000.00'
+          fdPre: 11368391
+          fdPost: 14210488
+          poolTopUpShares: 694049
+          postPoolPct: '0.1000000141'
+          investors:
+            - rowId: lead
+              stakeholderId: null
+              name: Granite Peak Partners
+              amount: '6000000.00'
+              shares: 2842097
+          safes:
+            - safeId: 0192f0a4-3333-7c00-8000-000000000022
+              stakeholderId: 0192f0a2-1111-7a00-8000-000000000022
+              name: Bluefin Capital
+              principal: '1000000.00'
+              capPrice: '1.873652'
+              discountPrice: null
+              conversionPrice: '1.873652'
+              term: cap
+              shares: 533717
+          rows:
+            - key: 0192f0a2-1111-7a00-8000-000000000001
+              stakeholderId: 0192f0a2-1111-7a00-8000-000000000001
+              label: Maya Okafor
+              group: founders
+              isNew: false
+              sharesBefore: 4000000
+              fdPctBefore: '0.3944530046'
+              newShares: 0
+              sharesAfter: 4000000
+              fdPctAfter: '0.2814822404'
+              deltaPp: '-0.1129707642'
+          groups: [{ group: founders, fdPctBefore: '0.6902927581', fdPctAfter: '0.4925939208', deltaPp: '-0.1976988373' }]
+          trace:
+            - id: pps
+              label: Price per share
+              formula: PPS = pre-money ÷ pre-money FD shares
+              substituted: $24,000,000.00 ÷ 11,368,391 = $2.111117
+              inputs:
+                - name: Pre-money
+                  value: '24000000.00'
+                  source:
+                    kind: scenario_input
+                    field: /preMoney
+                    label: Pre-money valuation
+                - name: Pre-money FD shares
+                  value: '11368391'
+                  stepRef: fd_pre
+              value: '2.111117'
+              unit: price
+    WaterfallNorthwind45m:
+      summary: Current cap table at a $45M exit (rows and breakpoints abridged)
+      value:
+        basis: { kind: captable, asOf: '2026-11-12', ledgerVersion: 31 }
+        exitValue: '45000000.00'
+        expenses: '0.00'
+        netProceeds: '45000000.00'
+        optionsTreatment: all_outstanding
+        commonValuePerShare: '4.571582'
+        totalPreference: '3625000.00'
+        holders:
+          - key: 0192f0a2-1111-7a00-8000-000000000020
+            stakeholderId: 0192f0a2-1111-7a00-8000-000000000020
+            name: Harbor Lane Ventures
+            kind: investor
+            asConvertedShares: 1250000
+            preference: '0.00'
+            participation: '5714477.17'
+            total: '5714477.17'
+            pctOfProceeds: '0.1269883815'
+            perShare: '4.571582'
+            invested: '2000000.00'
+            multiple: '2.8572385847'
+            lines:
+              - classKey: 0192f0a3-2222-7b00-8000-000000000002
+                className: Series Seed Preferred
+                asConvertedShares: 1250000
+                takes: converts
+                total: '5714477.17'
+        classes:
+          - key: 0192f0a3-2222-7b00-8000-000000000002
+            name: Series Seed Preferred
+            kind: preferred
+            seniority: 1
+            asConvertedShares: 1640625
+            liquidationPreference: '2625000.00'
+            takes: converts
+            payout: '7500251.29'
+            conversionThreshold: '1.600000'
+        breakpoints:
+          - index: 6
+            exitValue: '15761640.00'
+            netProceeds: '15761640.00'
+            labels: [Series Seed Preferred converts to common]
+            classKeys: [0192f0a3-2222-7b00-8000-000000000002]
+            commonValuePerShare: '1.600000'
+            payouts:
+              0192f0a2-1111-7a00-8000-000000000001: '6400000.00'
+              0192f0a2-1111-7a00-8000-000000000020: '2000000.00'
+            perClass: { 0192f0a3-2222-7b00-8000-000000000002: '2625000.00' }
+        notes: [Unconverted SAFEs are modeled as non-participating at 1x with as-converted shares on the liquidity capitalization.]
+        computedAt: '2026-11-12T15:20:44Z'
+        engineVersion: 1.0.0
+    ExplainMayaFdPct:
+      summary: Maya Okafor FD %
+      value:
+        explainId: captable:2026-11-12:holder:0192f0a2-1111-7a00-8000-000000000001:fdPct
+        title: Fully diluted ownership — Maya Okafor
+        context: As of 12 Nov 2026 · Fully diluted
+        result: { value: '0.3944530046', unit: ratio }
+        formula: FD % = (holder shares + holder options outstanding) ÷ FD shares
+        steps:
+          - id: holder_fd_pct
+            label: Maya Okafor's share of FD
+            formula: holder FD shares ÷ FD shares
+            substituted: 4,000,000 ÷ 10,140,625 = 0.3944530046
+            inputs:
+              - name: Maya Okafor FD shares
+                value: '4000000'
+                source:
+                  kind: transaction
+                  id: 0192f0a4-3333-7c00-8000-000000000001
+                  seq: 1
+                  label: '#1 Issue shares · 2023-02-01'
+              - name: FD shares
+                value: '10140625'
+                stepRef: fd_total
+            value: '0.3944530046'
+            unit: ratio
+        inputs: []
+        conventions: [Ratios are exact fractions rounded half-up to 10 decimal places.,
+          Fully diluted excludes unconverted SAFEs (shown separately as an estimate).]
+        sources:
+          - kind: captable
+            label: Cap table as of 2026-11-12 (ledger v31)
+        stale: false
+    ImportUploadNorthwind:
+      summary: Spreadsheet export with custom headers (columns abridged)
+      value:
+        importId: 0192f0a6-5555-7e00-8000-000000000001
+        fileName: northwind-cap-table-2026.csv
+        sizeBytes: 4821
+        rowCount: 22
+        columns:
+          - { index: 0, header: Date, samples: [02/01/2023, 02/01/2023, 03/15/2023], suggestedField: date }
+          - { index: 1, header: Type, samples: [issue_shares, issue_shares, authorize_pool], suggestedField: type }
+          - { index: 2, header: Holder, samples: [Maya Okafor, Daniel Reyes, ''], suggestedField: stakeholder }
+          - { index: 3, header: Shares, samples: ['4,000,000', '3,000,000', '1,500,000'], suggestedField: quantity }
+        dateFormat: { detected: MM/DD/YYYY, ambiguous: false }
+        expiresAt: '2026-11-13T16:10:00Z'
+    ImportValidationErrors:
+      summary: A bad row blocks the import
+      value:
+        importId: 0192f0a6-5555-7e00-8000-000000000001
+        ledgerVersion: 0
+        summary:
+          okRows: 21
+          errorRows: 1
+          warningCount: 0
+          skippedRows: 0
+          newStakeholders: [Maya Okafor, Daniel Reyes]
+          newShareClasses: []
+          byType:
+            issue_shares: 3
+            authorize_pool: 1
+            grant_options: 13
+            exercise: 1
+            cancel: 1
+            issue_safe: 2
+            convert: 1
+        issues:
+          - pointer: ''
+            line: 21
+            column: Shares
+            code: exceeds_vested
+            message: 'Line 21, quantity: Only 12,000 options are vested and unexercised on 2024-06-01. Reduce the quantity.'
+            params: { available: 12000, date: '2024-06-01' }
+            severity: error
+        preview: { fdSharesBefore: 0, fdSharesAfter: 10140625 }

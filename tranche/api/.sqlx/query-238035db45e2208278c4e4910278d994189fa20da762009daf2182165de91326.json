@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO share_classes (id, company_id, name, kind, authorized) VALUES ($1, $2, 'Common', 'common', $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "238035db45e2208278c4e4910278d994189fa20da762009daf2182165de91326"
+}

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ((SELECT count(*) FROM transactions WHERE share_class_id = $1) + (SELECT count(*) FROM share_classes WHERE underlying_class_id = $1)) AS \"n!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "debe67d99d98b0587f20bb22f895938e88206825f35098f563169d9f20fbcf19"
+}

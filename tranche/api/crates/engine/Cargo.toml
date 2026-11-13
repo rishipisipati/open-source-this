@@ -1,0 +1,18 @@
+[package]
+name = "tranche-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure, I/O-free cap table / round / waterfall math for Tranche (exact rationals)."
+
+[dependencies]
+chrono.workspace = true
+num-bigint.workspace = true
+num-integer.workspace = true
+num-rational.workspace = true
+num-traits.workspace = true
+serde.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

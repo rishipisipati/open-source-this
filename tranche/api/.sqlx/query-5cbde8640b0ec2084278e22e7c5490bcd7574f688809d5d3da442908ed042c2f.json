@@ -1,0 +1,160 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.company_id, t.id, t.seq, t.effective_date, t.type::text AS \"tx_type!\", t.payload, t.derived,\n                      t.stakeholder_id, t.counterparty_id, t.share_class_id, t.ref_tx_id, t.certificate_id, t.note,\n                      t.status::text AS \"status!\", t.replaces_tx_id,\n                      (SELECT r.id FROM transactions r WHERE r.replaces_tx_id = t.id ORDER BY r.seq LIMIT 1) AS replaced_by,\n                      t.void_reason, t.voided_at, t.voided_by, vu.display_name AS \"voided_by_name?\",\n                      t.import_id, t.created_at, t.created_by, cu.display_name AS created_by_name\n               FROM transactions t\n               JOIN users cu ON cu.id = t.created_by\n               LEFT JOIN users vu ON vu.id = t.voided_by\n               WHERE t.company_id = ANY($1)\n               ORDER BY t.effective_date, t.seq",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "company_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "seq",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "effective_date",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 4,
+        "name": "tx_type!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "payload",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "derived",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
+        "name": "stakeholder_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 8,
+        "name": "counterparty_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 9,
+        "name": "share_class_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 10,
+        "name": "ref_tx_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 11,
+        "name": "certificate_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "note",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "replaces_tx_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 15,
+        "name": "replaced_by",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 16,
+        "name": "void_reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 17,
+        "name": "voided_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 18,
+        "name": "voided_by",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 19,
+        "name": "voided_by_name?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 20,
+        "name": "import_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 21,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 22,
+        "name": "created_by",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 23,
+        "name": "created_by_name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null,
+      true,
+      null,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "5cbde8640b0ec2084278e22e7c5490bcd7574f688809d5d3da442908ed042c2f"
+}

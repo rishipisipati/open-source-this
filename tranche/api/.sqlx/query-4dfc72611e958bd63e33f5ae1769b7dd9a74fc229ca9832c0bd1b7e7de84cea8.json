@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM transactions t\n           WHERE t.company_id = $1\n             AND ($2::text[] IS NULL OR t.type::text = ANY($2))\n             AND ($3::uuid IS NULL OR t.stakeholder_id = $3 OR t.counterparty_id = $3)\n             AND ($4::uuid IS NULL OR t.share_class_id = $4)\n             AND ($5::date IS NULL OR t.effective_date >= $5)\n             AND ($6::date IS NULL OR t.effective_date <= $6)\n             AND ($7::text IS NULL OR t.note ILIKE $7 OR t.certificate_id ILIKE $7 OR EXISTS (\n                    SELECT 1 FROM stakeholders s WHERE (s.id = t.stakeholder_id OR s.id = t.counterparty_id) AND s.name ILIKE $7))\n             AND ($8::text IS NULL OR t.status::text = $8)\n             AND ($9::uuid IS NULL OR t.import_id = $9)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Uuid",
+        "Uuid",
+        "Date",
+        "Date",
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4dfc72611e958bd63e33f5ae1769b7dd9a74fc229ca9832c0bd1b7e7de84cea8"
+}

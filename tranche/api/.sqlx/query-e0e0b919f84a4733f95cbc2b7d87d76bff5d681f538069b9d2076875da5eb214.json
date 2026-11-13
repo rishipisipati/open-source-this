@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT file_bytes, mapping, validated_version, error_count, idempotency_key, commit_result, committed_at, undone_at, expires_at FROM imports WHERE company_id = $1 AND id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "file_bytes",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 1,
+        "name": "mapping",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 2,
+        "name": "validated_version",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "error_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "idempotency_key",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "commit_result",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "committed_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "undone_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "e0e0b919f84a4733f95cbc2b7d87d76bff5d681f538069b9d2076875da5eb214"
+}

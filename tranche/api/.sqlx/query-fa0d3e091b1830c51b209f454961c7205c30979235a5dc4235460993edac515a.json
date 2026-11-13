@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO companies (id, name, slug, currency, incorporation_date) VALUES ($1, $2, $3, $4, $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Bpchar",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fa0d3e091b1830c51b209f454961c7205c30979235a5dc4235460993edac515a"
+}

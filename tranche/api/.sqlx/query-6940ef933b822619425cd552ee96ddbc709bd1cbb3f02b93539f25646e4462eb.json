@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE share_classes SET name = $3, authorized = $4, original_issue_price = $5::text::numeric, seniority = $6,\n             liquidation_multiple = $7::text::numeric, participation = $8::text::participation, participation_cap_multiple = $9::text::numeric,\n             conversion_ratio = $10::text::numeric, updated_at = now()\n         WHERE company_id = $1 AND id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Int8",
+        "Text",
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6940ef933b822619425cd552ee96ddbc709bd1cbb3f02b93539f25646e4462eb"
+}

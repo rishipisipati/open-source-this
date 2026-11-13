@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE companies SET ledger_version = ledger_version + CASE WHEN $2 THEN 1 ELSE 0 END,\n             data_version = data_version + 1, next_seq = next_seq + $3, updated_at = now()\n         WHERE id = $1 RETURNING ledger_version",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ledger_version",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b2d27306e68c31319c67f4a0e541eae2fff80108fa54f9e364714bdae9acc32e"
+}
