@@ -22,6 +22,11 @@ pub struct Config {
     pub status_per_minute: u32,
     pub log_json: bool,
     pub db_max_connections: u32,
+    /// Number of reverse proxies in front of the API that append to `X-Forwarded-For`
+    /// (`TRANCHE_TRUSTED_PROXY_HOPS`). 0 = ignore the header and use the socket peer address;
+    /// N = use the N-th address from the right of `X-Forwarded-For` (compose/nginx: 1,
+    /// CloudFront + ALB: 2).
+    pub trusted_proxy_hops: usize,
 }
 
 fn list(v: &str) -> Vec<String> {
@@ -53,6 +58,10 @@ impl Config {
             status_per_minute: non_empty("TRANCHE_STATUS_PER_MINUTE").and_then(|v| v.parse().ok()).unwrap_or(120),
             log_json: non_empty("TRANCHE_LOG_FORMAT").map(|v| v == "json").unwrap_or(false),
             db_max_connections: non_empty("TRANCHE_DB_MAX_CONNECTIONS").and_then(|v| v.parse().ok()).unwrap_or(20),
+            trusted_proxy_hops: match non_empty("TRANCHE_TRUSTED_PROXY_HOPS") {
+                None => 0,
+                Some(v) => v.parse::<usize>().ok().filter(|n| *n <= 10).ok_or("TRANCHE_TRUSTED_PROXY_HOPS must be a whole number from 0 to 10")?,
+            },
         })
     }
 
@@ -72,6 +81,7 @@ impl Config {
             status_per_minute: 120,
             log_json: false,
             db_max_connections: 5,
+            trusted_proxy_hops: 0,
         }
     }
 

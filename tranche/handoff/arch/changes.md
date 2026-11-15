@@ -14,3 +14,10 @@ No contract change; frontend implements these UX adjustments.
 5. `commitImport` without Idempotency-Key → 428 `precondition_required`; undo of a non-committed import → 409 `import_not_validated`; repeat undo → 200 with 0 voided.
 6. Convert dated before the SAFE's issue date → 422 code `out_of_range` on `/date`.
 7. WaterfallNorthwind45m example payout figures are illustrative (strikes not fixed by contract); the real API is authoritative.
+
+## C-003 (lead, after review) — fixes for review findings — APPROVED
+1. **Scenario-based waterfall (review #1, High).** The server never adds a scenario's *saved outputs* onto a fresh projection. For `basis=scenario` it re-runs the round engine from the scenario's saved *inputs* against the current ledger projected at the scenario's `baseAsOf`. `Waterfall.basis` gains optional `scenarioStale: boolean` (scenario bases only). The Exit page shows a warning banner when it is true ("This scenario's base changed after it was saved — if the round is already in the ledger it is counted twice. Open the scenario to review.") with a link to the scenario; the round editor's stale banner copy must say results are recomputed on the current ledger, not "use the saved base".
+2. **CSV formula injection (#2).** On every CSV export (server `transactions.csv` and browser-generated exports) a text cell whose first character is one of `= + - @ \t \r` is prefixed with `'`. Numeric/date columns are emitted as numbers and never prefixed. On import, a leading `'` followed by one of those characters is stripped from text cells, so export → import round-trips.
+3. **`GET /companies` (#4)** returns a weak `ETag` (CompaniesETag) and honours `If-None-Match` → 304.
+4. **`ShareClassUpdate` (#9)** is an explicit object (all term fields optional, minProperties 1, additionalProperties false) instead of `allOf`.
+No other contract changes. Server-only fixes (#3 proxy trust, #5 cookie refresh, #6 bulk import insert, #7 bench, #8 fail-closed throttle, #10 password policy, #11/#12 deploy docs) need no contract change.

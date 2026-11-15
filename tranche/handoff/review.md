@@ -69,3 +69,22 @@ Web (`web/`):
 - `npm run build`: **pass**. The only output is Vite's chunk-size advisory.
 
 Not run: Playwright e2e and screenshot suites. They need a browser and the mock or real API, and weren't required. The font-size token swap shifts a few labels by 0.5–1 px, so screenshots in `web/screenshots-dev/` may differ slightly.
+
+## Resolution (lead, 2026-11-15)
+
+All 12 substantive findings were fixed under change note C-003 (`handoff/arch/changes.md`). Verified with: `cargo test` 79/79 (engine 19, server unit 9, integration 48, contract 3), clippy `-D warnings` clean, `SQLX_OFFLINE=true` build; web `check`, `lint`, 48 unit tests and 43 e2e/axe tests; plus a lead integration run against the real API and Postgres.
+
+| # | Finding | Resolution |
+|---|---|---|
+| 1 | Stale scenario waterfall double-count | Server and browser re-run the round from the scenario's saved inputs at `baseAsOf`, and never add saved outputs. `basis.scenarioStale` is flagged, the Exit page shows a warning banner, and the round-editor copy is fixed. Integration: a backdated issue makes `scenarioStale` true and the banner shows. Recording the same round twice is still possible by design, but it is now warned about. |
+| 2 | CSV formula injection | Text cells starting with `= + - @ \t \r` get a `'` prefix on every export (server and browser). Import strips the prefix, and a round-trip test covers it. |
+| 3 | X-Forwarded-For trust | `TRANCHE_TRUSTED_PROXY_HOPS` (0 = socket peer; compose = 1; AWS = 2). |
+| 4 | `GET /companies` cost | Weak ETag with 304; N+1 queries had already been removed. |
+| 5 | Session cookie not sliding | Cookie is re-issued on extension, capped at 30 days. |
+| 6 | Row-by-row import | Chunked `UNNEST` bulk inserts in the same transaction and lock. |
+| 7 | No perf budget | `tests/perf.rs` (ignored by default): 10k-transaction projection, release p95 13.1 ms against the 30 ms budget. |
+| 8 | Throttle fails open | Fails closed and recovers the poisoned lock. |
+| 9 | `ShareClassUpdate` type | Explicit object in the contract; the client cast is removed. |
+| 10 | Password minimum | 8 characters enforced on every path. |
+| 11 | No security headers on S3/CloudFront | CloudFront response-headers policy (XFO, nosniff, Referrer-Policy, HSTS, CSP) in DEPLOY_AWS.md. |
+| 12 | Per-process throttle | Documented, with an AWS WAF rate-based rule on `/api/auth/login`. |

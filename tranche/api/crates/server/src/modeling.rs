@@ -370,7 +370,7 @@ impl ScenarioRow {
     pub fn stale(&self) -> bool {
         self.ledger_version != self.base_ledger_version
     }
-    fn inputs_dto(&self) -> Option<RoundInputs> {
+    pub fn inputs_dto(&self) -> Option<RoundInputs> {
         serde_json::from_value(self.inputs.clone()).ok()
     }
     pub fn result_dto(&self) -> Option<RoundResult> {
@@ -665,6 +665,13 @@ fn pref_part(def: &tranche_engine::ledger::ClassDef, shares: i64) -> Part {
     }
 }
 
+/// True when a ledger entry dated on or before the scenario's base date was recorded, or voided,
+/// after the scenario was last saved: the base the scenario was modelled on has changed (and a
+/// round recorded in the ledger since would be modelled twice).
+pub fn base_changed_since(l: &Ledger, s: &ScenarioRow) -> bool {
+    l.rows.iter().any(|r| r.effective_date <= s.base_as_of && (r.created_at > s.updated_at || r.voided_at.is_some_and(|v| v > s.updated_at)))
+}
+
 /// Assembles the waterfall inputs for the current cap table or a saved scenario (§5.4, §5.5).
 pub fn exit_base(l: &Ledger, as_of: NaiveDate, treatment: OptionsTreatment, scenario: Option<&ScenarioRow>) -> ApiResult<ExitBase> {
     let base_date = scenario.map(|s| s.base_as_of).unwrap_or(as_of);
@@ -674,9 +681,22 @@ pub fn exit_base(l: &Ledger, as_of: NaiveDate, treatment: OptionsTreatment, scen
     for h in &l.holders {
         meta.insert(h.id.to_string(), HolderMeta { name: h.name.clone(), kind: h.kind.clone(), stakeholder_id: Some(h.id), invested: invested.get(&h.id).cloned() });
     }
-    let result = scenario.map(|s| s.result_dto().ok_or_else(|| ApiError::infeasible("/scenarioId", "out_of_range", "This scenario has no saved result. Open it and save to recompute."))).transpose()?;
-    let inputs: Option<RoundInputs> = scenario.and_then(|s| serde_json::from_value(s.inputs.clone()).ok());
-    let senior_shift = inputs.as_ref().map(|i| i.new_class.seniority_mode == "senior").unwrap_or(false);
+    // A scenario base never reuses the scenario's saved outputs: they were computed on the ledger as
+    // it was when the scenario was saved, and adding them to a fresh projection double-counts any
+    // round or SAFE conversion recorded since (review #1, contract C-003 #1). The round is re-run
+    // from the saved inputs on the current ledger projected at the scenario's base date.
+    let rerun: Option<(RoundOut, RoundInputs)> = scenario
+        .map(|s| {
+            let dto = s.inputs_dto().ok_or_else(ApiError::internal)?;
+            let inp = inputs_from_dto(&dto).ok_or_else(ApiError::internal)?;
+            let out = compute(l, s.base_as_of, &inp).map_err(|e| {
+                ApiError::infeasible("/scenarioId", e.code, format!("This scenario can't be computed on the current ledger: {} Open the scenario to review it.", e.message))
+            })?;
+            Ok::<_, ApiError>((out, dto))
+        })
+        .transpose()?;
+    let inputs: Option<&RoundInputs> = rerun.as_ref().map(|r| &r.1);
+    let senior_shift = inputs.map(|i| i.new_class.seniority_mode == "senior").unwrap_or(false);
 
     let mut prefs = Vec::new();
     let mut commons = Vec::new();
@@ -717,19 +737,20 @@ pub fn exit_base(l: &Ledger, as_of: NaiveDate, treatment: OptionsTreatment, scen
         }
     }
     let mut converted_in_scenario: Vec<Uuid> = vec![];
-    if let (Some(s), Some(r), Some(i)) = (scenario, &result, &inputs) {
-        let pps = parse_decimal(&r.price_per_share).unwrap_or_default();
+    if let (Some(s), Some((r, i))) = (scenario, &rerun) {
+        let pps = r.pps.clone();
         let mut holders: Vec<(String, i64)> = Vec::new();
         for inv in &r.investors {
-            let key = inv.stakeholder_id.map(|x| x.to_string()).unwrap_or_else(|| format!("new:{}", inv.row_id));
-            let amount = parse_decimal(&inv.amount).unwrap_or_default();
-            let m = meta.entry(key.clone()).or_insert(HolderMeta { name: inv.name.clone(), kind: "investor".into(), stakeholder_id: inv.stakeholder_id, invested: None });
-            m.invested = Some(m.invested.clone().unwrap_or_default() + amount);
+            let key = inv.holder_id.map(|x| x.to_string()).unwrap_or_else(|| format!("new:{}", inv.row_id));
+            let m = meta.entry(key.clone()).or_insert(HolderMeta { name: inv.label.clone(), kind: "investor".into(), stakeholder_id: inv.holder_id, invested: None });
+            m.invested = Some(m.invested.clone().unwrap_or_default() + &inv.amount);
             holders.push((key, inv.shares));
         }
         for sf in &r.safes {
-            holders.push((sf.stakeholder_id.to_string(), sf.shares));
-            converted_in_scenario.push(sf.safe_id);
+            holders.push((sf.holder_id.unwrap_or_default().to_string(), sf.shares));
+            if let Some(id) = uuid_of(&sf.key) {
+                converted_in_scenario.push(id);
+            }
         }
         let shares: i64 = holders.iter().map(|h| h.1).sum();
         os_total += shares;
@@ -795,8 +816,15 @@ pub fn exit_base(l: &Ledger, as_of: NaiveDate, treatment: OptionsTreatment, scen
     }
     prefs.sort_by(|a, b| a.rank.cmp(&b.rank).then(a.key.cmp(&b.key)));
     let basis = match scenario {
-        Some(s) => WaterfallBasis { kind: "scenario".into(), as_of: s.base_as_of, ledger_version: s.base_ledger_version, scenario_id: Some(s.id), scenario_name: Some(s.name.clone()) },
-        None => WaterfallBasis { kind: "captable".into(), as_of, ledger_version: l.company.ledger_version, scenario_id: None, scenario_name: None },
+        Some(s) => WaterfallBasis {
+            kind: "scenario".into(),
+            as_of: s.base_as_of,
+            ledger_version: s.base_ledger_version,
+            scenario_id: Some(s.id),
+            scenario_name: Some(s.name.clone()),
+            scenario_stale: Some(base_changed_since(l, s)),
+        },
+        None => WaterfallBasis { kind: "captable".into(), as_of, ledger_version: l.company.ledger_version, scenario_id: None, scenario_name: None, scenario_stale: None },
     };
     Ok(ExitBase { input: WInput { prefs, commons, options }, meta, notes, basis })
 }

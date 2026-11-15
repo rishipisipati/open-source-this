@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO share_classes (id, company_id, name, kind, underlying_class_id, authorized)\n             SELECT u.id, $1, u.name, u.kind::share_class_kind, u.under, u.auth\n             FROM UNNEST($2::uuid[], $3::text[], $4::text[], $5::uuid[], $6::bigint[]) AS u(id, name, kind, under, auth)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "UuidArray",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cf111262054623feca320e98bf22cfc78d4297e6f962ff33649cfd3d4caa1462"
+}

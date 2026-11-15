@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO stakeholders (id, company_id, name, kind, external_id)\n             SELECT u.id, $1, u.name, u.kind::stakeholder_kind, u.ext\n             FROM UNNEST($2::uuid[], $3::text[], $4::text[], $5::text[]) AS u(id, name, kind, ext)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6d111ddd7fb2101c03f1f48c721e588c1c022943419a8ae1e298c4ddd155d742"
+}

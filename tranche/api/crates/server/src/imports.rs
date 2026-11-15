@@ -17,7 +17,7 @@ use crate::db::{self, today, Ledger};
 use crate::dto::*;
 use crate::error::{ApiError, ApiResult};
 use crate::http::{etag, if_match, json_with, ApiJson};
-use crate::ledger::{insert_draft, require_ledger_version, void_row};
+use crate::ledger::require_ledger_version;
 use crate::AppState;
 
 pub const MAX_BYTES: usize = 10 * 1024 * 1024;
@@ -116,7 +116,8 @@ pub fn parse_csv(bytes: &[u8]) -> Result<Csv, FileError> {
         if rec.iter().all(|c| c.trim().is_empty()) {
             continue;
         }
-        rows.push(rec.iter().map(|c| c.trim().to_string()).collect());
+        // Undo the export's formula-injection guard (`'=…` → `=…`, see `ledger::csv_text_cell`).
+        rows.push(rec.iter().map(|c| crate::ledger::csv_untext_cell(c.trim()).to_string()).collect());
         if rows.len() > MAX_ROWS {
             return Err(("too_many_rows", format!("The file has more than {MAX_ROWS} rows. Split it and import in parts.")));
         }
@@ -670,23 +671,16 @@ pub async fn commit(State(st): State<AppState>, user: CurrentUser, Path((cid, ii
     if !plan.error_lines.is_empty() {
         return Err(ApiError::conflict("import_has_errors", "Fix the rows with errors and validate again."));
     }
-    for (id, name, kind, ext) in &plan.new_holders {
-        sqlx::query!("INSERT INTO stakeholders (id, company_id, name, kind, external_id) VALUES ($1, $2, $3, $4::text::stakeholder_kind, $5)", id, cid, name, kind, ext.as_deref())
-            .execute(&mut *tx)
-            .await?;
-    }
-    for (id, name, kind, under, auth) in &plan.new_classes {
-        sqlx::query!("INSERT INTO share_classes (id, company_id, name, kind, underlying_class_id, authorized) VALUES ($1, $2, $3, $4::text::share_class_kind, $5, $6)", id, cid, name, kind.as_str(), *under, *auth)
-            .execute(&mut *tx)
-            .await?;
-    }
-    for (d, voided) in &plan.drafts {
-        insert_draft(&mut tx, cid, d, user.id, None, Some(iid)).await?;
-        if let Some(reason) = voided {
-            let reason: String = if reason.chars().count() < 3 { "Imported as voided".into() } else { reason.chars().take(500).collect() };
-            void_row(&mut tx, d.tx.id, &reason, user.id).await?;
-        }
-    }
+    // Bulk inserts (review #6): a few statements per 1,000 rows instead of one round trip per row,
+    // still inside this transaction and under the company lock taken above.
+    insert_holders_bulk(&mut tx, cid, &plan.new_holders).await?;
+    insert_classes_bulk(&mut tx, cid, &plan.new_classes).await?;
+    let drafts: Vec<(&Draft, Option<String>)> = plan
+        .drafts
+        .iter()
+        .map(|(d, voided)| (d, voided.as_ref().map(|r| if r.chars().count() < 3 { "Imported as voided".to_string() } else { r.chars().take(500).collect() })))
+        .collect();
+    insert_drafts_bulk(&mut tx, cid, &drafts, user.id, iid).await?;
     let n = plan.drafts.len() as i64;
     let v = db::bump(&mut tx, cid, true, n).await?;
     let now = Utc::now();
@@ -711,6 +705,107 @@ pub async fn commit(State(st): State<AppState>, user: CurrentUser, Path((cid, ii
     tx.commit().await?;
     tracing::info!(company = %cid, import = %iid, rows = n, "import committed");
     Ok(json_with(StatusCode::OK, vec![etag(v)], result))
+}
+
+/// Rows per bulk INSERT (13 array parameters each, well under Postgres' limits).
+const BULK_CHUNK: usize = 1000;
+
+async fn insert_holders_bulk(conn: &mut PgConnection, cid: Uuid, holders: &[(Uuid, String, String, Option<String>)]) -> ApiResult<()> {
+    for chunk in holders.chunks(BULK_CHUNK) {
+        let ids: Vec<Uuid> = chunk.iter().map(|h| h.0).collect();
+        let names: Vec<String> = chunk.iter().map(|h| h.1.clone()).collect();
+        let kinds: Vec<String> = chunk.iter().map(|h| h.2.clone()).collect();
+        let exts: Vec<Option<String>> = chunk.iter().map(|h| h.3.clone()).collect();
+        sqlx::query!(
+            "INSERT INTO stakeholders (id, company_id, name, kind, external_id)
+             SELECT u.id, $1, u.name, u.kind::stakeholder_kind, u.ext
+             FROM UNNEST($2::uuid[], $3::text[], $4::text[], $5::text[]) AS u(id, name, kind, ext)",
+            cid,
+            &ids,
+            &names,
+            &kinds,
+            &exts[..] as &[Option<String>]
+        )
+        .execute(&mut *conn)
+        .await?;
+    }
+    Ok(())
+}
+
+async fn insert_classes_bulk(conn: &mut PgConnection, cid: Uuid, classes: &[NewClass]) -> ApiResult<()> {
+    for chunk in classes.chunks(BULK_CHUNK) {
+        let ids: Vec<Uuid> = chunk.iter().map(|c| c.0).collect();
+        let names: Vec<String> = chunk.iter().map(|c| c.1.clone()).collect();
+        let kinds: Vec<String> = chunk.iter().map(|c| c.2.as_str().to_string()).collect();
+        let unders: Vec<Option<Uuid>> = chunk.iter().map(|c| c.3).collect();
+        let auths: Vec<Option<i64>> = chunk.iter().map(|c| c.4).collect();
+        sqlx::query!(
+            "INSERT INTO share_classes (id, company_id, name, kind, underlying_class_id, authorized)
+             SELECT u.id, $1, u.name, u.kind::share_class_kind, u.under, u.auth
+             FROM UNNEST($2::uuid[], $3::text[], $4::text[], $5::uuid[], $6::bigint[]) AS u(id, name, kind, under, auth)",
+            cid,
+            &ids,
+            &names,
+            &kinds,
+            &unders[..] as &[Option<Uuid>],
+            &auths[..] as &[Option<i64>]
+        )
+        .execute(&mut *conn)
+        .await?;
+    }
+    Ok(())
+}
+
+/// Inserts import drafts in (date, seq) order; a draft with a void reason is inserted already voided
+/// (same columns as `ledger::void_row` would set).
+async fn insert_drafts_bulk(conn: &mut PgConnection, cid: Uuid, drafts: &[(&Draft, Option<String>)], user: Uuid, iid: Uuid) -> ApiResult<()> {
+    for chunk in drafts.chunks(BULK_CHUNK) {
+        let ids: Vec<Uuid> = chunk.iter().map(|d| d.0.tx.id).collect();
+        let seqs: Vec<i64> = chunk.iter().map(|d| d.0.tx.seq).collect();
+        let dates: Vec<NaiveDate> = chunk.iter().map(|d| d.0.date).collect();
+        let types: Vec<String> = chunk.iter().map(|d| d.0.tx_type.clone()).collect();
+        let payloads: Vec<Value> = chunk.iter().map(|d| d.0.payload.clone()).collect();
+        let derived: Vec<Value> = chunk.iter().map(|d| serde_json::to_value(&d.0.derived).unwrap_or(json!({}))).collect();
+        let holders: Vec<Option<Uuid>> = chunk.iter().map(|d| d.0.stakeholder_id).collect();
+        let counterparties: Vec<Option<Uuid>> = chunk.iter().map(|d| d.0.counterparty_id).collect();
+        let classes: Vec<Option<Uuid>> = chunk.iter().map(|d| d.0.share_class_id).collect();
+        let refs: Vec<Option<Uuid>> = chunk.iter().map(|d| d.0.ref_tx_id).collect();
+        let certs: Vec<Option<String>> = chunk.iter().map(|d| d.0.certificate_id.clone()).collect();
+        let notes: Vec<Option<String>> = chunk.iter().map(|d| d.0.note.clone()).collect();
+        let voids: Vec<Option<String>> = chunk.iter().map(|d| d.1.clone()).collect();
+        sqlx::query!(
+            "INSERT INTO transactions (id, company_id, seq, effective_date, type, payload, derived, stakeholder_id, counterparty_id,
+                                       share_class_id, ref_tx_id, certificate_id, note, import_id, created_by,
+                                       status, void_reason, voided_at, voided_by)
+             SELECT u.id, $1, u.seq, u.d, u.t::tx_type, u.p, u.dv, u.h, u.cp, u.c, u.r, u.cert, u.note, $2, $3,
+                    (CASE WHEN u.vr IS NULL THEN 'active' ELSE 'voided' END)::tx_status, u.vr,
+                    CASE WHEN u.vr IS NULL THEN NULL ELSE now() END,
+                    CASE WHEN u.vr IS NULL THEN NULL ELSE $3::uuid END
+             FROM UNNEST($4::uuid[], $5::bigint[], $6::date[], $7::text[], $8::jsonb[], $9::jsonb[], $10::uuid[], $11::uuid[],
+                         $12::uuid[], $13::uuid[], $14::text[], $15::text[], $16::text[])
+                  AS u(id, seq, d, t, p, dv, h, cp, c, r, cert, note, vr)
+             ORDER BY u.seq",
+            cid,
+            iid,
+            user,
+            &ids,
+            &seqs,
+            &dates,
+            &types,
+            &payloads,
+            &derived,
+            &holders[..] as &[Option<Uuid>],
+            &counterparties[..] as &[Option<Uuid>],
+            &classes[..] as &[Option<Uuid>],
+            &refs[..] as &[Option<Uuid>],
+            &certs[..] as &[Option<String>],
+            &notes[..] as &[Option<String>],
+            &voids[..] as &[Option<String>]
+        )
+        .execute(&mut *conn)
+        .await?;
+    }
+    Ok(())
 }
 
 #[utoipa::path(post, path = "/companies/{companyId}/imports/{importId}/undo", tag = "Import", operation_id = "undoImport",
@@ -744,9 +839,16 @@ pub async fn undo(State(st): State<AppState>, user: CurrentUser, Path((cid, iid)
             .detail(format!("This import has {} later dependent transaction(s): {}.", deps.len(), list.join(", ")))
             .with("dependents", serde_json::to_value(deps).unwrap_or(json!([]))));
     }
-    for id in &mine {
-        void_row(&mut tx, *id, "Import undone", user.id).await?;
-    }
+    // One statement for the whole import (the append-only trigger still checks each row).
+    sqlx::query!(
+        "UPDATE transactions SET status = 'voided', void_reason = 'Import undone', voided_at = now(), voided_by = $3
+         WHERE company_id = $1 AND id = ANY($2) AND status = 'active'",
+        cid,
+        &mine,
+        user.id
+    )
+    .execute(&mut *tx)
+    .await?;
     let v = db::bump(&mut tx, cid, true, 0).await?;
     sqlx::query!("UPDATE imports SET undone_at = now() WHERE id = $1", iid).execute(&mut *tx).await?;
     tx.commit().await?;
@@ -779,5 +881,7 @@ mod tests {
         let (h, r) = parse_csv("\u{feff}date,type\n2024-01-01,issue_shares\n".as_bytes()).unwrap();
         assert_eq!(h, vec!["date", "type"]);
         assert_eq!(r.len(), 1);
+        let (_, r) = parse_csv(b"name,note\n'=SUM(A1),'+1 call\n'plain,-5\n").unwrap();
+        assert_eq!(r, vec![vec!["=SUM(A1)", "+1 call"], vec!["'plain", "-5"]]);
     }
 }

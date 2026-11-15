@@ -151,9 +151,11 @@ paths:
       tags: [Companies]
       operationId: listCompanies
       summary: List companies (bounded)
+      parameters: [{ $ref: '#/components/parameters/IfNoneMatch' }]
       responses:
         '200':
           description: All companies, ordered by name.
+          headers: { ETag: { $ref: '#/components/headers/CompaniesETag' } }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CompanyPage' }
@@ -174,6 +176,8 @@ paths:
                     updatedAt: '2026-11-10T17:03:22Z'
                 nextCursor: null
                 total: 1
+        '304':
+          description: Not modified.
         '401': { $ref: '#/components/responses/Unauthenticated' }
     post:
       tags: [Companies]
@@ -1092,6 +1096,10 @@ components:
       description: Strong tag of the company ledger state, `"<ledgerVersion>"`. Send it as `If-Match` on ledger writes.
       schema: { type: string }
       example: '"31"'
+    CompaniesETag:
+      description: Weak tag over the workspace's company ids and their `dataVersion`s.
+      schema: { type: string }
+      example: W/"c2-9f3a1b7e"
     ProjectionETag:
       description: Weak tag over `dataVersion`, `asOf` and (model base only) the scenario revision.
       schema: { type: string }
@@ -2200,7 +2208,20 @@ components:
             underlyingClassId: { $ref: '#/components/schemas/Uuid' }
             initialReserve: { $ref: '#/components/schemas/ShareCount' }
             reserveDate: { type: string, format: date }
-    ShareClassUpdate: { allOf: [{ $ref: '#/components/schemas/ShareClassTerms' }, { type: object, minProperties: 1 }] }
+    ShareClassUpdate:
+      type: object
+      description: Partial update of a class's terms; send at least one field. Field rules as in `ShareClassTerms`.
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        authorized: { type: [integer, 'null'], minimum: 1, maximum: 9007199254740991 }
+        originalIssuePrice: { oneOf: [{ $ref: '#/components/schemas/Price' }, { type: 'null' }] }
+        seniority: { type: [integer, 'null'], minimum: 1 }
+        liquidationMultiple: { oneOf: [{ $ref: '#/components/schemas/Ratio' }, { type: 'null' }] }
+        participation: { $ref: '#/components/schemas/Participation' }
+        participationCapMultiple: { oneOf: [{ $ref: '#/components/schemas/Ratio' }, { type: 'null' }] }
+        conversionRatio: { oneOf: [{ $ref: '#/components/schemas/Ratio' }, { type: 'null' }] }
     ShareClass:
       type: object
       description: |
@@ -2430,6 +2451,9 @@ components:
             ledgerVersion: { type: integer }
             scenarioId: { $ref: '#/components/schemas/Uuid' }
             scenarioName: { type: string }
+            scenarioStale:
+              type: boolean
+              description: Scenario bases only. True when ledger entries dated on or before the scenario's base date changed after it was saved; the round is re-run from the scenario's inputs against today's ledger, so a round already recorded in the ledger would be modeled twice.
         exitValue: { $ref: '#/components/schemas/Money' }
         expenses: { $ref: '#/components/schemas/Money' }
         netProceeds: { $ref: '#/components/schemas/Money' }

@@ -1538,7 +1538,17 @@ export interface components {
             /** Format: date */
             reserveDate?: string;
         };
-        ShareClassUpdate: components["schemas"]["ShareClassTerms"] & Record<string, never>;
+        /** @description Partial update of a class's terms; send at least one field. Field rules as in `ShareClassTerms`. */
+        ShareClassUpdate: {
+            name?: string;
+            authorized?: number | null;
+            originalIssuePrice?: components["schemas"]["Price"] | null;
+            seniority?: number | null;
+            liquidationMultiple?: components["schemas"]["Ratio"] | null;
+            participation?: components["schemas"]["Participation"];
+            participationCapMultiple?: components["schemas"]["Ratio"] | null;
+            conversionRatio?: components["schemas"]["Ratio"] | null;
+        };
         /** @description - `stats`: As of today. */
         ShareClass: {
             id: components["schemas"]["Uuid"];
@@ -1716,6 +1726,8 @@ export interface components {
                 ledgerVersion: number;
                 scenarioId?: components["schemas"]["Uuid"];
                 scenarioName?: string;
+                /** @description Scenario bases only. True when ledger entries dated on or before the scenario's base date changed after it was saved; the round is re-run from the scenario's inputs against today's ledger, so a round already recorded in the ledger would be modeled twice. */
+                scenarioStale?: boolean;
             };
             exitValue: components["schemas"]["Money"];
             expenses: components["schemas"]["Money"];
@@ -2203,6 +2215,11 @@ export interface components {
          */
         LedgerETag: string;
         /**
+         * @description Weak tag over the workspace's company ids and their `dataVersion`s.
+         * @example W/"c2-9f3a1b7e"
+         */
+        CompaniesETag: string;
+        /**
          * @description Weak tag over `dataVersion`, `asOf` and (model base only) the scenario revision.
          * @example W/"47:2026-11-12"
          */
@@ -2360,7 +2377,13 @@ export interface operations {
     listCompanies: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description ETag from a previous response; a match returns `304`.
+                 * @example W/"47:2026-11-12"
+                 */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2369,6 +2392,7 @@ export interface operations {
             /** @description All companies, ordered by name. */
             200: {
                 headers: {
+                    ETag: components["headers"]["CompaniesETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2397,6 +2421,13 @@ export interface operations {
                      */
                     "application/json": components["schemas"]["CompanyPage"];
                 };
+            };
+            /** @description Not modified. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthenticated"];
         };

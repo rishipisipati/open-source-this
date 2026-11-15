@@ -9,7 +9,7 @@ import type { components } from '../../src/lib/api/schema';
 import { Rational } from '../../src/lib/engine/rational';
 import { vestedAsOf, vestingSchedule, addMonths, parseDate, formatISO } from '../../src/lib/engine/vesting';
 import { solveRound } from '../../src/lib/engine/round';
-import { roundBase, roundParams, waterfallModel } from '../../src/lib/model';
+import { roundBase, roundParams, rerunScenario, waterfallModel } from '../../src/lib/model';
 import { waterfallResult } from '../../src/lib/engine/toApi';
 import { breakpoints } from '../../src/lib/engine/waterfall';
 
@@ -475,7 +475,12 @@ export const scenarioPage = (): S['ScenarioPage'] => ({
 
 export function waterfall(exitValue: string, expenses: string, options: S['OptionsTreatment'], scenarioId: string | null): S['Waterfall'] {
   const sc = scenarioId ? (scenarios.find((s) => s.id === scenarioId) ?? null) : null;
-  const m = waterfallModel({ cap: capTable, classes: shareClasses, grants: grantsAsOf(TODAY, { status: 'outstanding' }), safes: safesAsOf(TODAY, 'outstanding'), options, scenario: sc });
+  // Like the server (C-003 #1): the scenario's round is re-run from its inputs on the ledger as of its base date.
+  const base = sc ? project(sc.baseAsOf) : capTable;
+  const baseSafes = safesAsOf(sc ? sc.baseAsOf : TODAY, 'outstanding');
+  const rerun = sc ? rerunScenario(sc, base, baseSafes) : null;
+  if (rerun && !rerun.ok) throw new Error(rerun.error.message);
+  const m = waterfallModel({ cap: base, classes: shareClasses, grants: grantsAsOf(TODAY, { status: 'outstanding' }), safes: baseSafes, options, scenario: sc && rerun?.ok ? { scenario: sc, round: rerun.value } : null });
   for (const h of m.holders) {
     if (h.stakeholderId === sid(20)) h.invested = Rational.from('2000000');
     if (h.stakeholderId === sid(21)) h.invested = Rational.from('500000');

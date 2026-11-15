@@ -32,7 +32,8 @@
   import { commands } from '../lib/stores/commands.svelte';
   import { explain, traceFromSteps } from '../lib/stores/explain.svelte';
   import { router, cpath } from '../lib/router.svelte';
-  import { waterfallModel, holderGroupLabel, paletteIndex, type OptionsTreatment } from '../lib/model';
+  import { waterfallModel, rerunScenario, safesAsOf, holderGroupLabel, paletteIndex, type OptionsTreatment } from '../lib/model';
+  import Banner from '../lib/components/Banner.svelte';
   import { breakpoints, computeWaterfall, explainBreakpoint, explainHolderPayout, takesLabel, totalPreference, type BreakpointPoint } from '../lib/engine/waterfall';
   import { waterfallResult } from '../lib/engine/toApi';
   import { Rational } from '../lib/engine/rational';
@@ -73,15 +74,35 @@
   let exitParse = $state<'invalid' | 'empty' | 'fraction' | 'negative' | 'precision' | null>(null);
   let expParse = $state<'invalid' | 'empty' | 'fraction' | 'negative' | 'precision' | null>(null);
 
-  const ready = $derived(!!cap.data && !!classes.data && !!grants.data && !!safes.data && (!scenarioParam || !!scenario.data || !!scenario.error));
   const sc = $derived(scenarioParam && scenario.data ? scenario.data.s : null);
-  const model = $derived(
-    ready && cap.data && classes.data && grants.data && safes.data ? waterfallModel({ cap: cap.data, classes: classes.data, grants: grants.data, safes: safes.data, options, scenario: sc }) : null,
+  // Scenario base (C-003 #1, matching the server): the current ledger projected at the scenario's
+  // base date, with the round re-run from the scenario's saved inputs (never its saved outputs).
+  const baseAsOf = $derived(sc?.baseAsOf ?? null);
+  const capBase = resource(() => (baseAsOf ? keys.cap(cid, baseAsOf) : null), () => getCap(cid, baseAsOf));
+  const safesAll = resource(() => (baseAsOf ? keys.safes(cid, 'all') : null), () => getSafes(cid, 'all'));
+  const baseSafes = $derived(baseAsOf && safesAll.data ? safesAsOf(safesAll.data, baseAsOf) : null);
+  const rerun = $derived(sc && capBase.data && baseSafes ? rerunScenario(sc, capBase.data, baseSafes) : null);
+  const scenarioRound = $derived(rerun?.ok ? rerun.value : null);
+  const rerunFailed = $derived(!!rerun && !rerun.ok);
+  const ready = $derived(
+    !!cap.data && !!classes.data && !!grants.data && !!safes.data && (!scenarioParam || !!scenario.error || (!!scenario.data && !!capBase.data && !!safesAll.data)),
   );
+  const model = $derived.by(() => {
+    if (!ready || !cap.data || !classes.data || !grants.data || !safes.data) return null;
+    if (sc) {
+      if (!capBase.data || !baseSafes || !scenarioRound) return null;
+      return waterfallModel({ cap: capBase.data, classes: classes.data, grants: grants.data, safes: baseSafes, options, scenario: { scenario: sc, round: scenarioRound } });
+    }
+    return waterfallModel({ cap: cap.data, classes: classes.data, grants: grants.data, safes: safes.data, options });
+  });
   const bps = $derived(model ? breakpoints(model) : []);
   const L = $derived(model ? totalPreference(model) : Rational.ZERO);
+
+  // Stale scenario base (C-003 #1): the server's `basis.scenarioStale` is authoritative once it has
+  // answered for this scenario; until then the scenario's own `stale` flag is the early signal.
+  const listStale = $derived(!!sc && !!(scenarios.data ?? []).find((x) => x.id === sc.id)?.stale);
   const postMoney = $derived.by(() => {
-    if (sc?.result) return Number(sc.result.postMoney);
+    if (sc && scenarioRound) return Number(scenarioRound.postMoney);
     const c = cap.data;
     if (c?.lastPricedRound) return Number(c.lastPricedRound.pricePerShare) * c.totals.fullyDilutedShares;
     return 0;
@@ -151,6 +172,8 @@
   });
   const wf = $derived(server && serverKey === paramKey ? server : client);
   const fromServer = $derived(!!server && serverKey === paramKey);
+  const serverForScenario = $derived(!!sc && !!server && server.basis.scenarioId === sc.id ? server : null);
+  const scenarioStale = $derived(!!sc && (serverForScenario ? serverForScenario.basis.scenarioStale === true : sc.stale || listStale));
 
   /* ---------------------------------------------------------------- series */
   const palette = $derived(session.palette);
@@ -394,7 +417,7 @@
       { id: 'exit:group', label: 'Cycle grouping (class / stakeholder / type)', group: 'This page', hint: 'V', run: () => router.setQuery({ group: groupBy === 'class' ? 'stakeholder' : groupBy === 'stakeholder' ? 'type' : null }) },
     ]),
   );
-  const loadError = $derived(cap.error ?? classes.error ?? grants.error ?? safes.error ?? (scenario.error && scenario.error.status !== 404 ? scenario.error : null));
+  const loadError = $derived(cap.error ?? classes.error ?? grants.error ?? safes.error ?? (scenario.error && scenario.error.status !== 404 ? scenario.error : null) ?? (sc ? (capBase.error ?? safesAll.error) : null));
 </script>
 
 <div class="mx-auto max-w-[1360px] space-y-3 px-6 py-5">
@@ -407,12 +430,24 @@
     {/snippet}
   </PageHeader>
 
+  {#if sc && scenarioStale}
+    <Banner tone="warn" role="alert" class="text-sm">
+      <p>This scenario’s base changed after it was saved — if its round is already in the ledger, those shares are counted twice. Open the scenario to review.</p>
+      <p class="mt-1"><Button variant="link" size="sm" href={cpath(cid, `/rounds/${sc.id}`)}>Open scenario “{sc.name}”</Button></p>
+    </Banner>
+  {/if}
+  {#if sc && rerunFailed}
+    <Banner tone="danger" role="alert" class="text-sm">
+      <p>This scenario’s round can’t be re-run on the current ledger as of {fmtDate(sc.baseAsOf)}, so its new shares aren’t modeled yet. <a class="font-semibold" href={cpath(cid, `/rounds/${sc.id}`)}>Open the scenario</a> to fix its inputs.</p>
+    </Banner>
+  {/if}
+
   {#if fellBack}
     <p role="status" class="banner banner-info text-sm">That scenario no longer exists. Showing the current cap table.</p>
   {/if}
 
   {#if loadError}
-    <ErrorCard what="the exit waterfall" error={loadError} onretry={() => (cap.reload(), classes.reload(), grants.reload(), safes.reload(), scenario.reload())} overviewHref={cpath(cid)} />
+    <ErrorCard what="the exit waterfall" error={loadError} onretry={() => (cap.reload(), classes.reload(), grants.reload(), safes.reload(), scenario.reload(), capBase.reload(), safesAll.reload())} overviewHref={cpath(cid)} />
   {:else if emptyCap}
     <div class="panel">
       <EmptyState icon={Receipt} title="Nothing to distribute yet" body="The cap table is empty. Record share issuances in the ledger first.">
@@ -457,7 +492,7 @@
         {/if}
       </section>
       <section class="cell space-y-3" aria-label="Base and expenses">
-        <Select id="exit-base" label="Base" value={scenarioParam ?? ''} options={baseOptions} hint="Scenarios use their last saved version." onchange={(e) => router.setQuery({ scenario: e.currentTarget.value || null })} />
+        <Select id="exit-base" label="Base" value={scenarioParam ?? ''} options={baseOptions} hint="Scenarios re-run their saved inputs on the current ledger." onchange={(e) => router.setQuery({ scenario: e.currentTarget.value || null })} />
         <NumberInput id="exit-expenses" label="Transaction expenses / debt" kind="money" bind:value={expenses} bind:parseError={expParse} error={expError} hint="Subtracted before preferences are paid." />
       </section>
       <section class="cell space-y-3" aria-label="Grouping and options">

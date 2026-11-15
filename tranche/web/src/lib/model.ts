@@ -4,9 +4,9 @@
  */
 import type { Schemas } from './api/client';
 import { Rational, ZERO, ONE } from './engine/rational';
-import type { RoundBase, RoundParams, RoundSafe } from './engine/round';
+import { solveRound, type RoundBase, type RoundParams, type RoundSafe } from './engine/round';
 import type { HolderInfo, OptionLine, PrefClass, WaterfallModel } from './engine/waterfall';
-import type { Group } from './engine/types';
+import type { EngineOutcome, Group, RoundResult } from './engine/types';
 
 type CapTable = Schemas['CapTable'];
 type ShareClass = Schemas['ShareClass'];
@@ -59,6 +59,24 @@ export function roundParams(inputs: RoundInputs, safes: Safe[]): RoundParams {
   };
 }
 
+/** SAFEs as they stood on `asOf`: issued by then and not yet converted on that date. */
+export function safesAsOf(safes: Safe[], asOf: string): Safe[] {
+  return safes
+    .filter((s) => s.issueDate <= asOf && (s.status === 'outstanding' || (s.conversion !== null && s.conversion.date > asOf)))
+    .map((s) => (s.status === 'outstanding' ? s : { ...s, status: 'outstanding' as const, conversion: null }));
+}
+
+/**
+ * Re-run a saved scenario's round from its saved *inputs* against the current ledger projected at
+ * the scenario's base date (C-003 #1, matching the server). Saved outputs (`scenario.result`) are
+ * never added onto a fresh projection: if the base changed, they no longer describe it.
+ * `capAtBase` must be the cap table as of `scenario.baseAsOf`; `safes` should be as of that date too.
+ */
+export function rerunScenario(scenario: Scenario, capAtBase: CapTable, safes: Safe[]): EngineOutcome<RoundResult> {
+  const o = solveRound(roundBase(capAtBase), roundParams(scenario.inputs, safes));
+  return o.ok ? { ok: true, value: o.value.result } : o;
+}
+
 /* ------------------------------------------------------------------ waterfall */
 
 function prefKind(c: ShareClass): 'np' | 'p' | 'pc' {
@@ -71,7 +89,11 @@ export interface WaterfallInputs {
   grants: Grant[];
   safes: Safe[];
   options: OptionsTreatment;
-  scenario?: Scenario | null;
+  /**
+   * Scenario base: `cap` and `safes` must be as of `scenario.baseAsOf`, and `round` is the round
+   * re-run from the scenario's inputs on that base (see `rerunScenario`), not the saved result.
+   */
+  scenario?: { scenario: Scenario; round: RoundResult } | null;
 }
 
 export function waterfallModel(inp: WaterfallInputs): WaterfallModel {
@@ -119,10 +141,11 @@ export function waterfallModel(inp: WaterfallInputs): WaterfallModel {
   }
 
   // Scenario base (domain-math §5.4)
-  const sc = inp.scenario;
+  const sc = inp.scenario?.scenario ?? null;
+  const round = inp.scenario?.round ?? null;
   const convertedSafeIds = new Set<string>();
-  if (sc?.result) {
-    const r = sc.result;
+  if (sc && round) {
+    const r = round;
     const nc = sc.inputs.newClass;
     const shs: { key: string; shares: bigint }[] = [];
     for (const inv of r.investors) {
@@ -173,7 +196,7 @@ export function waterfallModel(inp: WaterfallInputs): WaterfallModel {
   if (outstanding.length) {
     const G = opts.reduce((a, o) => a + o.n, 0n);
     let OS = BigInt(cap.totals.outstandingShares);
-    if (sc?.result) OS += BigInt(sc.result.investors.reduce((a, i) => a + i.shares, 0) + sc.result.safes.reduce((a, s) => a + s.shares, 0));
+    if (round) OS += BigInt(round.investors.reduce((a, i) => a + i.shares, 0) + round.safes.reduce((a, s) => a + s.shares, 0));
     const fs = outstanding.map((s) => (s.valuationCap ? Rational.from(s.principal).div(s.valuationCap) : null));
     const F = Rational.sum(fs.filter((f): f is Rational => f !== null));
     const Kliq = F.lt(ONE) ? Rational.from(OS + G).div(ONE.sub(F)) : ZERO;

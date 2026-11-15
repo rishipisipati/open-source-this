@@ -88,13 +88,60 @@ pub async fn all_companies(conn: &mut PgConnection) -> ApiResult<Vec<Company>> {
     Ledger::load_all(conn).await?.into_iter().map(ledger_company_dto).collect()
 }
 
+/// Weak ETag of `GET /companies`: the company ids and their `dataVersion`s (every write that can
+/// change a `Company` bumps `data_version`), plus today's date because `fdShares` and
+/// `lastTxDate` are as of today. Cheap: one index-only query, no ledger replay.
+pub async fn companies_etag(conn: &mut PgConnection) -> ApiResult<String> {
+    let rows = sqlx::query!("SELECT id, data_version FROM companies ORDER BY id").fetch_all(conn).await?;
+    // FNV-1a 64-bit over "id:version;" pairs and the date.
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut feed = |bytes: &[u8]| {
+        for b in bytes {
+            h ^= u64::from(*b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+    };
+    for r in &rows {
+        feed(r.id.as_bytes());
+        feed(&r.data_version.to_be_bytes());
+        feed(b";");
+    }
+    feed(today().to_string().as_bytes());
+    Ok(format!("W/\"c{}-{h:016x}\"", rows.len()))
+}
+
+/// `If-None-Match` matches `tag` (weak comparison; `*` matches anything).
+pub fn none_match(headers: &HeaderMap, tag: &str) -> bool {
+    let weak = |t: &str| t.trim().trim_start_matches("W/").to_string();
+    let want = weak(tag);
+    headers
+        .get_all(header::IF_NONE_MATCH)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(','))
+        .any(|t| t.trim() == "*" || weak(t) == want)
+}
+
+fn not_modified(tag: &str) -> Response {
+    let mut r = StatusCode::NOT_MODIFIED.into_response();
+    if let Ok(v) = HeaderValue::from_str(tag) {
+        r.headers_mut().insert(header::ETAG, v);
+    }
+    r
+}
+
 #[utoipa::path(get, path = "/companies", tag = "Companies", operation_id = "listCompanies",
-    responses((status = 200, body = CompanyPage), (status = 401, body = Problem)))]
-pub async fn list(State(st): State<AppState>, _u: CurrentUser) -> ApiResult<axum::Json<CompanyPage>> {
+    params(("If-None-Match" = Option<String>, Header,)),
+    responses((status = 200, body = CompanyPage), (status = 304, description = "Not modified."), (status = 401, body = Problem)))]
+pub async fn list(State(st): State<AppState>, _u: CurrentUser, headers: HeaderMap) -> ApiResult<Response> {
     let mut conn = st.pool.acquire().await?;
+    let tag = companies_etag(&mut conn).await?;
+    if none_match(&headers, &tag) {
+        return Ok(not_modified(&tag));
+    }
     let items = all_companies(&mut conn).await?;
     let total = items.len() as i64;
-    Ok(axum::Json(CompanyPage { items, next_cursor: None, total }))
+    Ok(json_with(StatusCode::OK, vec![(header::ETAG, tag)], CompanyPage { items, next_cursor: None, total }))
 }
 
 /// Parameters of a new company (validated).
@@ -409,13 +456,8 @@ pub async fn cap_table(State(st): State<AppState>, _u: CurrentUser, Path(cid): P
     let mut conn = st.pool.acquire().await?;
     let company = db::company(&mut conn, cid).await?;
     let tag = format!("W/\"{}:{}\"", company.data_version, as_of);
-    let inm = headers.get(header::IF_NONE_MATCH).and_then(|v| v.to_str().ok()).unwrap_or("");
-    if inm.split(',').any(|t| t.trim() == tag || t.trim() == "*") {
-        let mut r = StatusCode::NOT_MODIFIED.into_response();
-        if let Ok(v) = HeaderValue::from_str(&tag) {
-            r.headers_mut().insert(header::ETAG, v);
-        }
-        return Ok(r);
+    if none_match(&headers, &tag) {
+        return Ok(not_modified(&tag));
     }
     let l = Ledger::load(&mut conn, company).await?;
     let dto = cap_table_dto(&l, as_of)?;

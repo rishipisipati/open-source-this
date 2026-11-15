@@ -672,7 +672,7 @@
 
     {#if sc.data.s.stale}
       <Banner tone="warn" role="status">
-        Ledger changed since this was saved. Results below use the saved base.
+        Ledger changed since this was saved. Results below are recomputed on the current ledger as of {fmtDate(baseAsOf)}, so they may differ from the saved version. If this round is already recorded in the ledger, its shares are counted twice.
         <button class="ml-1 inline-flex items-center gap-1 font-semibold underline" onclick={refreshBase}><RefreshCw size={12} aria-hidden="true" />Refresh base</button>
       </Banner>
     {/if}
@@ -702,7 +702,7 @@
       {/if}
 
       <!-- Inputs -->
-      <form aria-label="Round inputs" class="panel inputs grid lg:grid-cols-[1.05fr_1fr_1fr_1.1fr]" onsubmit={(e) => { e.preventDefault(); void save(); }}>
+      <form aria-label="Round inputs" class="panel inputs grid lg:grid-cols-[0.9fr_1.35fr_1fr_0.95fr]" onsubmit={(e) => { e.preventDefault(); void save(); }}>
         <section class="cell" aria-labelledby="in-pre">
           <h2 id="in-pre" class="caps-label">Pre-money valuation</h2>
           <NumberInput id="pre-money" label="Pre-money valuation" labelHidden kind="money" required bind:value={inputs.preMoney} bind:parseError={preParse} error={preError} traceField="/preMoney" traced={traced('/preMoney')} class="mt-1" />
@@ -732,7 +732,7 @@
             {#each inputs.investors as inv, i (inv.rowId)}
               {@const ie = investorErrors[inv.rowId]}
               <li class="inv-row">
-                <div class="min-w-0 flex-1">
+                <div class="inv-name">
                   <label class="vh" for="inv-{inv.rowId}-name">Investor {i + 1} name</label>
                   <input
                     id="inv-{inv.rowId}-name"
@@ -745,7 +745,7 @@
                     oninput={(e) => setInvestorName(i, e.currentTarget.value)}
                   />
                 </div>
-                <NumberInput id="inv-{inv.rowId}-amount" label="{inv.name || `Investor ${i + 1}`} amount" labelHidden kind="money" size="sm" class="w-[8.5rem]" bind:value={inv.amount} error={ie?.amount ?? null} traceField="/investors/{i}/amount" traced={traced(`/investors/${i}/amount`)} />
+                <NumberInput id="inv-{inv.rowId}-amount" label="{inv.name || `Investor ${i + 1}`} amount" labelHidden kind="money" size="sm" class="w-[8rem] shrink-0" bind:value={inv.amount} error={ie?.amount ?? null} traceField="/investors/{i}/amount" traced={traced(`/investors/${i}/amount`)} />
                 {#if inputs.investors.length > 1}
                   <IconButton label="Remove {inv.name || `investor ${i + 1}`}" icon={X} size="sm" onclick={() => removeInvestor(inv.rowId)} />
                 {/if}
@@ -1107,8 +1107,14 @@
   }
   .inv-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     gap: 6px;
+  }
+  /* The name gets the room; when the column is too narrow for a readable name, the amount wraps below it. */
+  .inv-name {
+    flex: 1 1 9.5rem;
+    min-width: 9.5rem;
   }
   .inv-row :global(.field-error) {
     font-size: var(--text-2xs);

@@ -96,6 +96,7 @@ pub fn router(state: AppState) -> Router {
         .route(&format!("{cid}/imports/{{importId}}/commit"), post(imports::commit))
         .route(&format!("{cid}/imports/{{importId}}/undo"), post(imports::undo))
         .fallback(not_found)
+        .layer(middleware::from_fn(auth::refresh_cookie))
         .layer(middleware::from_fn_with_state(state.clone(), http::csrf));
 
     let mut app = Router::new().nest("/api", api).route("/healthz", get(healthz)).with_state(state.clone());

@@ -982,3 +982,200 @@ async fn larkspur_pre_seed_projection(pool: PgPool) {
     assert_eq!(w.status, StatusCode::OK, "{}", w.text);
     assert_eq!(w.body["classes"].as_array().unwrap().iter().filter(|c| c["kind"] == "safe").count(), 2);
 }
+
+// ------------------------------------------------------------------ review fixes (C-003 and server-only)
+
+/// Review #1: a scenario-based waterfall re-runs the round on the current ledger and never adds the
+/// scenario's saved outputs to a fresh projection.
+#[sqlx::test(migrator = "tranche_server::MIGRATOR")]
+async fn scenario_waterfall_reruns_round_and_flags_stale_base(pool: PgPool) {
+    let t = setup(pool).await;
+    let (nw, _) = t.demo().await;
+    let sid = t.get(&format!("/api/companies/{nw}/scenarios")).await.body["items"][0]["id"].as_str().unwrap().to_string();
+    let saved = t.get(&format!("/api/companies/{nw}/scenarios/{sid}")).await.body;
+    let base = saved["baseAsOf"].as_str().unwrap().to_string();
+    let saved_new: i64 = saved["result"]["investors"].as_array().unwrap().iter().chain(saved["result"]["safes"].as_array().unwrap()).map(|x| x["shares"].as_i64().unwrap()).sum();
+    let wf_uri = format!("/api/companies/{nw}/waterfall?scenarioId={sid}&exitValue=1000000000.00&options=all_outstanding");
+    let before = t.get(&wf_uri).await;
+    assert_eq!(before.status, StatusCode::OK, "{}", before.text);
+    assert_eq!(before.body["basis"]["scenarioStale"], false);
+    assert_eq!(t.get(&format!("/api/companies/{nw}/waterfall?exitValue=100")).await.body["basis"].get("scenarioStale"), None);
+
+    // Record the round in the ledger, dated on or before the scenario's base date.
+    let tag = t.ledger_tag(&nw).await;
+    let r = t.post_if(&format!("/api/companies/{nw}/share-classes"), json!({"name": "Series A Preferred (closed)", "kind": "preferred", "authorized": 5_000_000, "originalIssuePrice": "2.00", "seniority": 1}), &tag).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.text);
+    let class = r.body["id"].as_str().unwrap().to_string();
+    let lead = t.new_holder(&nw, "Granite Peak Partners LP", "investor").await;
+    t.tx(&nw, json!({"type": "issue_shares", "effectiveDate": "2026-07-01", "stakeholderId": lead, "shareClassId": class, "quantity": 3_000_000, "pricePerShare": "2.00"})).await;
+
+    let w = t.get(&wf_uri).await;
+    assert_eq!(w.status, StatusCode::OK, "{}", w.text);
+    assert_eq!(w.body["basis"]["kind"], "scenario");
+    assert_eq!(w.body["basis"]["scenarioStale"], true);
+
+    // Expected: the fresh projection at the base date plus the round re-run on today's ledger.
+    let ct = t.get(&format!("/api/companies/{nw}/cap-table?asOf={base}")).await.body;
+    let fresh = ct["totals"]["outstandingShares"].as_i64().unwrap() + ct["totals"]["optionsOutstanding"].as_i64().unwrap();
+    let rerun = t.post(&format!("/api/companies/{nw}/scenarios"), json!({"name": "Re-run check", "baseAsOf": base, "inputs": saved["inputs"]})).await;
+    assert_eq!(rerun.status, StatusCode::CREATED, "{}", rerun.text);
+    let rerun_new: i64 = rerun.body["result"]["investors"].as_array().unwrap().iter().chain(rerun.body["result"]["safes"].as_array().unwrap()).map(|x| x["shares"].as_i64().unwrap()).sum();
+    assert_ne!(rerun_new, saved_new, "the recorded round changes the re-run price, so saved outputs would differ");
+
+    let class_key = format!("scenario:{sid}:class");
+    let sc = w.body["classes"].as_array().unwrap().iter().find(|c| c["key"] == class_key).unwrap();
+    assert_eq!(sc["asConvertedShares"].as_i64().unwrap(), rerun_new);
+    let total: i64 = w.body["holders"].as_array().unwrap().iter().map(|h| h["asConvertedShares"].as_i64().unwrap()).sum();
+    assert_eq!(total, fresh + rerun_new, "shares = fresh projection + re-run round only");
+    assert_ne!(total, fresh + saved_new);
+    // The new investor's invested amount comes from the inputs, not the saved result.
+    let new_lead = w.body["holders"].as_array().unwrap().iter().find(|h| h["key"] == "new:lead").unwrap();
+    assert_eq!(new_lead["invested"], "6000000.00");
+}
+
+/// Review #2: CSV export neutralises formula cells; import restores them (round trip).
+#[sqlx::test(migrator = "tranche_server::MIGRATOR")]
+async fn csv_export_neutralises_formulas_and_round_trips(pool: PgPool) {
+    let t = setup(pool).await;
+    let mk = |name: &str| json!({"name": name, "incorporationDate": "2024-01-01", "commonClass": {"authorized": 10_000_000}});
+    let cid = t.post("/api/companies", mk("Formula Co")).await.body["id"].as_str().unwrap().to_string();
+    let common = t.class_id(&cid, "common").await;
+    let evil = "=HYPERLINK(\"http://evil.example\",\"x\")";
+    let a = t.new_holder(&cid, evil, "investor").await;
+    let b = t.new_holder(&cid, "@Bob", "founder").await;
+    t.tx(&cid, json!({"type": "issue_shares", "effectiveDate": "2024-02-01", "stakeholderId": a, "shareClassId": common, "quantity": 1000, "pricePerShare": "0.01", "certificateId": "-CS-1", "note": "+1 call me"})).await;
+    let bad = t.tx(&cid, json!({"type": "issue_shares", "effectiveDate": "2024-02-02", "stakeholderId": b, "shareClassId": common, "quantity": 500, "note": "plain note"})).await;
+    let tag = t.ledger_tag(&cid).await;
+    let r = t.post_if(&format!("/api/companies/{cid}/transactions/{}/void", bad["id"].as_str().unwrap()), json!({"reason": "-typo in quantity"}), &tag).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    t.tx(&cid, json!({"type": "issue_shares", "effectiveDate": "2024-02-03", "stakeholderId": b, "shareClassId": common, "quantity": 600})).await;
+
+    let csv = t.get(&format!("/api/companies/{cid}/transactions.csv")).await.text;
+    assert!(csv.contains("\"'=HYPERLINK(\"\"http://evil.example\"\",\"\"x\"\")\""), "{csv}");
+    assert!(csv.contains(",'@Bob,") && csv.contains(",'+1 call me") && csv.contains(",'-CS-1,") && csv.contains(",'-typo in quantity,"), "{csv}");
+    // Numeric and date columns are untouched.
+    assert!(csv.contains(",Common,1000,0.01,10.00,"), "{csv}");
+    assert!(csv.lines().skip(1).all(|l| l.as_bytes()[0].is_ascii_digit()));
+
+    // Import the export into a fresh company: the names, notes and reasons come back unchanged.
+    let copy = t.post("/api/companies", mk("Copy Co")).await.body["id"].as_str().unwrap().to_string();
+    let up = t.upload(&copy, "export.csv", csv.as_bytes()).await;
+    assert_eq!(up.status, StatusCode::CREATED, "{}", up.text);
+    let mapping: Vec<Value> = tranche_server::ledger::csv_header().iter().enumerate().map(|(i, f)| json!({"columnIndex": i, "field": f})).collect();
+    let iid = up.body["importId"].as_str().unwrap().to_string();
+    let v = t.post(&format!("/api/companies/{copy}/imports/{iid}/validate"), json!({"mapping": mapping, "dateFormat": "YYYY-MM-DD", "createStakeholders": true, "importVoidedRows": true})).await;
+    assert_eq!((v.status, v.body["summary"]["errorRows"].as_i64()), (StatusCode::OK, Some(0)), "{}", v.text);
+    assert_eq!(v.body["summary"]["newStakeholders"], json!([evil, "@Bob"]));
+    let c = t.send(Method::POST, &format!("/api/companies/{copy}/imports/{iid}/commit"), None, &[("if-match", &v.etag()), ("idempotency-key", "round-trip-key")]).await;
+    assert_eq!(c.status, StatusCode::OK, "{}", c.text);
+    assert_eq!(c.body["createdTransactions"], 3);
+    let txs = t.get(&format!("/api/companies/{copy}/transactions?status=all&sort=effectiveDate.asc")).await;
+    let items = txs.body["items"].as_array().unwrap();
+    assert_eq!(items.len(), 3, "{}", txs.text);
+    assert_eq!(items[0]["input"]["note"], "+1 call me");
+    assert_eq!(items[0]["input"]["certificateId"], "-CS-1");
+    assert_eq!((items[1]["status"].as_str(), items[1]["voidReason"].as_str()), (Some("voided"), Some("-typo in quantity")));
+    assert_eq!(items[1]["voidedBy"]["displayName"], "admin (test)");
+    assert_eq!(items[2]["status"], "active");
+    // Second export of the copy matches the first on every column but seq/ref.
+    let csv2 = t.get(&format!("/api/companies/{copy}/transactions.csv")).await.text;
+    let strip = |s: &str| -> Vec<Vec<String>> {
+        let mut rdr = csv::ReaderBuilder::new().from_reader(s.as_bytes());
+        rdr.records().map(|r| r.unwrap().iter().enumerate().filter(|(i, _)| *i != 27).map(|(_, c)| c.to_string()).collect()).collect()
+    };
+    assert_eq!(strip(&csv), strip(&csv2));
+}
+
+/// Review #3: the login throttle key ignores client-controlled X-Forwarded-For entries.
+#[sqlx::test(migrator = "tranche_server::MIGRATOR")]
+async fn login_throttle_trusts_only_configured_proxy_hops(pool: PgPool) {
+    let hash = tranche_server::auth::hash_password("tranche-demo").unwrap();
+    user_session(&pool, "admin", "admin", &hash).await;
+    async fn attempt(t: &T, xff: String) -> StatusCode {
+        let req = axum::http::Request::builder()
+            .method(Method::POST)
+            .uri("/api/auth/login")
+            .header("origin", ORIGIN)
+            .header("content-type", "application/json")
+            .header("x-forwarded-for", xff)
+            .body(axum::body::Body::from(json!({"username": "admin", "password": "wrong"}).to_string()))
+            .unwrap();
+        t.raw(req).await.status
+    }
+    // 0 hops (default): rotating X-Forwarded-For doesn't buy fresh buckets.
+    let t = T { app: app_with(&pool, Config::for_tests("unused")), pool: pool.clone(), cookie: String::new(), user: uuid::Uuid::nil() };
+    for i in 0..5 {
+        assert_eq!(attempt(&t, format!("10.0.0.{i}")).await, StatusCode::UNAUTHORIZED);
+    }
+    assert_eq!(attempt(&t, "10.0.0.99".into()).await, StatusCode::TOO_MANY_REQUESTS);
+    // 1 hop (nginx): the rightmost entry is the client; spoofed entries to its left are ignored.
+    let mut cfg = Config::for_tests("unused");
+    cfg.trusted_proxy_hops = 1;
+    let t = T { app: app_with(&pool, cfg), pool: pool.clone(), cookie: String::new(), user: uuid::Uuid::nil() };
+    for i in 0..5 {
+        assert_eq!(attempt(&t, format!("10.0.0.{i}, 198.51.100.7")).await, StatusCode::UNAUTHORIZED);
+    }
+    assert_eq!(attempt(&t, "10.0.0.99, 198.51.100.7".into()).await, StatusCode::TOO_MANY_REQUESTS);
+    // A different real client has its own bucket.
+    assert_eq!(attempt(&t, "198.51.100.8".into()).await, StatusCode::UNAUTHORIZED);
+}
+
+/// Review #4: GET /companies carries a weak ETag and answers 304 to If-None-Match.
+#[sqlx::test(migrator = "tranche_server::MIGRATOR")]
+async fn list_companies_etag_and_not_modified(pool: PgPool) {
+    let t = setup(pool).await;
+    let (nw, _) = t.demo().await;
+    let r = t.get("/api/companies").await;
+    let tag = r.etag();
+    assert!(tag.starts_with("W/\"c2-"), "{tag}");
+    let r = t.send(Method::GET, "/api/companies", None, &[("if-none-match", &tag)]).await;
+    assert_eq!((r.status, r.etag(), r.text.as_str()), (StatusCode::NOT_MODIFIED, tag.clone(), ""));
+    // Strong form of the same tag and a list of tags also match (weak comparison).
+    let strong = tag.trim_start_matches("W/").to_string();
+    assert_eq!(t.send(Method::GET, "/api/companies", None, &[("if-none-match", &format!("\"x\", {strong}"))]).await.status, StatusCode::NOT_MODIFIED);
+    // Any write that changes a company changes the tag.
+    t.new_holder(&nw, "New Holder", "employee").await;
+    let r = t.send(Method::GET, "/api/companies", None, &[("if-none-match", &tag)]).await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_ne!(r.etag(), tag);
+    assert_eq!(r.body["items"][1]["stakeholderCount"], 19);
+    let tag2 = r.etag();
+    t.small_company("Third Co").await;
+    let r = t.send(Method::GET, "/api/companies", None, &[("if-none-match", &tag2)]).await;
+    assert_eq!((r.status, r.body["total"].as_i64()), (StatusCode::OK, Some(3)));
+    assert!(r.etag().starts_with("W/\"c3-"));
+}
+
+/// Review #5: when the server slides a session's expiry it re-issues the cookie, capped by the
+/// 30-day absolute limit.
+#[sqlx::test(migrator = "tranche_server::MIGRATOR")]
+async fn sliding_session_reissues_cookie(pool: PgPool) {
+    let t = setup(pool.clone()).await;
+    let token = t.cookie.trim_start_matches("tranche_session=").to_string();
+    let max_age = |r: &Resp| -> Option<i64> {
+        let c = r.headers.get_all("set-cookie").iter().map(|v| v.to_str().unwrap().to_string()).find(|c| c.starts_with("tranche_session="))?;
+        assert!(c.starts_with(&format!("tranche_session={token};")), "{c}");
+        assert!(c.contains("HttpOnly") && c.contains("SameSite=Lax") && c.contains("Path=/") && c.contains("Expires=") && c.contains(" GMT"), "{c}");
+        c.split(';').find_map(|kv| kv.trim().strip_prefix("Max-Age=")).map(|v| v.parse().unwrap())
+    };
+    // Fresh activity (last seen < 5 min ago): no refresh, no cookie.
+    assert_eq!(max_age(&t.get("/api/auth/me").await), None);
+    // Idle for 10 minutes, created a day ago: extended to now + 7 days, and the cookie follows.
+    sqlx::query("UPDATE sessions SET last_seen_at = now() - interval '10 minutes', created_at = now() - interval '1 day'").execute(&pool).await.unwrap();
+    let r = t.get("/api/auth/me").await;
+    assert_eq!(r.status, StatusCode::OK);
+    let secs = max_age(&r).expect("refreshed cookie");
+    assert!((7 * 86_400 - 60..=7 * 86_400).contains(&secs), "{secs}");
+    // Right after, no refresh again.
+    assert_eq!(max_age(&t.get("/api/companies").await), None);
+    // Near the 30-day absolute limit: capped at created_at + 30 days (12 hours left).
+    sqlx::query("UPDATE sessions SET last_seen_at = now() - interval '10 minutes', created_at = now() - interval '29 days 12 hours'").execute(&pool).await.unwrap();
+    let secs = max_age(&t.get("/api/companies").await).expect("refreshed cookie");
+    assert!((43_200 - 60..=43_200).contains(&secs), "{secs}");
+    // Logout clears the cookie and is not overridden by a refresh.
+    sqlx::query("UPDATE sessions SET last_seen_at = now() - interval '10 minutes'").execute(&pool).await.unwrap();
+    let r = t.send(Method::POST, "/api/auth/logout", None, &[]).await;
+    let cookies: Vec<String> = r.headers.get_all("set-cookie").iter().map(|v| v.to_str().unwrap().to_string()).collect();
+    assert_eq!(cookies.len(), 1, "{cookies:?}");
+    assert!(cookies[0].contains("Max-Age=0"));
+}

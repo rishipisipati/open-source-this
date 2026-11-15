@@ -111,26 +111,45 @@ pub async fn optional_json(body: Body) -> Result<Option<Value>, ApiError> {
     serde_json::from_slice(&bytes).map(Some).map_err(|e| ApiError::bad_request(format!("Malformed JSON: {e}")))
 }
 
-/// Client IP: first `X-Forwarded-For` hop (we sit behind nginx / an ALB), else the socket peer.
-pub fn client_ip(headers: &HeaderMap, conn: Option<&ConnectInfo<SocketAddr>>) -> String {
-    headers
-        .get("x-forwarded-for")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.split(',').next())
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .or_else(|| conn.map(|c| c.0.ip().to_string()))
-        .unwrap_or_else(|| "unknown".into())
+/// Client IP for throttling and session records.
+///
+/// `trusted_hops` is the number of reverse proxies in front of the API that append the address
+/// they received the request from to `X-Forwarded-For` (`TRANCHE_TRUSTED_PROXY_HOPS`):
+/// - `0` (default): the header is ignored (anyone can send it) and the socket peer is used;
+/// - `N`: the N-th address from the right of `X-Forwarded-For` (all header lines, in order) is
+///   used: entries to its left were supplied by the client and are never trusted. When the header
+///   has fewer than N entries the request did not come through the expected proxies, so the
+///   socket peer is used.
+pub fn client_ip(headers: &HeaderMap, conn: Option<&ConnectInfo<SocketAddr>>, trusted_hops: usize) -> String {
+    let peer = || conn.map(|c| c.0.ip().to_string()).unwrap_or_else(|| "unknown".into());
+    if trusted_hops == 0 {
+        return peer();
+    }
+    let hops: Vec<&str> = headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(','))
+        .map(str::trim)
+        .collect();
+    if hops.len() < trusted_hops {
+        return peer();
+    }
+    let ip = hops[hops.len() - trusted_hops];
+    match ip.parse::<std::net::IpAddr>() {
+        Ok(a) => a.to_string(),
+        Err(_) => peer(),
+    }
 }
 
-/// The client IP as an extractor (never rejects).
+/// The client IP as an extractor (never rejects), honouring `TRANCHE_TRUSTED_PROXY_HOPS`.
 pub struct ClientIp(pub String);
 
-impl<S: Send + Sync> axum::extract::FromRequestParts<S> for ClientIp {
+impl axum::extract::FromRequestParts<AppState> for ClientIp {
     type Rejection = std::convert::Infallible;
-    async fn from_request_parts(parts: &mut axum::http::request::Parts, _: &S) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(parts: &mut axum::http::request::Parts, state: &AppState) -> Result<Self, Self::Rejection> {
         let conn = parts.extensions.get::<ConnectInfo<SocketAddr>>();
-        Ok(ClientIp(client_ip(&parts.headers, conn)))
+        Ok(ClientIp(client_ip(&parts.headers, conn, state.cfg.trusted_proxy_hops)))
     }
 }
 
@@ -411,4 +430,44 @@ impl<'a> Fields<'a> {
 /// Number of decimal places, re-exported for callers validating ≤ n dp.
 pub fn dp(s: &str) -> usize {
     decimal_places(s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn xff(values: &[&str]) -> HeaderMap {
+        let mut h = HeaderMap::new();
+        for v in values {
+            h.append("x-forwarded-for", HeaderValue::from_str(v).unwrap());
+        }
+        h
+    }
+
+    #[test]
+    fn client_ip_ignores_forwarded_for_without_trusted_proxies() {
+        let peer = ConnectInfo(SocketAddr::from(([10, 0, 0, 7], 41000)));
+        // Default (0 hops): a client-supplied header is ignored; the socket peer wins.
+        assert_eq!(client_ip(&xff(&["203.0.113.9"]), Some(&peer), 0), "10.0.0.7");
+        assert_eq!(client_ip(&HeaderMap::new(), Some(&peer), 0), "10.0.0.7");
+        assert_eq!(client_ip(&HeaderMap::new(), None, 0), "unknown");
+    }
+
+    #[test]
+    fn client_ip_takes_nth_from_the_right() {
+        let peer = ConnectInfo(SocketAddr::from(([10, 0, 0, 7], 41000)));
+        // nginx (1 hop) appends the real client: a spoofed left entry is ignored.
+        assert_eq!(client_ip(&xff(&["1.1.1.1, 198.51.100.4"]), Some(&peer), 1), "198.51.100.4");
+        // CloudFront appends the viewer, the ALB appends CloudFront: 2 hops.
+        assert_eq!(client_ip(&xff(&["1.1.1.1, 2.2.2.2, 198.51.100.4, 130.176.0.1"]), Some(&peer), 2), "198.51.100.4");
+        // Several header lines are one list, in order.
+        assert_eq!(client_ip(&xff(&["1.1.1.1", "198.51.100.4, 130.176.0.1"]), Some(&peer), 2), "198.51.100.4");
+        // Fewer entries than trusted hops → the request bypassed a proxy: use the peer.
+        assert_eq!(client_ip(&xff(&["198.51.100.4"]), Some(&peer), 2), "10.0.0.7");
+        assert_eq!(client_ip(&HeaderMap::new(), Some(&peer), 1), "10.0.0.7");
+        // Garbage in the trusted slot → the peer.
+        assert_eq!(client_ip(&xff(&["1.1.1.1, not-an-ip"]), Some(&peer), 1), "10.0.0.7");
+        // IPv6 is normalised.
+        assert_eq!(client_ip(&xff(&["2001:DB8::1"]), Some(&peer), 1), "2001:db8::1");
+    }
 }

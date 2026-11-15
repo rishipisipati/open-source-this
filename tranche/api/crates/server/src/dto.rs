@@ -1013,8 +1013,13 @@ pub struct ShareClassCreate {
     pub reserve_date: Option<chrono::NaiveDate>,
 }
 
+/// Partial update of a class's terms; send at least one field. Field rules as in `ShareClassTerms`.
+///
+/// An explicit object (not `allOf: [ShareClassTerms]`), so generated clients get a satisfiable type
+/// (contract C-003 #4). `minProperties: 1` is enforced by the handler (422 `required`); utoipa's
+/// `min_properties` attribute is not used because utoipa 5.5 emits it as `maxProperties`.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ShareClassUpdate {
     pub name: Option<String>,
     pub authorized: Option<i64>,
@@ -1244,6 +1249,11 @@ pub struct WaterfallBasis {
     pub scenario_id: Option<uuid::Uuid>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scenario_name: Option<String>,
+    /// Scenario bases only: ledger entries dated on or before the scenario's base date were
+    /// recorded or voided after the scenario was saved. The round is re-run from the scenario's
+    /// inputs on today's ledger, so a round already recorded in the ledger is modelled twice.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scenario_stale: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]

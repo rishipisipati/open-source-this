@@ -41,7 +41,8 @@ Or with Docker: `docker compose up -d db` and use `postgres://tranche:tranche-de
 | `TRANCHE_ADMIN_USERNAME` / `TRANCHE_ADMIN_PASSWORD_HASH` | — | First admin, created at start-up only when `users` is empty. The hash is an argon2 PHC string (`tranche hash-password`). With neither set and no users, `/api/auth/status` reports `setupRequired: true` and login returns `503`. |
 | `TRANCHE_ADMIN_DISPLAY_NAME` | username | Display name of that admin. |
 | `TRANCHE_SEED_DEMO` | `false` | Load the demo companies at start-up when there are none. |
-| `TRANCHE_LOGIN_PER_MINUTE` / `TRANCHE_STATUS_PER_MINUTE` | `5` / `120` | Throttles (per ip+username / per ip). |
+| `TRANCHE_LOGIN_PER_MINUTE` / `TRANCHE_STATUS_PER_MINUTE` | `5` / `120` | Throttles (per ip+username / per ip, **per process**: see "Throttles" below). |
+| `TRANCHE_TRUSTED_PROXY_HOPS` | `0` | How many reverse proxies in front of the API append to `X-Forwarded-For`. `0` ignores the header and uses the TCP peer address. `N` uses the N-th address from the right; entries further left are client-supplied and never trusted. If the header has fewer than N entries, the peer address is used. Use 1 for compose (nginx overwrites the header) and 2 for CloudFront + ALB. Range 0–10; any other value fails at start-up. |
 | `TRANCHE_LOG_FORMAT` | `pretty` | `json` for structured logs. `RUST_LOG` filters (`info,tower_http=info,sqlx=warn`). |
 | `TRANCHE_DB_MAX_CONNECTIONS` | `20` | Pool size. |
 
@@ -95,6 +96,27 @@ cargo clippy --all-targets -- -D warnings
 - `crates/server/tests/contract.rs`: the utoipa spec vs the frozen `../handoff/arch/openapi.yaml` (paths, methods, operationIds, status codes, component schema property names). It reads the handoff file, so run it from the full repo checkout.
 - `crates/server/tests/api.rs`: every operation with a happy path and an error path against real Postgres.
 
+## Throttles
+
+`/api/auth/login` takes one token from a bucket keyed on (client IP, lower-cased username). The bucket refills at `TRANCHE_LOGIN_PER_MINUTE` per minute and holds a burst of the same size. `/api/auth/status` uses a bucket per client IP at `TRANCHE_STATUS_PER_MINUTE`. An empty bucket returns `429` with `Retry-After`. The client IP comes from `TRANCHE_TRUSTED_PROXY_HOPS` (above). If that is set too low behind a proxy, every user shares the proxy's IP. If it is set too high, clients can pick their own key.
+
+The buckets live in process memory, so:
+- The limits apply **per process / per task**. With N API tasks behind a load balancer, one client can make up to N× the configured rate. Buckets reset when a task restarts.
+- On AWS, add the edge limit from `DEPLOY_AWS.md` §10: an AWS WAF rate-based rule on `/api/auth/login`, attached to the CloudFront distribution. It counts per viewer IP across all tasks and usernames (by default 50 per 5 minutes, then `429`). Use it whenever the service runs more than a couple of tasks or autoscales.
+- If the throttle's lock is ever poisoned (a panic while it was held), that request is rejected with `429` (fail closed) and the lock is recovered. The throttle is never disabled.
+
+Passwords set through the CLI (`TRANCHE_PASSWORD` or stdin, for `user add`, `user set-password` and `hash-password`) must be at least 8 characters, counted as characters rather than bytes, and at most 1,024 bytes.
+
+## Performance check (ADR R3)
+
+Budget: projecting a 10,000-transaction ledger (stored JSON payloads → engine replay → cap table, the work behind every cap-table read) takes p95 < 30 ms in a release build. `crates/server/tests/perf.rs` builds the ledger in memory (no database is needed) and fails if the budget is missed. It is `#[ignore]`d because debug-build timings mean nothing:
+
+```sh
+SQLX_OFFLINE=true cargo test --release -p tranche --test perf -- --ignored --nocapture
+```
+
+Last measured (2 vCPU dev container, release): p50 7.9 ms, **p95 13.1 ms**, max 13.4 ms over 200 runs.
+
 ## Offline query data (`.sqlx/`)
 
 `sqlx::query!` macros are checked against a live database at compile time when `DATABASE_URL` is set, and against the committed `.sqlx/` files when `SQLX_OFFLINE=true` (Docker builds). After changing any query, refresh it:
@@ -107,4 +129,4 @@ SQLX_OFFLINE=true cargo build          # verify
 
 ## Containers
 
-`api/Dockerfile` (context `./api`): `rust:1.97-slim-bookworm` builder with `SQLX_OFFLINE=true`, distroless `cc-debian12:nonroot` runtime, health check via `tranche healthcheck`. The root `docker-compose.yml` runs `db`, `api` and `web` (nginx serving the SPA and proxying `/api`). See `/DEPLOY_AWS.md` for AWS.
+`api/Dockerfile` (context `./api`): `rust:1.97-slim-bookworm` builder with `SQLX_OFFLINE=true`, distroless `cc-debian12:nonroot` runtime, health check via `tranche healthcheck`. The root `docker-compose.yml` runs `db`, `api` and `web` (nginx serving the SPA and proxying `/api`). nginx overwrites `X-Forwarded-For` with the client address, so compose sets `TRANCHE_TRUSTED_PROXY_HOPS=1`. See `/DEPLOY_AWS.md` for AWS, which uses `TRANCHE_TRUSTED_PROXY_HOPS=2` (CloudFront + ALB), a CloudFront response-headers policy and a WAF login rate limit.

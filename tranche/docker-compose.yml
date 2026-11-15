@@ -37,6 +37,9 @@ services:
       TRANCHE_ADMIN_DISPLAY_NAME: ${TRANCHE_ADMIN_DISPLAY_NAME:-}
       # Loads Northwind Robotics + Larkspur Bio on first start when the workspace is empty.
       TRANCHE_SEED_DEMO: ${TRANCHE_SEED_DEMO:-false}
+      # nginx (the `web` service) is the one proxy in front of the API: it sets X-Forwarded-For to
+      # the client address, so the API trusts exactly 1 hop. Change only if you add another proxy.
+      TRANCHE_TRUSTED_PROXY_HOPS: ${TRANCHE_TRUSTED_PROXY_HOPS:-1}
       TRANCHE_LOG_FORMAT: ${TRANCHE_LOG_FORMAT:-pretty}
       RUST_LOG: ${RUST_LOG:-info,tower_http=info,sqlx=warn}
     expose:

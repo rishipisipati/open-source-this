@@ -2,17 +2,19 @@
 //! a login throttle, the `CurrentUser` extractor and the `tranche user` CLI.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 use argon2::password_hash::rand_core::{OsRng, RngCore};
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::{Algorithm, Argon2, Params, Version};
-use axum::extract::{FromRequestParts, State};
+use axum::extract::{FromRequestParts, Request, State};
 use axum::http::request::Parts;
-use axum::http::{header, HeaderMap, StatusCode};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use base64::Engine;
+use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
@@ -78,7 +80,19 @@ impl Throttle {
         let per_min = per_minute.max(1) as f64;
         let rate = per_min / 60.0;
         let now = Instant::now();
-        let Ok(mut map) = self.buckets.lock() else { return Ok(()) };
+        let mut map = match self.buckets.lock() {
+            Ok(m) => m,
+            Err(poisoned) => {
+                // A thread panicked while holding the lock. Fail closed for this request (never
+                // disable the throttle), recover the guard and clear the poison so the next
+                // request works with the buckets as they were.
+                let mut m = poisoned.into_inner();
+                self.buckets.clear_poison();
+                m.retain(|_, (_, t)| now.duration_since(*t).as_secs() < 120);
+                tracing::error!("login throttle lock was poisoned; rejected the request and recovered the lock");
+                return Err(1);
+            }
+        };
         if map.len() > 10_000 {
             map.retain(|_, (_, t)| now.duration_since(*t).as_secs() < 120);
         }
@@ -142,19 +156,61 @@ impl FromRequestParts<AppState> for CurrentUser {
         .await?
         .ok_or_else(ApiError::unauthenticated)?;
         if row.touch {
-            sqlx::query!(
+            let expires_at = sqlx::query_scalar!(
                 "UPDATE sessions SET last_seen_at = now(),
                      expires_at = least(now() + make_interval(days => $2), created_at + make_interval(days => $3))
-                 WHERE id_hash = $1",
+                 WHERE id_hash = $1
+                 RETURNING expires_at",
                 hash,
                 SESSION_DAYS as i32,
                 SESSION_MAX_DAYS as i32
             )
-            .execute(&state.pool)
+            .fetch_optional(&state.pool)
             .await?;
+            // Sliding session: the server extended `expires_at`, so the browser's cookie must be
+            // extended too (the response middleware `refresh_cookie` adds the Set-Cookie).
+            if let (Some(exp), Some(slot)) = (expires_at, parts.extensions.get::<CookieRefresh>()) {
+                let _ = slot.0.set(session_cookie(&token, exp, state.cfg.secure_cookie()));
+            }
         }
         Ok(CurrentUser { id: row.id, username: row.username, display_name: row.display_name, role: row.role, token_hash: hash })
     }
+}
+
+// ------------------------------------------------------------------ session cookie
+
+/// The session cookie expiring at `expires_at` (Max-Age and Expires both set, so old and new
+/// browsers agree).
+pub fn session_cookie(token: &str, expires_at: DateTime<Utc>, secure: bool) -> String {
+    let max_age = (expires_at - Utc::now()).num_seconds().max(0);
+    format!(
+        "{COOKIE}={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={max_age}; Expires={}{}",
+        expires_at.format("%a, %d %b %Y %H:%M:%S GMT"),
+        if secure { "; Secure" } else { "" }
+    )
+}
+
+/// A per-request slot the `CurrentUser` extractor fills with a refreshed session cookie when it
+/// slides the session's expiry.
+#[derive(Clone, Default)]
+pub struct CookieRefresh(Arc<OnceLock<String>>);
+
+/// Middleware: re-issues the session cookie after the session was extended, unless the handler
+/// already set the cookie itself (login, logout).
+pub async fn refresh_cookie(mut req: Request, next: Next) -> Response {
+    let slot = CookieRefresh::default();
+    req.extensions_mut().insert(slot.clone());
+    let mut resp = next.run(req).await;
+    if let Some(cookie) = slot.0.get() {
+        let prefix = format!("{COOKIE}=");
+        let already = resp.headers().get_all(header::SET_COOKIE).iter().any(|v| v.to_str().map(|s| s.starts_with(&prefix)).unwrap_or(false));
+        if !already {
+            if let Ok(v) = HeaderValue::from_str(cookie) {
+                resp.headers_mut().append(header::SET_COOKIE, v);
+            }
+        }
+    }
+    resp
 }
 
 // ------------------------------------------------------------------ bootstrap
@@ -242,23 +298,20 @@ pub async fn login(State(st): State<AppState>, headers: HeaderMap, ClientIp(ip):
     let token = new_token();
     let ua = headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok()).map(|s| s.chars().take(300).collect::<String>());
     let ip_db = ip.parse::<std::net::IpAddr>().ok().map(|i| i.to_string());
-    sqlx::query!(
+    let expires_at = sqlx::query_scalar!(
         "INSERT INTO sessions (id_hash, user_id, expires_at, user_agent, ip)
-         VALUES ($1, $2, now() + make_interval(days => $3), $4, $5::text::inet)",
+         VALUES ($1, $2, now() + make_interval(days => $3), $4, $5::text::inet)
+         RETURNING expires_at",
         sha256(&token),
         user.id,
         SESSION_DAYS as i32,
         ua,
         ip_db
     )
-    .execute(&st.pool)
+    .fetch_one(&st.pool)
     .await?;
     tracing::info!(user = %user.username, "signed in");
-    let cookie = format!(
-        "{COOKIE}={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={}{}",
-        SESSION_DAYS * 86_400,
-        if st.cfg.secure_cookie() { "; Secure" } else { "" }
-    );
+    let cookie = session_cookie(&token, expires_at, st.cfg.secure_cookie());
     let dto = User { id: user.id, username: user.username, display_name: user.display_name, role: user.role };
     Ok(([(header::SET_COOKIE, cookie)], axum::Json(dto)).into_response())
 }
@@ -289,20 +342,40 @@ pub async fn purge(pool: &PgPool) -> Result<(), sqlx::Error> {
 
 // ------------------------------------------------------------------ CLI
 
-fn read_password() -> Result<String, String> {
-    if let Ok(p) = std::env::var("TRANCHE_PASSWORD") {
-        if !p.is_empty() {
-            return Ok(p);
+/// Minimum length of a password set through the CLI (characters).
+pub const MIN_PASSWORD_CHARS: usize = 8;
+
+/// The password policy shared by every path that sets a password (`TRANCHE_PASSWORD`, stdin,
+/// `user add`, `user set-password`, `hash-password`).
+pub fn check_password(p: &str) -> Result<(), String> {
+    if p.chars().count() < MIN_PASSWORD_CHARS {
+        return Err(format!("password must be at least {MIN_PASSWORD_CHARS} characters"));
+    }
+    if p.len() > 1024 {
+        return Err("password must be at most 1,024 bytes".into());
+    }
+    Ok(())
+}
+
+/// The password from `env` (the value of `TRANCHE_PASSWORD`) when set and non-empty, else one
+/// line of `input`; checked against [`check_password`] either way.
+pub fn password_from(env: Option<String>, input: &mut dyn std::io::BufRead) -> Result<String, String> {
+    let p = match env.filter(|p| !p.is_empty()) {
+        Some(p) => p,
+        None => {
+            eprint!("Password: ");
+            let mut s = String::new();
+            input.read_line(&mut s).map_err(|e| e.to_string())?;
+            s.trim_end_matches(['\n', '\r']).to_string()
         }
-    }
-    eprint!("Password: ");
-    let mut s = String::new();
-    std::io::stdin().read_line(&mut s).map_err(|e| e.to_string())?;
-    let p = s.trim_end_matches(['\n', '\r']).to_string();
-    if p.len() < 8 {
-        return Err("password must be at least 8 characters".into());
-    }
+    };
+    check_password(&p)?;
     Ok(p)
+}
+
+/// The CLI password: `TRANCHE_PASSWORD` or one line of stdin, at least 8 characters.
+pub fn read_password() -> Result<String, String> {
+    password_from(std::env::var("TRANCHE_PASSWORD").ok(), &mut std::io::stdin().lock())
 }
 
 fn opt(args: &[String], name: &str) -> Option<String> {
@@ -385,6 +458,45 @@ mod tests {
         let wait = t.take("k", 5).unwrap_err();
         assert!((1..=12).contains(&wait));
         assert!(t.take("other", 5).is_ok());
+    }
+
+    #[test]
+    fn throttle_fails_closed_on_poisoned_lock_and_recovers() {
+        let t = std::sync::Arc::new(Throttle::default());
+        assert!(t.take("k", 5).is_ok());
+        let t2 = t.clone();
+        let _ = std::thread::spawn(move || {
+            let _guard = t2.buckets.lock();
+            panic!("poison the throttle lock");
+        })
+        .join();
+        assert!(t.buckets.is_poisoned());
+        // Fails closed (rejects) instead of letting the request through, and does not panic.
+        assert_eq!(t.take("k", 5), Err(1));
+        // The lock is recovered: the next call works and the earlier bucket survived.
+        assert!(!t.buckets.is_poisoned());
+        for _ in 0..4 {
+            assert!(t.take("k", 5).is_ok());
+        }
+        assert!(t.take("k", 5).is_err());
+    }
+
+    #[test]
+    fn password_policy_applies_to_env_and_stdin() {
+        assert!(check_password("1234567").is_err());
+        assert!(check_password("12345678").is_ok());
+        // Multi-byte characters count as characters, not bytes.
+        assert!(check_password("ééééééé").is_err());
+        assert!(check_password(&"x".repeat(1025)).is_err());
+        let mut empty: &[u8] = b"";
+        // TRANCHE_PASSWORD path: too short is rejected, long enough is accepted.
+        assert!(password_from(Some("short".into()), &mut empty).is_err());
+        assert_eq!(password_from(Some("long-enough".into()), &mut empty).as_deref(), Ok("long-enough"));
+        // Empty env falls back to stdin; stdin is checked too.
+        let mut short: &[u8] = b"abc\n";
+        assert!(password_from(Some(String::new()), &mut short).is_err());
+        let mut ok: &[u8] = b"tranche-demo\r\n";
+        assert_eq!(password_from(None, &mut ok).as_deref(), Ok("tranche-demo"));
     }
 
     #[test]

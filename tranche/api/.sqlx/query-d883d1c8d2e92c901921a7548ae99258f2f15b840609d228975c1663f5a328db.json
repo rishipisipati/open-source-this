@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO transactions (id, company_id, seq, effective_date, type, payload, derived, stakeholder_id, counterparty_id,\n                                       share_class_id, ref_tx_id, certificate_id, note, import_id, created_by,\n                                       status, void_reason, voided_at, voided_by)\n             SELECT u.id, $1, u.seq, u.d, u.t::tx_type, u.p, u.dv, u.h, u.cp, u.c, u.r, u.cert, u.note, $2, $3,\n                    (CASE WHEN u.vr IS NULL THEN 'active' ELSE 'voided' END)::tx_status, u.vr,\n                    CASE WHEN u.vr IS NULL THEN NULL ELSE now() END,\n                    CASE WHEN u.vr IS NULL THEN NULL ELSE $3::uuid END\n             FROM UNNEST($4::uuid[], $5::bigint[], $6::date[], $7::text[], $8::jsonb[], $9::jsonb[], $10::uuid[], $11::uuid[],\n                         $12::uuid[], $13::uuid[], $14::text[], $15::text[], $16::text[])\n                  AS u(id, seq, d, t, p, dv, h, cp, c, r, cert, note, vr)\n             ORDER BY u.seq",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "UuidArray",
+        "Int8Array",
+        "DateArray",
+        "TextArray",
+        "JsonbArray",
+        "JsonbArray",
+        "UuidArray",
+        "UuidArray",
+        "UuidArray",
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d883d1c8d2e92c901921a7548ae99258f2f15b840609d228975c1663f5a328db"
+}

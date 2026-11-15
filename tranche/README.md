@@ -69,14 +69,15 @@ Details: `api/README-dev.md`. AWS (ECS Fargate + RDS + S3/CloudFront): `DEPLOY_A
 **Tests**
 
 ```sh
-cd api && cargo test && cargo clippy --all-targets -- -D warnings   # 69 tests (needs DATABASE_URL)
-cd web && npm run check && npm run lint && npm test && npm run test:e2e   # 43 unit + 41 e2e/axe
+cd api && cargo test && cargo clippy --all-targets -- -D warnings   # 79 tests (needs DATABASE_URL)
+cd web && npm run check && npm run lint && npm test && npm run test:e2e   # 48 unit + 43 e2e/axe
 ```
 
 ## What's rough
 
-- The exit waterfall can double-count when based on a *stale* saved scenario whose round was later recorded in the ledger (see `handoff/review.md`, finding 1).
-- CSV exports don't neutralise spreadsheet-formula prefixes; login throttle is per-process and trusts `X-Forwarded-For`'s first hop behind CloudFront; the session cookie doesn't slide past 7 days.
+- A scenario-based exit waterfall re-runs the round on the current ledger, so if that round was later recorded in the ledger, it is modelled on top of itself. This is detected and flagged (`basis.scenarioStale` and the Exit page banner) but not prevented. Open the scenario and review it.
+- The login throttle is in-process: with N API tasks the effective limit is N×. On AWS, use the WAF rate-based rule in `DEPLOY_AWS.md` §10.
+- Compose's nginx sends `X-Frame-Options`, `nosniff` and `Referrer-Policy`, but no CSP or HSTS. Only the CloudFront response-headers policy adds those.
 - Round editor: investor name field is cramped, no "change base date" picker; routes aren't lazy-loaded (one ~400 KB bundle).
 - No image builds were run in development (no Docker daemon); `docker compose config` validates.
 - Out of scope: issuing real securities, e-signatures, payments, 409A, tax.

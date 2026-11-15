@@ -36,7 +36,7 @@ export TAGS="Key=app,Value=$APP"
 export IMAGE_TAG=$(git rev-parse --short HEAD)
 ```
 
-You need: Docker with buildx, Node 22 (to build the web app), and permissions for VPC, EC2, RDS, ECR, ECS, ELBv2, IAM, Secrets Manager, ACM, S3, CloudFront, Route 53 and CloudWatch Logs.
+You need: Docker with buildx, Node 22 (to build the web app), and permissions for VPC, EC2, RDS, ECR, ECS, ELBv2, IAM, Secrets Manager, ACM, S3, CloudFront, AWS WAF (wafv2, us-east-1), Route 53 and CloudWatch Logs; `jq` for the update and teardown steps.
 
 ## 1. Network: VPC, subnets, routing
 
@@ -257,6 +257,8 @@ cat > /tmp/taskdef.json <<EOF
       { "name": "TRANCHE_PUBLIC_URL", "value": "https://$DOMAIN" },
       { "name": "TRANCHE_ADMIN_USERNAME", "value": "admin" },
       { "name": "TRANCHE_SEED_DEMO", "value": "false" },
+      { "name": "TRANCHE_TRUSTED_PROXY_HOPS", "value": "2" },
+      { "name": "TRANCHE_LOGIN_PER_MINUTE", "value": "5" },
       { "name": "TRANCHE_LOG_FORMAT", "value": "json" },
       { "name": "TRANCHE_DB_MAX_CONNECTIONS", "value": "20" },
       { "name": "RUST_LOG", "value": "info,tower_http=info,sqlx=warn" }
@@ -285,7 +287,11 @@ aws ecs create-service --cluster $APP --service-name $APP-api --task-definition 
 aws ecs wait services-stable --cluster $APP --services $APP-api
 ```
 
-Each task runs the embedded migrations at start-up (sqlx takes a Postgres advisory lock, so two tasks starting together are safe), then creates the first admin from the secret if `users` is empty. The login throttle is per task (in-process); with 2 tasks the effective limit is at most 2× the configured rate, which is acceptable for a self-hosted team.
+Each task runs the embedded migrations at start-up (sqlx takes a Postgres advisory lock, so two tasks starting together are safe), then creates the first admin from the secret if `users` is empty.
+
+`TRANCHE_TRUSTED_PROXY_HOPS=2` is required behind CloudFront + ALB. CloudFront appends the viewer address to `X-Forwarded-For`, and the ALB then appends the CloudFront edge address, so the real client is the 2nd entry from the right. Anything further left was sent by the client and is ignored. With the default of `0`, every request would appear to come from the ALB, and all users would share one throttle bucket per username. A value above 2 would let clients choose their own throttle key.
+
+The throttles are in-process, so their limits apply **per task**. `TRANCHE_LOGIN_PER_MINUTE` (default 5, burst 5) is keyed on (client IP, username), and `TRANCHE_STATUS_PER_MINUTE` (default 120) on the client IP. With N tasks behind the ALB, one client can make up to N× the configured rate, because each task keeps its own buckets: 2× with the 2 tasks above. If the service autoscales, or you want a limit that doesn't depend on the task count, also add the edge rate limit in §10 (the AWS WAF rule on `/api/auth/login`). It counts per viewer IP across all tasks and all usernames.
 
 ## 10. Web: S3 + CloudFront with `/api/*` routed to the ALB
 
@@ -326,6 +332,53 @@ CACHE_OPT=658327ea-f89d-4fab-a63d-7e88639e58f6
 CACHE_OFF=4135ea2d-6df8-44a3-9df3-4b5a84be39ad
 ORP_ALL_NO_HOST=b689b0a8-53d0-40ab-baf2-68738e2966ac
 
+# Security headers for everything CloudFront serves (S3 has no way to add them). These are the
+# same as web/nginx.conf in compose, plus HSTS and a CSP. The SPA's only inline script is the
+# pre-paint theme snippet in index.html; its hash is computed from the build, so recompute it
+# (and update the policy) whenever that snippet changes. Inline style attributes are used by
+# components, hence style-src 'unsafe-inline'. Fonts, scripts, styles and the API are all
+# same-origin.
+THEME_HASH=$(node -e 'const s=require("fs").readFileSync("web/dist/index.html","utf8");const m=s.match(/<script>([\s\S]*?)<\/script>/);if(m)process.stdout.write("sha256-"+require("crypto").createHash("sha256").update(m[1]).digest("base64"))')
+CSP="default-src 'self'; script-src 'self' '$THEME_HASH'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+cat > /tmp/rhp.json <<EOF
+{
+  "Name": "$APP-security-headers",
+  "Comment": "Tranche: X-Frame-Options, nosniff, Referrer-Policy, HSTS, CSP",
+  "SecurityHeadersConfig": {
+    "FrameOptions": { "FrameOption": "DENY", "Override": true },
+    "ContentTypeOptions": { "Override": true },
+    "ReferrerPolicy": { "ReferrerPolicy": "same-origin", "Override": true },
+    "StrictTransportSecurity": { "AccessControlMaxAgeSec": 31536000, "IncludeSubdomains": false, "Preload": false, "Override": true },
+    "ContentSecurityPolicy": { "ContentSecurityPolicy": "$CSP", "Override": true }
+  }
+}
+EOF
+RHP_ID=$(aws cloudfront create-response-headers-policy --response-headers-policy-config file:///tmp/rhp.json \
+  --query ResponseHeadersPolicy.Id --output text)
+# Later CSP change: get-response-headers-policy-config → edit → update-response-headers-policy --id $RHP_ID --if-match <ETag>.
+
+# Edge rate limit on sign-in. The API's own throttle is per task (§9), but this rule counts per
+# viewer IP across all tasks and usernames. WAF for CloudFront lives in us-east-1 with scope
+# CLOUDFRONT. Here it allows 50 POSTs to /api/auth/login per IP per 5 minutes (WAF's minimum
+# limit is 10), and over that answers 429 until the rate drops.
+cat > /tmp/waf-rules.json <<'EOF'
+[{
+  "Name": "login-rate-limit",
+  "Priority": 0,
+  "Statement": { "RateBasedStatement": {
+    "Limit": 50, "EvaluationWindowSec": 300, "AggregateKeyType": "IP",
+    "ScopeDownStatement": { "ByteMatchStatement": {
+      "SearchString": "/api/auth/login", "FieldToMatch": { "UriPath": {} },
+      "TextTransformations": [{ "Priority": 0, "Type": "LOWERCASE" }], "PositionalConstraint": "EXACTLY" } } } },
+  "Action": { "Block": { "CustomResponse": { "ResponseCode": 429 } } },
+  "VisibilityConfig": { "SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "login-rate-limit" }
+}]
+EOF
+read WAF_ARN WAF_ID < <(aws wafv2 create-web-acl --region us-east-1 --scope CLOUDFRONT --name $APP-edge \
+  --default-action Allow={} --rules file:///tmp/waf-rules.json \
+  --visibility-config SampledRequestsEnabled=true,CloudWatchMetricsEnabled=true,MetricName=$APP-edge \
+  --tags $TAGS --query 'Summary.[ARN,Id]' --output text)
+
 cat > /tmp/cf.json <<EOF
 {
   "CallerReference": "$APP-$(date +%s)",
@@ -335,6 +388,7 @@ cat > /tmp/cf.json <<EOF
   "DefaultRootObject": "index.html",
   "HttpVersion": "http2and3",
   "PriceClass": "PriceClass_100",
+  "WebACLId": "$WAF_ARN",
   "ViewerCertificate": { "ACMCertificateArn": "$CF_CERT", "SSLSupportMethod": "sni-only",
                          "MinimumProtocolVersion": "TLSv1.2_2021" },
   "Origins": { "Quantity": 2, "Items": [
@@ -347,13 +401,13 @@ cat > /tmp/cf.json <<EOF
   ]},
   "DefaultCacheBehavior": {
     "TargetOriginId": "web", "ViewerProtocolPolicy": "redirect-to-https", "Compress": true,
-    "CachePolicyId": "$CACHE_OPT",
+    "CachePolicyId": "$CACHE_OPT", "ResponseHeadersPolicyId": "$RHP_ID",
     "AllowedMethods": { "Quantity": 2, "Items": ["GET", "HEAD"] },
     "FunctionAssociations": { "Quantity": 1, "Items": [{ "EventType": "viewer-request", "FunctionARN": "$SPA_FN_ARN" }] }
   },
   "CacheBehaviors": { "Quantity": 1, "Items": [{
     "PathPattern": "/api/*", "TargetOriginId": "api", "ViewerProtocolPolicy": "https-only", "Compress": true,
-    "CachePolicyId": "$CACHE_OFF", "OriginRequestPolicyId": "$ORP_ALL_NO_HOST",
+    "CachePolicyId": "$CACHE_OFF", "OriginRequestPolicyId": "$ORP_ALL_NO_HOST", "ResponseHeadersPolicyId": "$RHP_ID",
     "AllowedMethods": { "Quantity": 7, "Items": ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"],
                         "CachedMethods": { "Quantity": 2, "Items": ["GET", "HEAD"] } }
   }]}
@@ -379,11 +433,15 @@ aws route53 change-resource-record-sets --hosted-zone-id $HOSTED_ZONE_ID --chang
   \"DNSName\":\"$CF_DNS\",\"EvaluateTargetHealth\":false}}}]}"
 aws cloudfront wait distribution-deployed --id $DIST_ID
 curl -fsS https://$DOMAIN/api/auth/status
+# Security headers on the SPA (expect x-frame-options, x-content-type-options, referrer-policy,
+# strict-transport-security, content-security-policy):
+curl -sSI https://$DOMAIN/ | grep -iE 'x-frame|x-content-type|referrer|strict-transport|content-security'
 ```
 
 Notes:
 - `TRANCHE_PUBLIC_URL` must be exactly `https://$DOMAIN`; the API rejects mutating requests whose `Origin` differs (`403 csrf_rejected`), and the `https` scheme turns on the cookie `Secure` flag.
-- The login throttle keys on the first `X-Forwarded-For` hop. CloudFront appends the viewer address to any client-supplied header, so a determined client can vary that first hop; the per-username component of the key still applies. If that matters to you, add an AWS WAF rate-based rule on `/api/auth/login` to the distribution.
+- The login throttle keys on the client IP taken from the 2nd `X-Forwarded-For` entry from the right (`TRANCHE_TRUSTED_PROXY_HOPS=2`, §9). Entries a client adds to the left are ignored, so the client can't rotate its key by sending its own `X-Forwarded-For`. The WAF rule above adds a limit per viewer IP that doesn't depend on the task count. To tune it, edit `Limit` (requests per `EvaluationWindowSec` per IP) and apply it with `aws wafv2 update-web-acl` (that call needs the current `--lock-token` from `get-web-acl`). Blocked requests appear in the `login-rate-limit` CloudWatch metric.
+- The response-headers policy applies to both behaviours. The API's JSON and CSV responses get the same headers, which is harmless. If the SPA's inline theme script changes, a stale CSP hash only stops that script from running: the theme then follows the system setting until you recompute `THEME_HASH` and update the policy (§12).
 - CSV import uploads go through CloudFront and the ALB unchanged (limit 10 MB, within both services' limits).
 
 ## 11. Admin tasks (one-off ECS tasks)
@@ -418,6 +476,11 @@ aws ecs wait services-stable --cluster $APP --services $APP-api
 aws s3 sync web/dist s3://$WEB_BUCKET --delete --exclude index.html --cache-control "public,max-age=31536000,immutable"
 aws s3 cp web/dist/index.html s3://$WEB_BUCKET/index.html --cache-control "no-cache"
 aws cloudfront create-invalidation --distribution-id $DIST_ID --paths /index.html
+# Only if the inline theme script in web/index.html changed: recompute THEME_HASH and CSP as in §10, then
+RHP_ETAG=$(aws cloudfront get-response-headers-policy --id $RHP_ID --query ETag --output text)
+aws cloudfront get-response-headers-policy-config --id $RHP_ID --query ResponseHeadersPolicyConfig \
+  | jq --arg csp "$CSP" '.SecurityHeadersConfig.ContentSecurityPolicy.ContentSecurityPolicy=$csp' > /tmp/rhp-new.json
+aws cloudfront update-response-headers-policy --id $RHP_ID --if-match $RHP_ETAG --response-headers-policy-config file:///tmp/rhp-new.json
 ```
 
 Migrations are forward-only and run at task start; take an RDS snapshot before releases that change `api/migrations`.
@@ -434,14 +497,14 @@ aws apprunner create-service --service-name $APP-api \
   --source-configuration "{\"AuthenticationConfiguration\":{\"AccessRoleArn\":\"arn:aws:iam::$ACCOUNT_ID:role/$APP-apprunner-ecr\"},
     \"AutoDeploymentsEnabled\":false,\"ImageRepository\":{\"ImageIdentifier\":\"$ECR/$APP-api:$IMAGE_TAG\",\"ImageRepositoryType\":\"ECR\",
     \"ImageConfiguration\":{\"Port\":\"8080\",\"StartCommand\":\"serve\",
-      \"RuntimeEnvironmentVariables\":{\"TRANCHE_PUBLIC_URL\":\"https://$DOMAIN\",\"TRANCHE_ADMIN_USERNAME\":\"admin\",\"TRANCHE_LOG_FORMAT\":\"json\"},
+      \"RuntimeEnvironmentVariables\":{\"TRANCHE_PUBLIC_URL\":\"https://$DOMAIN\",\"TRANCHE_ADMIN_USERNAME\":\"admin\",\"TRANCHE_LOG_FORMAT\":\"json\",\"TRANCHE_TRUSTED_PROXY_HOPS\":\"2\"},
       \"RuntimeEnvironmentSecrets\":{\"DATABASE_URL\":\"$DB_URL_ARN\",\"TRANCHE_ADMIN_PASSWORD_HASH\":\"$ADMIN_HASH_ARN\"}}}}" \
   --instance-configuration "Cpu=0.5 vCPU,Memory=1 GB,InstanceRoleArn=arn:aws:iam::$ACCOUNT_ID:role/$APP-apprunner-instance" \
   --network-configuration "EgressConfiguration={EgressType=VPC,VpcConnectorArn=<vpc-connector-arn>}" \
   --health-check-configuration Protocol=HTTP,Path=/healthz
 ```
 
-Then point CloudFront's `api` origin at the App Runner default domain (`*.awsapprunner.com`, HTTPS) instead of `$ORIGIN_DOMAIN` and drop the ALB. App Runner images must be `linux/amd64`. App Runner has no security-group ingress control, so keep the `X-Origin-Verify` header and enforce it with AWS WAF on the App Runner service.
+Then point CloudFront's `api` origin at the App Runner default domain (`*.awsapprunner.com`, HTTPS) instead of `$ORIGIN_DOMAIN` and drop the ALB. App Runner images must be `linux/amd64`. App Runner has no security-group ingress control, so keep the `X-Origin-Verify` header and enforce it with AWS WAF on the App Runner service. `TRANCHE_TRUSTED_PROXY_HOPS=2` assumes App Runner's front end appends exactly one `X-Forwarded-For` entry after CloudFront's, as the ALB does. Check this once: make a failed sign-in and look at the `ip` of that request in the logs. It should be your own address, not an AWS address. The CloudFront WAF rule in §10 applies unchanged.
 
 ## 13. Teardown
 
@@ -464,6 +527,9 @@ aws cloudfront wait distribution-deployed --id $DIST_ID
 aws cloudfront delete-distribution --id $DIST_ID --if-match $(aws cloudfront get-distribution --id $DIST_ID --query ETag --output text)
 aws cloudfront delete-function --name $APP-spa-rewrite --if-match $(aws cloudfront describe-function --name $APP-spa-rewrite --query ETag --output text)
 aws cloudfront delete-origin-access-control --id $OAC --if-match $(aws cloudfront get-origin-access-control --id $OAC --query ETag --output text)
+aws cloudfront delete-response-headers-policy --id $RHP_ID --if-match $(aws cloudfront get-response-headers-policy --id $RHP_ID --query ETag --output text)
+aws wafv2 delete-web-acl --region us-east-1 --scope CLOUDFRONT --name $APP-edge --id $WAF_ID \
+  --lock-token $(aws wafv2 get-web-acl --region us-east-1 --scope CLOUDFRONT --name $APP-edge --id $WAF_ID --query LockToken --output text)
 aws s3 rb s3://$WEB_BUCKET --force
 
 aws elbv2 delete-load-balancer --load-balancer-arn $ALB_ARN

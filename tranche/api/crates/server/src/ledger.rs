@@ -426,6 +426,35 @@ pub fn csv_header() -> &'static [&'static str] {
     &CSV_HEADER
 }
 
+/// Columns of `CSV_HEADER` written as numbers or dates (seq, date, quantity, price_per_share,
+/// amount, strike_price, vesting_start, vesting_months, cliff_months, expiration_date,
+/// valuation_cap, discount, conversion_price). They are never prefixed, so a negative quantity
+/// stays a number.
+const CSV_NUMERIC_COLUMNS: [usize; 13] = [0, 1, 9, 10, 11, 14, 15, 16, 17, 19, 21, 22, 23];
+
+/// Characters that make a spreadsheet treat a cell as a formula (or that some sheets strip first).
+const FORMULA_LEAD: [char; 6] = ['=', '+', '-', '@', '\t', '\r'];
+
+/// CSV formula-injection guard (OWASP): a text cell starting with `= + - @ \t \r` is written with a
+/// leading `'`, so Excel / Sheets / LibreOffice show it as text instead of evaluating it.
+pub fn csv_text_cell(v: String) -> String {
+    if v.starts_with(FORMULA_LEAD) {
+        format!("'{v}")
+    } else {
+        v
+    }
+}
+
+/// Reverses [`csv_text_cell`] on import: a leading `'` followed by one of `= + - @ \t \r` is
+/// removed, so an exported ledger imports unchanged. Other cells (including a lone `'` or `'abc`)
+/// are left as they are.
+pub fn csv_untext_cell(v: &str) -> &str {
+    match v.strip_prefix('\'') {
+        Some(rest) if rest.starts_with(FORMULA_LEAD) => rest,
+        _ => v,
+    }
+}
+
 #[utoipa::path(get, path = "/companies/{companyId}/transactions.csv", tag = "Ledger", operation_id = "exportTransactionsCsv",
     params(("companyId" = Uuid, Path,), ("type" = Option<String>, Query,), ("stakeholderId" = Option<Uuid>, Query,), ("shareClassId" = Option<Uuid>, Query,),
            ("from" = Option<String>, Query,), ("to" = Option<String>, Query,), ("q" = Option<String>, Query,), ("status" = Option<String>, Query,)),
@@ -499,6 +528,7 @@ pub async fn export_csv(State(st): State<AppState>, _u: CurrentUser, Path(cid): 
             r.void_reason.clone().unwrap_or_default(),
             r.note.clone().unwrap_or_default(),
         ];
+        let rec: Vec<String> = rec.into_iter().enumerate().map(|(i, v)| if CSV_NUMERIC_COLUMNS.contains(&i) { v } else { csv_text_cell(v) }).collect();
         let _ = w.write_record(rec);
     }
     let bytes = w.into_inner().map_err(|_| ApiError::internal())?;
@@ -778,4 +808,27 @@ pub async fn safes(State(st): State<AppState>, _u: CurrentUser, Path(cid): Path<
     let items = safes_as_of(&l, as_of, holder, &status)?;
     let total = items.len() as i64;
     Ok(json_with(StatusCode::OK, vec![etag(l.company.ledger_version)], SafePage { items, next_cursor: None, total }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn csv_formula_cells_are_neutralised_and_restored() {
+        for v in ["=HYPERLINK(\"http://x\")", "+1 call", "-SUM(A1)", "@cmd", "\tx", "\rx"] {
+            let out = csv_text_cell(v.to_string());
+            assert_eq!(out, format!("'{v}"));
+            assert_eq!(csv_untext_cell(&out), v);
+        }
+        for v in ["Maya Okafor", "", "'quoted", "'", "1=1"] {
+            assert_eq!(csv_text_cell(v.to_string()), v);
+            assert_eq!(csv_untext_cell(v), v);
+        }
+        let numeric: Vec<&str> = CSV_NUMERIC_COLUMNS.iter().map(|i| CSV_HEADER[*i]).collect();
+        assert_eq!(
+            numeric,
+            ["seq", "date", "quantity", "price_per_share", "amount", "strike_price", "vesting_start", "vesting_months", "cliff_months", "expiration_date", "valuation_cap", "discount", "conversion_price"]
+        );
+    }
 }

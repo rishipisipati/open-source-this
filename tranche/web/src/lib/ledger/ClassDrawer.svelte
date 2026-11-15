@@ -110,9 +110,7 @@
     try {
       let c: ShareClass;
       if (edit) {
-        c = await unwrap(api.PATCH('/companies/{companyId}/share-classes/{shareClassId}', { params: { path: { companyId: cid, shareClassId: edit.id }, header: { 'If-Match': ifMatchLedger(cid) } }, body: terms as Schemas['ShareClassUpdate'] }));
-        // ShareClassUpdate's `allOf: [Terms, {type: object, minProperties: 1}]` generates `Terms & Record<string, never>`, which no
-        // literal satisfies; `terms` is checked against ShareClassTerms above and narrowed here (reported as a contract issue).
+        c = await unwrap(api.PATCH('/companies/{companyId}/share-classes/{shareClassId}', { params: { path: { companyId: cid, shareClassId: edit.id }, header: { 'If-Match': ifMatchLedger(cid) } }, body: terms }));
       } else {
         c = await unwrap(
           api.POST('/companies/{companyId}/share-classes', {

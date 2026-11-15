@@ -5,7 +5,7 @@
 //! tranche migrate            apply database migrations and exit
 //! tranche seed               load the demo companies if the workspace is empty
 //! tranche user …             manage users (add | set-password | set-role | disable | enable | list)
-//! tranche hash-password      print an argon2id PHC hash (password from TRANCHE_PASSWORD or stdin)
+//! tranche hash-password      print an argon2id PHC hash (password from TRANCHE_PASSWORD or stdin, ≥ 8 chars)
 //! tranche healthcheck        GET /healthz on the local server (for container health checks)
 //! tranche openapi            print the generated OpenAPI document (JSON)
 //! ```
@@ -97,15 +97,7 @@ async fn run(args: Vec<String>) -> Result<(), String> {
             return Ok(());
         }
         "hash-password" => {
-            let pw = match std::env::var("TRANCHE_PASSWORD") {
-                Ok(p) if !p.is_empty() => p,
-                _ => {
-                    eprint!("Password: ");
-                    let mut s = String::new();
-                    std::io::stdin().read_line(&mut s).map_err(|e| e.to_string())?;
-                    s.trim_end_matches(['\n', '\r']).to_string()
-                }
-            };
+            let pw = auth::read_password()?;
             println!("{}", auth::hash_password(&pw)?);
             return Ok(());
         }

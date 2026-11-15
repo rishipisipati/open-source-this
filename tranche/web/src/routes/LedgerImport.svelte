@@ -12,7 +12,7 @@
   import Segmented from '../lib/components/Segmented.svelte';
   import Spinner from '../lib/components/Spinner.svelte';
   import ErrorCard from '../lib/components/ErrorCard.svelte';
-  import { api, unwrap, unwrapWithResponse, ApiError, newIdempotencyKey, downloadText, toCsv, parseCsv, type Schemas } from '../lib/api/client';
+  import { api, unwrap, unwrapWithResponse, ApiError, newIdempotencyKey, downloadText, toCsv, parseImportCsv, type Schemas } from '../lib/api/client';
   import { fieldErrorText, problemText } from '../lib/api/copy';
   import { session } from '../lib/stores/session.svelte';
   import { page } from '../lib/stores/page.svelte';
@@ -83,7 +83,7 @@
     } catch {
       return void (fileError = 'We couldn’t read this file as UTF-8 CSV. Re-save it as ‘CSV UTF-8’ and try again.');
     }
-    rows = parseCsv(text);
+    rows = parseImportCsv(text);
     file = f;
     uploading = true;
     announcer.say(`Uploading ${f.name}…`);
