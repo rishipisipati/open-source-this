@@ -1,0 +1,101 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.id, d.hostname, d.client_id, d.os AS \"os: Os\", d.role AS \"role: Role\", d.tags,\n                  d.status AS \"status: DeviceStatus\", d.cpu, d.mem, d.disk_free, d.last_seen,\n                  a.cnt AS \"open_alert_count!\", a.worst AS worst_rank\n           FROM devices d\n           CROSS JOIN LATERAL (\n               SELECT count(*) AS cnt,\n                      min(CASE severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END) AS worst\n               FROM alerts WHERE device_id = d.id AND state <> 'resolved') a\n           WHERE ($1::text IS NULL OR d.hostname ILIKE $1 ESCAPE '\\')\n             AND ($2::uuid IS NULL OR d.client_id = $2)\n             AND ($3::text IS NULL OR d.os = $3)\n             AND ($4::text IS NULL OR d.status = $4)\n             AND ($5::text IS NULL OR d.tags @> ARRAY[$5::text])\n             AND ($6::text IS NULL OR (d.hostname, d.id) > ($6, $7::uuid))\n           ORDER BY d.hostname, d.id\n           LIMIT $8",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "hostname",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "client_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "os: Os",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "role: Role",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "tags",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 6,
+        "name": "status: DeviceStatus",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "cpu",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 8,
+        "name": "mem",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 9,
+        "name": "disk_free",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 10,
+        "name": "last_seen",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "open_alert_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 12,
+        "name": "worst_rank",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "efe0fbc3112bf560cb65471629a2466dc5d04da1eaad3c3a8ca2ba1004e47d2e"
+}

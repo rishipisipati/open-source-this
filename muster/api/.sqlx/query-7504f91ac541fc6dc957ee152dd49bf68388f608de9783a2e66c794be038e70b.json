@@ -1,0 +1,85 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.patch_id, p.kb AS patch_kb, p.title AS patch_title, r.state AS \"state: RolloutState\",\n                  r.created_at, r.started_at, r.completed_at, r.halt_count, r.current_ring AS \"current_ring: Ring\",\n                  r.halt_reason\n           FROM rollouts r JOIN patches p ON p.id = r.patch_id\n           WHERE ($1::uuid[] IS NULL OR r.id = ANY($1))\n             AND ($2::timestamptz IS NULL OR (r.created_at, r.id) < ($2, $3::uuid))\n           ORDER BY r.created_at DESC, r.id DESC\n           LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "patch_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "patch_kb",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "patch_title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "state: RolloutState",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "completed_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "halt_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "current_ring: Ring",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "halt_reason",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Timestamptz",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "7504f91ac541fc6dc957ee152dd49bf68388f608de9783a2e66c794be038e70b"
+}

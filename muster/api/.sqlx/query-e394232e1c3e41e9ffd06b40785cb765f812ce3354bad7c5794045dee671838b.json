@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.name AS client_name, d.agent_version, d.uptime_seconds\n           FROM devices d JOIN clients c ON c.id = d.client_id WHERE d.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "client_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "agent_version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "uptime_seconds",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e394232e1c3e41e9ffd06b40785cb765f812ce3354bad7c5794045dee671838b"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE devices SET status = CASE\n               WHEN status = 'offline' THEN 'offline'\n               WHEN EXISTS (SELECT 1 FROM alerts WHERE device_id = $1 AND state <> 'resolved'\n                            AND severity IN ('critical', 'warning')) THEN 'degraded'\n               ELSE 'online' END\n           WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "868ca6549eedb9540db876d9ebc90ebe7e03e31be8c034a382ed2a2324eb8750"
+}

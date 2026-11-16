@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO alert_events (alert_id, at, kind, actor_user)\n           SELECT * FROM UNNEST($1::uuid[], $2::timestamptz[], $3::text[], $4::uuid[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TimestamptzArray",
+        "TextArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c12ee2503875e7dbf6f13c158092961e3af406a30f0bb3ca72dbb8ce688434fb"
+}

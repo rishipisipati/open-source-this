@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO rollout_rings (rollout_id, ring, share_pct)\n           SELECT $1, ring, share FROM UNNEST($2::text[], $3::int4[]) AS t(ring, share)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4f7e38e1e360861aae4c2319f472b3238798b20f7b1134a8d68e7b78e34d8654"
+}

@@ -1,0 +1,61 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Text-safe variant of --fg-subtle: the raw token is ~4.4:1 on light surfaces, below WCAG AA for
+   small text. Kept as a component-level alias so tokens.css stays untouched. */
+:root {
+  --fg-subtle-text: color-mix(in srgb, var(--fg-subtle) 72%, var(--fg));
+  /* Terminal-style output pane: dark in both themes. */
+  --term-bg: #0b0e13; --term-fg: #d6dbe4; --term-muted: #8a93a3; --term-line: #1f2630;
+  --term-err: #ff9a9a; --term-link: #8bb0ff;
+}
+
+html, body, #app { height: 100%; }
+body { margin: 0; }
+button { cursor: pointer; font: inherit; color: inherit; }
+button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.label { font-size: var(--text-2xs); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--fg-subtle-text); font-weight: 500; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+kbd, .kbd {
+  font: 500 10.5px/17px var(--font-mono); background: var(--surface-3); color: var(--fg-subtle-text);
+  padding: 0 5px; border-radius: 3px; display: inline-block; min-width: 17px; text-align: center;
+}
+
+/* Table (spec: 32px rows, 28px sticky header, no zebra) */
+.mtable { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--text-sm); }
+.mtable th {
+  position: sticky; top: 0; z-index: 1; height: 28px; padding: 0 10px; text-align: left; background: var(--surface);
+  font-size: var(--text-2xs); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--fg-subtle-text);
+  font-weight: 500; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+.mtable td { height: 32px; padding: 0 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.mtable.compact td { height: 28px; }
+.mtable tbody tr:hover td { background: var(--surface-2); }
+.mtable tr[aria-selected="true"] td, .mtable tr.selected td { background: var(--accent-soft); }
+.mtable tr[aria-selected="true"] td:first-child, .mtable tr.selected td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+.mtable .num { text-align: right; font-variant-numeric: tabular-nums; }
+.mtable tr.clickable { cursor: pointer; }
+.mtable td.trunc { max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.panel-head { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+.panel-head h2, .panel-head h3 { font-size: var(--text-sm); font-weight: 600; margin: 0; }
+
+.skel { background: var(--surface-2); border-radius: var(--radius-sm); }
+@keyframes skel-in { from { opacity: 0; } to { opacity: 1; } }
+.skel-delay { opacity: 0; animation: skel-in 1ms linear 150ms forwards; }
+
+.link { color: var(--accent); text-decoration: none; }
+.link:hover { text-decoration: underline; }
+
+.scroll-y { overflow-y: auto; min-height: 0; }
+
+@keyframes shimmer { 0% { opacity: .2; } 50% { opacity: .9; } 100% { opacity: .2; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes drawer-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }

@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT rr.run_id, rr.device_id, d.hostname, rr.status AS \"status: RunStatus\", rr.exit_code,\n                  rr.stdout, rr.stderr, rr.truncated\n           FROM run_results rr JOIN devices d ON d.id = rr.device_id\n           WHERE rr.run_id = $1 AND rr.device_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "device_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "hostname",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status: RunStatus",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "exit_code",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "stdout",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "stderr",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "truncated",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "751241cbc648edb866b7cd8fff5caa746d055f0f15670a7fa44acae205a58f72"
+}

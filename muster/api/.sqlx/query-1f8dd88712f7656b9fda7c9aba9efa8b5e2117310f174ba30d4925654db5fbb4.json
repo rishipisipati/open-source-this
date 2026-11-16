@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO alert_events (alert_id, at, kind) VALUES ($1, $2, 'resolved')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1f8dd88712f7656b9fda7c9aba9efa8b5e2117310f174ba30d4925654db5fbb4"
+}

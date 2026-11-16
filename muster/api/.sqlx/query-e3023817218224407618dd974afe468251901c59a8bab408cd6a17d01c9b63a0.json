@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT rr.failure_threshold_pct, rr.breaker_baseline_failed,\n                      count(t.id) AS \"total!\",\n                      count(*) FILTER (WHERE t.status = 'failed') AS \"failed!\",\n                      count(*) FILTER (WHERE t.status IN ('pending', 'queued', 'installing')) AS \"active!\"\n               FROM rollout_rings rr\n               LEFT JOIN rollout_targets t ON t.rollout_id = rr.rollout_id AND t.ring = rr.ring\n               WHERE rr.rollout_id = $1 AND rr.ring = $2\n               GROUP BY rr.rollout_id, rr.ring",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "failure_threshold_pct",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 1,
+        "name": "breaker_baseline_failed",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "total!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "failed!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "active!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "e3023817218224407618dd974afe468251901c59a8bab408cd6a17d01c9b63a0"
+}

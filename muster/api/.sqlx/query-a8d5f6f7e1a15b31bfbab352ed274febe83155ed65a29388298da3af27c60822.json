@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rollout_rings rr SET failure_threshold_pct = u.pct\n           FROM UNNEST($2::text[], $3::real[]) AS u(ring, pct)\n           WHERE rr.rollout_id = $1 AND rr.ring = u.ring",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Float4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a8d5f6f7e1a15b31bfbab352ed274febe83155ed65a29388298da3af27c60822"
+}

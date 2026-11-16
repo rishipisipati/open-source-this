@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rollouts SET state = 'halted', halt_reason = $2, halt_count = halt_count + 1 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c61385093a4a49961efe8cf4c99242c1a7d49f1c68516722f42d83b8d3ed9b83"
+}

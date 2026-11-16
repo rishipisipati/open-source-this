@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE alerts a SET last_value = u.v FROM UNNEST($1::uuid[], $2::real[]) AS u(id, v) WHERE a.id = u.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Float4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b5f8e239ab0071dc3cb9b4bdc828473dc1bafe9a0b3028dd0ed9442c2360215c"
+}

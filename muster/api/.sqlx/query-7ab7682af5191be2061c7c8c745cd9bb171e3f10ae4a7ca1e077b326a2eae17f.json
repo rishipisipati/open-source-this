@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE run_results r SET status = 'running', dispatched_at = $2, started_at = $2\n           FROM runs WHERE runs.id = r.run_id AND r.id IN (\n               SELECT id FROM run_results WHERE device_id = $1 AND status = 'queued' AND dispatched_at IS NULL\n               ORDER BY queued_at LIMIT $3)\n           RETURNING r.id, r.run_id, runs.language AS \"language: Language\", runs.body",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "run_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "language: Language",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "body",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "7ab7682af5191be2061c7c8c745cd9bb171e3f10ae4a7ca1e077b326a2eae17f"
+}

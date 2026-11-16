@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.comparator AS \"comparator: Comparator\", a.threshold, a.breach_count, a.clear_count,\n                  u.display_name AS \"resolver?\", ms.consecutive_healthy AS \"healthy?\"\n           FROM alerts a\n           LEFT JOIN users u ON u.id = a.resolved_by_user\n           LEFT JOIN monitor_state ms ON ms.device_id = a.device_id AND ms.monitor_id = a.monitor_id\n           WHERE a.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "comparator: Comparator",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "threshold",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 2,
+        "name": "breach_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "clear_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "resolver?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "healthy?",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "5d41581c6b40c3c4ccd4a75586fc2314b6b557c829e0ca68e936041c568ac57b"
+}

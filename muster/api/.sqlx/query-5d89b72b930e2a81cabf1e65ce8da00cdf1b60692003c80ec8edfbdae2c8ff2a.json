@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO device_patches (device_id, patch_id)\n               SELECT $1, id FROM patches WHERE kb = ANY($2) ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5d89b72b930e2a81cabf1e65ce8da00cdf1b60692003c80ec8edfbdae2c8ff2a"
+}

@@ -1,0 +1,92 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, name, metric AS \"metric: Metric\", comparator AS \"comparator: Comparator\", threshold,\n                  breach_count, clear_count, severity AS \"severity: Severity\", scope AS \"scope: Scope\",\n                  scope_client_id, scope_tag, enabled, updated_at\n           FROM monitors ORDER BY name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "metric: Metric",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "comparator: Comparator",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "threshold",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 5,
+        "name": "breach_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "clear_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "severity: Severity",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "scope: Scope",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "scope_client_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 10,
+        "name": "scope_tag",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 12,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "d69236056ee4a5c4ac6dacd2202b811be96cbada5794e0c1f77c4bcde35d9dea"
+}

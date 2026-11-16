@@ -1,0 +1,13 @@
+# frontend status (web/)
+- DONE: scaffold (Vite 8, Svelte 5 runes, TS strict, Tailwind 4 + src/tokens.css), typed client (src/lib/api/schema.d.ts via `npm run gen:api`, openapi-fetch; base = VITE_API_BASE, default /api)
+- DONE: components src/lib/components (Button, Input, Select, Badge, Drawer, Modal, Toaster, Sparkline, LineChart, Palette, Tabs, RingLanes, RunScriptModal, Sidebar, TopBar, StatePanel, ShortcutSheet)
+- DONE: live store src/lib/stores/live.svelte.ts: snapshot first, then SSE /api/fleet/stream; 10 s polling fallback; pulse queue (max 8); aria-live critical announcements
+- DONE routes (all render real content, 4 states each): /signin, / (Fleet + ?device= drawer), /devices/:id, /alerts (?alert=), /automation/{scripts,runs,monitors} (?run=), /patches/{catalogue,rollouts}, /patches/rollouts/:id, 404 panel
+- DONE tests: tests/e2e (flows, live SSE, axe dark+light per screen) 28/28 vs Prism; tests/visual (Fleet screenshots); tests/integration/smoke.spec.ts (real API, lead runs)
+- DONE: 2 screenshot critique rounds of Fleet vs mockup (topbar fit, section header truncation, hover card, legend)
+- Last green (2026-11-15): svelte-check 0/0, eslint clean, vite build OK, e2e+axe 28 passed
+- Stubbed: none. Not done: virtualisation (not needed at 240 tiles)
+- Run: cd web && npm i && npm run dev (Prism: npm run mock; Vite proxies /api -> :4010, override MUSTER_API_TARGET)
+- Test: npm run test:e2e (starts Prism+Vite itself) · npm run test:visual · SMOKE_BASE_URL=.. SMOKE_PASSWORD=.. npm run test:smoke
+- Notes for lead: (1) history routing needs nginx SPA fallback `try_files $uri /index.html`; (2) .env.example absent at build time: smoke uses SMOKE_PASSWORD env, else a *DEMO*PASSWORD* line from .env.example; (3) design token --fg-subtle is ~4.4:1 on light surfaces (< AA); web uses a derived --fg-subtle-text alias in app.css; (4) Prism returns one device, so Fleet tests swap in tests/fixtures/fleet.ts (240 devices) via page.route
+- Monitor helper copy uses N x sample_interval_seconds from GET /api/monitors (lead decision)

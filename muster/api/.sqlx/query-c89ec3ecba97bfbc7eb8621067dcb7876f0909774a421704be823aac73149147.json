@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE monitor_state SET consecutive_breaches = 0, consecutive_healthy = 0, updated_at = now()\n           WHERE device_id = $1 AND monitor_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c89ec3ecba97bfbc7eb8621067dcb7876f0909774a421704be823aac73149147"
+}

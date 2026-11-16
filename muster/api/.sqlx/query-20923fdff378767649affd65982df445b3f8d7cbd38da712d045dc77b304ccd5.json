@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rollout_rings SET state = 'running', started_at = now() WHERE rollout_id = $1 AND ring = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "20923fdff378767649affd65982df445b3f8d7cbd38da712d045dc77b304ccd5"
+}

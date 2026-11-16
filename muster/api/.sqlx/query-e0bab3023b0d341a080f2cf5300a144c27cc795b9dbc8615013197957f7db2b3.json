@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO alerts (id, device_id, monitor_id, monitor_name, metric, comparator, threshold, breach_count,\n                               clear_count, severity, state, last_value, opened_at, acknowledged_at, acknowledged_by,\n                               resolved_at, resolved_by, resolved_by_user)\n           SELECT * FROM UNNEST($1::uuid[], $2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::text[], $7::real[],\n                                $8::int4[], $9::int4[], $10::text[], $11::text[], $12::real[], $13::timestamptz[],\n                                $14::timestamptz[], $15::uuid[], $16::timestamptz[], $17::text[], $18::uuid[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray",
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Float4Array",
+        "Int4Array",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "Float4Array",
+        "TimestamptzArray",
+        "TimestamptzArray",
+        "UuidArray",
+        "TimestamptzArray",
+        "TextArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e0bab3023b0d341a080f2cf5300a144c27cc795b9dbc8615013197957f7db2b3"
+}

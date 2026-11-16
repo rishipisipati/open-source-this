@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE alerts SET state = 'resolved', resolved_at = now(), resolved_by = 'user', resolved_by_user = $2\n           WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "242514279f116820ba5157f905e84d4b2381c469f820701a6b4738dd55fdc16a"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rollout_targets SET status = 'queued' WHERE rollout_id = $1 AND ring = $2 AND status = 'pending' RETURNING device_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "device_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "36c46cedc57425d05ceff800f1c7f43fc852d121a9fd82a5c9ad4ee2d5ca4b2a"
+}

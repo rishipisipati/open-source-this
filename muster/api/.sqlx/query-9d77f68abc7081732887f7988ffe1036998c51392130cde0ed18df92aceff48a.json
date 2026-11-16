@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE devices d SET cpu = u.c, mem = u.m, disk_free = u.f, last_seen = u.s\n           FROM UNNEST($1::uuid[], $2::real[], $3::real[], $4::real[], $5::timestamptz[]) AS u(id, c, m, f, s)\n           WHERE d.id = u.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Float4Array",
+        "Float4Array",
+        "Float4Array",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9d77f68abc7081732887f7988ffe1036998c51392130cde0ed18df92aceff48a"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rollout_rings rr SET state = 'running',\n                       breaker_baseline_failed = (SELECT count(*) FROM rollout_targets t\n                                                  WHERE t.rollout_id = rr.rollout_id AND t.ring = rr.ring\n                                                    AND t.status = 'failed')\n                   WHERE rr.rollout_id = $1 AND rr.ring = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "422cc33dba272b7b2c91c371fcbd0b47573a65fbee3a9fbd1e3a594a1a6e7741"
+}

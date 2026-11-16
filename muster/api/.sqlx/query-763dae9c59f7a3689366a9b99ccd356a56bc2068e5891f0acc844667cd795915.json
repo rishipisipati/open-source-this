@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT metric, comparator, threshold, scope, scope_client_id, scope_tag FROM monitors WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "metric",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "comparator",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "threshold",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 3,
+        "name": "scope",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "scope_client_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "scope_tag",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "763dae9c59f7a3689366a9b99ccd356a56bc2068e5891f0acc844667cd795915"
+}

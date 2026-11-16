@@ -1,0 +1,79 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.script_id, r.script_name, u.display_name AS created_by, r.created_at,\n                  count(rr.id) AS \"target_count!\",\n                  count(*) FILTER (WHERE rr.status = 'queued') AS \"queued!\",\n                  count(*) FILTER (WHERE rr.status = 'running') AS \"running!\",\n                  count(*) FILTER (WHERE rr.status = 'succeeded') AS \"succeeded!\",\n                  count(*) FILTER (WHERE rr.status = 'failed') AS \"failed!\"\n           FROM runs r\n           JOIN users u ON u.id = r.created_by\n           LEFT JOIN run_results rr ON rr.run_id = r.id\n           WHERE ($1::uuid IS NULL OR r.id = $1)\n             AND ($2::timestamptz IS NULL OR (r.created_at, r.id) < ($2, $3::uuid))\n           GROUP BY r.id, u.display_name\n           ORDER BY r.created_at DESC, r.id DESC\n           LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "script_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "script_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "created_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "target_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "queued!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "running!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "succeeded!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "failed!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "e57b23004ac3fea06a7872d3f4eb7eea32258a6bcec6edd14b37d30dfff10bef"
+}

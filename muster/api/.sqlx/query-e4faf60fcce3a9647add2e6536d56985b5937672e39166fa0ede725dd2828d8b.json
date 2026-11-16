@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO run_results (run_id, device_id) SELECT $1, d FROM UNNEST($2::uuid[]) AS t(d)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e4faf60fcce3a9647add2e6536d56985b5937672e39166fa0ede725dd2828d8b"
+}

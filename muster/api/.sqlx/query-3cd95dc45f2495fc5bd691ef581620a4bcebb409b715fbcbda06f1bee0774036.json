@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (EXISTS (SELECT 1 FROM run_results WHERE device_id = $1 AND status = 'running')\n                OR EXISTS (SELECT 1 FROM rollout_targets WHERE device_id = $1 AND status = 'installing')) AS \"busy!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "busy!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3cd95dc45f2495fc5bd691ef581620a4bcebb409b715fbcbda06f1bee0774036"
+}

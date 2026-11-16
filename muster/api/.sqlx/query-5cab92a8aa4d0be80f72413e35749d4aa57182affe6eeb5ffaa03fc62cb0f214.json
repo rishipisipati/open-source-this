@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rollouts SET state = 'paused' WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5cab92a8aa4d0be80f72413e35749d4aa57182affe6eeb5ffaa03fc62cb0f214"
+}

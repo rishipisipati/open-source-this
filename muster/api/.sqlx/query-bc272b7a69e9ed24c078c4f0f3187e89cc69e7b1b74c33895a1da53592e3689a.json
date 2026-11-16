@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.kb, p.title, p.severity AS \"severity: PatchSeverity\", p.os AS \"os: Os\", p.released_at,\n                  (SELECT count(*) FROM device_patches dp WHERE dp.patch_id = p.id) AS \"devices_needing!\",\n                  EXISTS (SELECT 1 FROM rollouts r WHERE r.patch_id = p.id\n                          AND r.state IN ('draft', 'running', 'paused', 'halted')) AS \"active!\",\n                  (SELECT r.id FROM rollouts r WHERE r.patch_id = p.id ORDER BY r.created_at DESC LIMIT 1) AS latest_rollout_id\n           FROM patches p\n           ORDER BY CASE p.severity WHEN 'critical' THEN 0 WHEN 'important' THEN 1 WHEN 'moderate' THEN 2 ELSE 3 END,\n                    p.released_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kb",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "severity: PatchSeverity",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "os: Os",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "released_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "devices_needing!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "active!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "latest_rollout_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "bc272b7a69e9ed24c078c4f0f3187e89cc69e7b1b74c33895a1da53592e3689a"
+}

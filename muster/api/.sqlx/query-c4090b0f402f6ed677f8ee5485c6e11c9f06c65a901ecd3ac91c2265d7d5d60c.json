@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE alerts SET state = 'open', resolved_at = NULL, resolved_by = NULL, resolved_by_user = NULL,\n                       acknowledged_at = NULL, acknowledged_by = NULL\n                   WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c4090b0f402f6ed677f8ee5485c6e11c9f06c65a901ecd3ac91c2265d7d5d60c"
+}

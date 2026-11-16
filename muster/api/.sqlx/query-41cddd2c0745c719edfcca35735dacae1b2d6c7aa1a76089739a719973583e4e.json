@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO alert_evidence (alert_id, ts, value, breached)\n           SELECT $1, u.ts, u.v, u.b FROM UNNEST($2::timestamptz[], $3::real[], $4::bool[]) AS u(ts, v, b)\n           ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TimestamptzArray",
+        "Float4Array",
+        "BoolArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "41cddd2c0745c719edfcca35735dacae1b2d6c7aa1a76089739a719973583e4e"
+}

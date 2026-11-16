@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.run_id, runs.script_name, r.status AS \"status: RunStatus\", r.exit_code, r.started_at, r.finished_at\n           FROM run_results r JOIN runs ON runs.id = r.run_id\n           WHERE r.device_id = $1 ORDER BY r.queued_at DESC LIMIT 10",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "script_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "status: RunStatus",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "exit_code",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "finished_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "b9622726006f4ff0eb32fbfcd55585b77e12ded00659f9a39809746a1769f7a3"
+}

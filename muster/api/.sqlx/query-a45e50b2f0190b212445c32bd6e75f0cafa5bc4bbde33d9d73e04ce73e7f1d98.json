@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO samples (device_id, ts, cpu, mem, disk_free)\n           SELECT * FROM UNNEST($1::uuid[], $2::timestamptz[], $3::real[], $4::real[], $5::real[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TimestamptzArray",
+        "Float4Array",
+        "Float4Array",
+        "Float4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a45e50b2f0190b212445c32bd6e75f0cafa5bc4bbde33d9d73e04ce73e7f1d98"
+}

@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO monitors (name, metric, comparator, threshold, breach_count, clear_count, severity, scope,\n                                 scope_client_id, scope_tag, enabled, created_at, updated_at)\n           SELECT a, b, c, d, e, f, g, h, i, j, k, now() - interval '30 days', now() - interval '14 days'\n           FROM UNNEST($1::text[], $2::text[], $3::text[], $4::real[], $5::int4[], $6::int4[], $7::text[], $8::text[],\n                       $9::uuid[], $10::text[], $11::bool[]) AS u(a, b, c, d, e, f, g, h, i, j, k)\n           RETURNING id, name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Float4Array",
+        "Int4Array",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "UuidArray",
+        "TextArray",
+        "BoolArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "64145e6dab66bb9532968856f294fa45f23fc5993d18d665fcd17552d22bdb64"
+}

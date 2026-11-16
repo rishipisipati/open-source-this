@@ -1,0 +1,260 @@
+/*
+ * Muster design tokens (Tailwind 4).
+ * Fonts (npm): @fontsource-variable/inter  @fontsource-variable/jetbrains-mono
+ * Import in main.ts BEFORE this file:
+ *   import '@fontsource-variable/inter';
+ *   import '@fontsource-variable/jetbrains-mono';
+ * Usage: `@import "tailwindcss"; @import "./tokens.css";` in app.css.
+ * Theme: runtime vars live in :root / dark blocks; the @theme inline block maps them to
+ * Tailwind utilities (bg-surface, text-fg-muted, border-line, bg-crit-soft ...).
+ */
+
+:root {
+  color-scheme: light;
+  /* neutrals: slate with a faint blue bias */
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #eef0f4;
+  --surface-3: #e5e8ee;
+  --line: #dde1e8;
+  --line-strong: #c3c9d4;
+  --fg: #14181f;
+  --fg-muted: #4b5463;
+  --fg-subtle: #6f7888;
+  --fg-on-accent: #ffffff;
+  /* accent (interactive, selection, focus) */
+  --accent: #2f62d8;
+  --accent-hover: #2552bb;
+  --accent-soft: #e4ecfd;
+  --focus-ring: #2f62d8;
+  /* semantic */
+  --ok: #1a8a5b;       --ok-soft: #e0f3ea;    --ok-fg: #0f6a43;
+  --warn: #b7791f;     --warn-soft: #fbefd6;  --warn-fg: #8a5a0e;
+  --crit: #d23b3b;     --crit-soft: #fbe3e3;  --crit-fg: #a52424;
+  --offline: #6b7280;  --offline-soft: #e8eaee; --offline-fg: #4b5563;
+  --info: #2f62d8;     --info-soft: #e4ecfd;  --info-fg: #2552bb;
+  /* fleet health scale: tile fill by worst live metric (0 best .. 4 worst) + offline */
+  --health-0: #5fbf93;  /* healthy */
+  --health-1: #a9cf74;  /* nominal, rising */
+  --health-2: #e8c24e;  /* warning band */
+  --health-3: #ee8e45;  /* high */
+  --health-4: #dc4a4a;  /* critical / open alert */
+  --health-off: #c9ced8; /* offline (hatched in UI) */
+  --health-degraded-ring: #b7791f;
+  --tile-hover-outline: #14181f;
+  /* chart */
+  --chart-cpu: #2f62d8;
+  --chart-mem: #8a5cd6;
+  --chart-disk: #0f8f9a;
+  --chart-grid: #e3e6ec;
+  --chart-threshold: #d23b3b;
+  /* ring lanes */
+  --lane-installed: #1a8a5b;
+  --lane-failed: #d23b3b;
+  --lane-pending: #dde1e8;
+  /* shadows (light) */
+  --shadow-1: 0 1px 2px rgb(20 24 31 / 0.06);
+  --shadow-2: 0 4px 14px rgb(20 24 31 / 0.10), 0 1px 3px rgb(20 24 31 / 0.06);
+  --shadow-3: 0 16px 40px rgb(20 24 31 / 0.18), 0 2px 6px rgb(20 24 31 / 0.08);
+  --scrim: rgb(20 24 31 / 0.40);
+}
+
+/* Dark: the primary working theme. Same values in both blocks. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0e1116;
+    --surface: #151a21;
+    --surface-2: #1b212a;
+    --surface-3: #242b36;
+    --line: #262d38;
+    --line-strong: #3a4352;
+    --fg: #e6e9ef;
+    --fg-muted: #a6aebd;
+    --fg-subtle: #7d8697;
+    --fg-on-accent: #0b1020;
+    --accent: #6f9bff;
+    --accent-hover: #8bb0ff;
+    --accent-soft: #1a2a4d;
+    --focus-ring: #8bb0ff;
+    --ok: #3fc58b;      --ok-soft: #13291f;    --ok-fg: #6fdcaa;
+    --warn: #e2ab45;    --warn-soft: #2e2410;  --warn-fg: #f0c46e;
+    --crit: #f06a6a;    --crit-soft: #351719;  --crit-fg: #ff9a9a;
+    --offline: #8a93a3; --offline-soft: #20262f; --offline-fg: #a6aebd;
+    --info: #6f9bff;    --info-soft: #1a2a4d;  --info-fg: #9bbaff;
+    --health-0: #2f8f68;
+    --health-1: #6f9a45;
+    --health-2: #b8942c;
+    --health-3: #c4692c;
+    --health-4: #e0474f;
+    --health-off: #2c333f;
+    --health-degraded-ring: #e2ab45;
+    --tile-hover-outline: #e6e9ef;
+    --chart-cpu: #6f9bff;
+    --chart-mem: #b394f0;
+    --chart-disk: #4cc3cf;
+    --chart-grid: #232a35;
+    --chart-threshold: #f06a6a;
+    --lane-installed: #3fc58b;
+    --lane-failed: #f06a6a;
+    --lane-pending: #2c333f;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-2: 0 6px 18px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.04);
+    --shadow-3: 0 20px 48px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06);
+    --scrim: rgb(0 0 0 / 0.60);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1116;
+  --surface: #151a21;
+  --surface-2: #1b212a;
+  --surface-3: #242b36;
+  --line: #262d38;
+  --line-strong: #3a4352;
+  --fg: #e6e9ef;
+  --fg-muted: #a6aebd;
+  --fg-subtle: #7d8697;
+  --fg-on-accent: #0b1020;
+  --accent: #6f9bff;
+  --accent-hover: #8bb0ff;
+  --accent-soft: #1a2a4d;
+  --focus-ring: #8bb0ff;
+  --ok: #3fc58b;      --ok-soft: #13291f;    --ok-fg: #6fdcaa;
+  --warn: #e2ab45;    --warn-soft: #2e2410;  --warn-fg: #f0c46e;
+  --crit: #f06a6a;    --crit-soft: #351719;  --crit-fg: #ff9a9a;
+  --offline: #8a93a3; --offline-soft: #20262f; --offline-fg: #a6aebd;
+  --info: #6f9bff;    --info-soft: #1a2a4d;  --info-fg: #9bbaff;
+  --health-0: #2f8f68;
+  --health-1: #6f9a45;
+  --health-2: #b8942c;
+  --health-3: #c4692c;
+  --health-4: #e0474f;
+  --health-off: #2c333f;
+  --health-degraded-ring: #e2ab45;
+  --tile-hover-outline: #e6e9ef;
+  --chart-cpu: #6f9bff;
+  --chart-mem: #b394f0;
+  --chart-disk: #4cc3cf;
+  --chart-grid: #232a35;
+  --chart-threshold: #f06a6a;
+  --lane-installed: #3fc58b;
+  --lane-failed: #f06a6a;
+  --lane-pending: #2c333f;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 6px 18px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --shadow-3: 0 20px 48px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --scrim: rgb(0 0 0 / 0.60);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-fg-on-accent: var(--fg-on-accent);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-focus: var(--focus-ring);
+  --color-ok: var(--ok);           --color-ok-soft: var(--ok-soft);       --color-ok-fg: var(--ok-fg);
+  --color-warn: var(--warn);       --color-warn-soft: var(--warn-soft);   --color-warn-fg: var(--warn-fg);
+  --color-crit: var(--crit);       --color-crit-soft: var(--crit-soft);   --color-crit-fg: var(--crit-fg);
+  --color-offline: var(--offline); --color-offline-soft: var(--offline-soft); --color-offline-fg: var(--offline-fg);
+  --color-info: var(--info);       --color-info-soft: var(--info-soft);   --color-info-fg: var(--info-fg);
+  --color-health-0: var(--health-0);
+  --color-health-1: var(--health-1);
+  --color-health-2: var(--health-2);
+  --color-health-3: var(--health-3);
+  --color-health-4: var(--health-4);
+  --color-health-off: var(--health-off);
+  --color-chart-cpu: var(--chart-cpu);
+  --color-chart-mem: var(--chart-mem);
+  --color-chart-disk: var(--chart-disk);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-threshold: var(--chart-threshold);
+  --color-lane-installed: var(--lane-installed);
+  --color-lane-failed: var(--lane-failed);
+  --color-lane-pending: var(--lane-pending);
+
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* type scale: dense console. 13px is the body size. */
+  --text-2xs: 0.6875rem;  --text-2xs--line-height: 1rem;      /* 11 labels, tile text */
+  --text-xs: 0.75rem;     --text-xs--line-height: 1.125rem;   /* 12 meta, badges */
+  --text-sm: 0.8125rem;   --text-sm--line-height: 1.25rem;    /* 13 body, table cells */
+  --text-base: 0.9375rem; --text-base--line-height: 1.5rem;   /* 15 inputs on sign-in, prose */
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.5rem;     /* 18 section titles */
+  --text-xl: 1.375rem;    --text-xl--line-height: 1.75rem;    /* 22 page titles */
+  --text-2xl: 1.75rem;    --text-2xl--line-height: 2.125rem;  /* 28 big numbers */
+  --tracking-label: 0.06em;
+
+  /* spacing: 4px base (Tailwind default --spacing); named layout sizes */
+  --spacing: 0.25rem;
+  --spacing-sidebar: 13.5rem;       /* 216 */
+  --spacing-sidebar-collapsed: 3.25rem;
+  --spacing-topbar: 3rem;           /* 48 */
+  --spacing-row: 2rem;              /* 32 table row */
+  --spacing-row-compact: 1.75rem;   /* 28 */
+  --spacing-control: 2rem;          /* 32 default control height */
+  --spacing-control-sm: 1.5rem;     /* 24 */
+  --spacing-control-lg: 2.5rem;     /* 40 sign-in */
+  --spacing-drawer: 30rem;          /* 480 */
+  --spacing-tile: 1.125rem;         /* 18 fleet tile */
+  --spacing-tile-gap: 0.25rem;      /* 4 */
+
+  /* radius: tight, calm */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+
+  --shadow-1: var(--shadow-1);
+  --shadow-2: var(--shadow-2);
+  --shadow-3: var(--shadow-3);
+
+  /* motion */
+  --duration-instant: 80ms;
+  --duration-fast: 140ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --duration-pulse: 1600ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.6, 0, 0.2, 1);
+
+  --z-sticky: 10;
+  --z-drawer: 40;
+  --z-modal: 50;
+  --z-palette: 60;
+  --z-toast: 70;
+}
+
+/* base */
+html { font-family: var(--font-sans); font-size: 16px; background: var(--bg); color: var(--fg); }
+body { background: var(--bg); color: var(--fg); font-size: var(--text-sm); line-height: 1.25rem;
+  font-feature-settings: 'cv11', 'ss03'; -webkit-font-smoothing: antialiased; }
+.tabular, table, .metric { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
+::selection { background: var(--accent-soft); }
+
+/* fleet tile pulse on new alert: expanding ring, runs 3 times then stops */
+@keyframes muster-pulse {
+  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--health-4) 70%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+.tile-pulse { animation: muster-pulse var(--duration-pulse) var(--ease-out) 3; }
+@keyframes muster-flash { 0% { filter: brightness(1.5); } 100% { filter: none; } }
+.tile-changed { animation: muster-flash var(--duration-slow) var(--ease-out) 1; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  /* the pulse is replaced by a static 2px crit outline (see spec) */
+  .tile-pulse { animation: none; outline: 2px solid var(--crit); outline-offset: 1px; }
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rollout_rings SET state = 'completed', completed_at = now() WHERE rollout_id = $1 AND ring = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cd8da090b574e9ea2ba2ae7717c584cf480af74f3abd792da5b2c574fa7eea6a"
+}

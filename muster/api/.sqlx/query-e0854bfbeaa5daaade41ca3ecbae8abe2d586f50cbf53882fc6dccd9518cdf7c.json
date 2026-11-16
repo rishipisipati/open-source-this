@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rollout_targets t SET status = 'installing', dispatched_at = $2\n           FROM rollouts ro JOIN patches p ON p.id = ro.patch_id\n           WHERE t.rollout_id = ro.id AND t.device_id = $1 AND t.status = 'queued' AND ro.state = 'running'\n           RETURNING t.id, p.kb",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kb",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "e0854bfbeaa5daaade41ca3ecbae8abe2d586f50cbf53882fc6dccd9518cdf7c"
+}

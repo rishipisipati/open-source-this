@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE devices SET status = 'offline' WHERE status <> 'offline' AND (last_seen IS NULL OR last_seen < $1) RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "06040f58497fd42a7733c0ec37f67e5c07e024616dc38f75e2cd58ea214730ad"
+}

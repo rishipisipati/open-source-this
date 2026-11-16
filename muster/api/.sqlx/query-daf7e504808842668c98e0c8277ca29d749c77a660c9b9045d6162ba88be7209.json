@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM alerts a JOIN devices d ON d.id = a.device_id\n           WHERE a.state = ANY($1)\n             AND ($2::text[] IS NULL OR a.severity = ANY($2))\n             AND ($3::uuid IS NULL OR d.client_id = $3)\n             AND ($4::text IS NULL OR d.hostname ILIKE $4 ESCAPE '\\' OR a.monitor_name ILIKE $4 ESCAPE '\\')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "daf7e504808842668c98e0c8277ca29d749c77a660c9b9045d6162ba88be7209"
+}

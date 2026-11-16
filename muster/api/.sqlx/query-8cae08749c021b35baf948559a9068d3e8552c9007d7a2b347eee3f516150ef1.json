@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO rollout_rings (rollout_id, ring, share_pct, state, started_at, completed_at)\n           SELECT $1, * FROM UNNEST($2::text[], $3::int4[], $4::text[], $5::timestamptz[], $6::timestamptz[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Int4Array",
+        "TextArray",
+        "TimestamptzArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8cae08749c021b35baf948559a9068d3e8552c9007d7a2b347eee3f516150ef1"
+}

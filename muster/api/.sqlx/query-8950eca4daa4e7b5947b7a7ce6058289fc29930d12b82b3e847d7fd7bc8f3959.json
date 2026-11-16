@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE monitors SET name = $2, metric = $3, comparator = $4, threshold = $5, breach_count = $6,\n               clear_count = $7, severity = $8, scope = $9, scope_client_id = $10, scope_tag = $11,\n               enabled = $12, updated_at = now()\n           WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Float4",
+        "Int4",
+        "Int4",
+        "Text",
+        "Text",
+        "Uuid",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8950eca4daa4e7b5947b7a7ce6058289fc29930d12b82b3e847d7fd7bc8f3959"
+}

@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE run_results r SET\n                   status = u.status,\n                   exit_code = CASE WHEN u.status = 'running' THEN r.exit_code ELSE u.exit_code END,\n                   started_at = COALESCE(r.started_at, $2),\n                   finished_at = CASE WHEN u.status IN ('succeeded', 'failed') THEN $2::timestamptz ELSE NULL END,\n                   stdout = u.stdout, stderr = u.stderr, truncated = u.truncated\n               FROM UNNEST($3::uuid[], $4::text[], $5::int4[], $6::text[], $7::text[], $8::bool[])\n                    AS u(id, status, exit_code, stdout, stderr, truncated)\n               WHERE r.id = u.id AND r.device_id = $1 AND r.status IN ('queued', 'running')\n               RETURNING r.run_id, r.status AS \"status: RunStatus\", r.exit_code",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "status: RunStatus",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "exit_code",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "UuidArray",
+        "TextArray",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "BoolArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "300e8ebaafdf2b643dec8a55525050a89c4164bb92dda5a16888d6175aa7201e"
+}

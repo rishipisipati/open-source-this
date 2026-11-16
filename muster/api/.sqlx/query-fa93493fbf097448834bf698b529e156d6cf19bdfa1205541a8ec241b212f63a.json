@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM device_patches dp USING rollouts r\n                   WHERE dp.device_id = $1 AND r.id = ANY($2) AND dp.patch_id = r.patch_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fa93493fbf097448834bf698b529e156d6cf19bdfa1205541a8ec241b212f63a"
+}

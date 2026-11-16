@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO alerts (device_id, monitor_id, monitor_name, metric, comparator, threshold,\n                                           breach_count, clear_count, severity, state, last_value, opened_at)\n                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open', $10, $11)\n                       ON CONFLICT DO NOTHING RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Float4",
+        "Int4",
+        "Int4",
+        "Text",
+        "Float4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "85d8e0a0bca19a2d5a1d7f444ec8029c42ea7c5039d698d55f1103755ad0bce9"
+}

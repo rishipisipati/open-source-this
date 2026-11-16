@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, hostname, os AS \"os: Os\", role AS \"role: Role\", disk_free, uptime_seconds\n               FROM devices ORDER BY hostname",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "hostname",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "os: Os",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "role: Role",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "disk_free",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 5,
+        "name": "uptime_seconds",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "55ac7a5e11e8c09374512bc0c5c68e6d1e37897b87d40aa2f7a2ed8e839b3ef7"
+}

@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.device_id, d.hostname, t.ring AS \"ring: Ring\",\n                  COALESCE(NULLIF(t.error, ''), 'Install failed') AS \"error!\",\n                  COALESCE(t.finished_at, now()) AS \"at!\"\n           FROM rollout_targets t JOIN devices d ON d.id = t.device_id\n           WHERE t.rollout_id = $1 AND t.status = 'failed'\n           ORDER BY t.finished_at DESC NULLS LAST LIMIT 200",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "device_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "hostname",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "ring: Ring",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "error!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "at!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "7131e7e264f070ef82dc956a809525b5ac1f38190f7f1e85bab37bc844084d7a"
+}

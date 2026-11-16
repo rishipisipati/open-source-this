@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT state AS \"state: RolloutState\", current_ring AS \"current_ring: Ring\" FROM rollouts WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "state: RolloutState",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "current_ring: Ring",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "954a20588841773d2b314ae245d77a49bf38ed43236d894e46785b606ebddc03"
+}

@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) FILTER (WHERE severity = 'critical') AS \"critical!\",\n                  count(*) FILTER (WHERE severity = 'warning') AS \"warning!\",\n                  count(*) FILTER (WHERE severity = 'info') AS \"info!\",\n                  count(*) AS \"total!\"\n           FROM alerts WHERE state <> 'resolved'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "critical!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "warning!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "info!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "total!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "bb2e3b56a368e5ef112d15d656937ce225f873d1096acce8407eedd2a2a75b4c"
+}

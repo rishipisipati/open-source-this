@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO monitor_state (device_id, monitor_id, consecutive_breaches, consecutive_healthy, updated_at)\n               SELECT $1, u.m, u.b, u.h, $5 FROM UNNEST($2::uuid[], $3::int4[], $4::int4[]) AS u(m, b, h)\n               ON CONFLICT (device_id, monitor_id) DO UPDATE SET\n                   consecutive_breaches = EXCLUDED.consecutive_breaches,\n                   consecutive_healthy = EXCLUDED.consecutive_healthy,\n                   updated_at = EXCLUDED.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "Int4Array",
+        "Int4Array",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3802dd31c6fd0fe3f219fba073f8fdff32956bb6faeccb76f24e1633ef64983c"
+}

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO run_results (run_id, device_id, status, exit_code, stdout, stderr, queued_at, dispatched_at, started_at, finished_at)\n               SELECT $1, d, s, c, o, e, $8, st, st, f\n               FROM UNNEST($2::uuid[], $3::text[], $4::int4[], $5::text[], $6::text[], $7::timestamptz[], $9::timestamptz[])\n                    AS u(d, s, c, o, e, st, f)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "TextArray",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "TimestamptzArray",
+        "Timestamptz",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "316eb591404d95674b2d35c00a554968ac42a85093ca1a0e70e79b4a8e4fe6a2"
+}

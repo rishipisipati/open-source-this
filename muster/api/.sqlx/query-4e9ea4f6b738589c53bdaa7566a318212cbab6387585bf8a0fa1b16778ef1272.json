@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT monitor_id, consecutive_breaches, consecutive_healthy FROM monitor_state WHERE device_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "monitor_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "consecutive_breaches",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "consecutive_healthy",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "4e9ea4f6b738589c53bdaa7566a318212cbab6387585bf8a0fa1b16778ef1272"
+}

@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT rr.rollout_id, rr.ring AS \"ring: Ring\", rr.share_pct, rr.failure_threshold_pct,\n                  rr.state AS \"state: RingState\",\n                  count(t.id) AS \"device_count!\",\n                  count(*) FILTER (WHERE t.status = 'installed') AS \"installed!\",\n                  count(*) FILTER (WHERE t.status = 'failed') AS \"failed!\"\n           FROM rollout_rings rr\n           LEFT JOIN rollout_targets t ON t.rollout_id = rr.rollout_id AND t.ring = rr.ring\n           WHERE rr.rollout_id = ANY($1)\n           GROUP BY rr.rollout_id, rr.ring\n           ORDER BY rr.rollout_id, CASE rr.ring WHEN 'canary' THEN 0 WHEN 'early' THEN 1 ELSE 2 END",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rollout_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "ring: Ring",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "share_pct",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "failure_threshold_pct",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 4,
+        "name": "state: RingState",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "device_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "installed!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "failed!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "4c48fa5ba2e228e436a54505094cef0231499e5032b272499c142bd2b846af83"
+}

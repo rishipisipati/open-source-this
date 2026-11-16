@@ -1,0 +1,106 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id, a.device_id, d.hostname, d.client_id, c.name AS client_name, a.monitor_id, a.monitor_name,\n                  a.metric AS \"metric: Metric\", a.severity AS \"severity: Severity\", a.state AS \"state: AlertState\",\n                  a.opened_at, a.acknowledged_at, a.resolved_at, a.resolved_by AS \"resolved_by: ResolvedBy\", a.last_value\n           FROM alerts a JOIN devices d ON d.id = a.device_id JOIN clients c ON c.id = d.client_id\n           WHERE a.id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "device_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "hostname",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "client_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "client_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "monitor_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "monitor_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "metric: Metric",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "severity: Severity",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "state: AlertState",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "opened_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "acknowledged_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 12,
+        "name": "resolved_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 13,
+        "name": "resolved_by: ResolvedBy",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "last_value",
+        "type_info": "Float4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "1483e50cfb9dfaff8313fc22732f98ce6f601bc7ccedb7fb42c88345663613bd"
+}

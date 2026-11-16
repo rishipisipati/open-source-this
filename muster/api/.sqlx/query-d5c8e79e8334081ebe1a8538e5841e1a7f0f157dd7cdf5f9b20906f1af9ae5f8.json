@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT monitor_id, state AS \"state: AlertState\", resolved_by AS \"resolved_by: ResolvedBy\"\n           FROM alerts WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "monitor_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "state: AlertState",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "resolved_by: ResolvedBy",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "d5c8e79e8334081ebe1a8538e5841e1a7f0f157dd7cdf5f9b20906f1af9ae5f8"
+}

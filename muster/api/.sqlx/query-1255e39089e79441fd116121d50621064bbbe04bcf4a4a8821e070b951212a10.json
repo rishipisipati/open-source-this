@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rollout_targets SET status = 'pending' WHERE rollout_id = $1 AND status = 'queued'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1255e39089e79441fd116121d50621064bbbe04bcf4a4a8821e070b951212a10"
+}

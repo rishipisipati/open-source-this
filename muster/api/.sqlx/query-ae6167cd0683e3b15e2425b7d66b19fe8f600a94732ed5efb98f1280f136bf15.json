@@ -1,0 +1,113 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id, a.device_id, d.hostname, d.client_id, c.name AS client_name, a.monitor_id, a.monitor_name,\n                  a.metric AS \"metric: Metric\", a.severity AS \"severity: Severity\", a.state AS \"state: AlertState\",\n                  a.opened_at, a.acknowledged_at, a.resolved_at, a.resolved_by AS \"resolved_by: ResolvedBy\", a.last_value\n           FROM alerts a JOIN devices d ON d.id = a.device_id JOIN clients c ON c.id = d.client_id\n           WHERE a.state = ANY($1)\n             AND ($2::text[] IS NULL OR a.severity = ANY($2))\n             AND ($3::uuid IS NULL OR d.client_id = $3)\n             AND ($4::text IS NULL OR d.hostname ILIKE $4 ESCAPE '\\' OR a.monitor_name ILIKE $4 ESCAPE '\\')\n             AND ($5::int4 IS NULL\n                  OR (CASE a.severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END) > $5\n                  OR ((CASE a.severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END) = $5\n                      AND (a.opened_at < $6 OR (a.opened_at = $6 AND a.id < $7))))\n           ORDER BY CASE a.severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END, a.opened_at DESC, a.id DESC\n           LIMIT $8",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "device_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "hostname",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "client_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "client_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "monitor_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "monitor_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "metric: Metric",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "severity: Severity",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "state: AlertState",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "opened_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "acknowledged_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 12,
+        "name": "resolved_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 13,
+        "name": "resolved_by: ResolvedBy",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "last_value",
+        "type_info": "Float4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "Uuid",
+        "Text",
+        "Int4",
+        "Timestamptz",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "ae6167cd0683e3b15e2425b7d66b19fe8f600a94732ed5efb98f1280f136bf15"
+}

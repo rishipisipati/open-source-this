@@ -1,0 +1,68 @@
+# Muster: one command demo -> http://localhost:8080 (sign in with the demo admin from .env.example).
+#   cp .env.example .env   # optional; defaults below match .env.example
+#   docker compose up --build
+name: muster
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: muster
+      POSTGRES_USER: muster
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-muster-local-db}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U muster -d muster"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://muster:${POSTGRES_PASSWORD:-muster-local-db}@postgres:5432/muster
+      MUSTER_BIND: 0.0.0.0:8080
+      MUSTER_PUBLIC_ORIGIN: ${MUSTER_PUBLIC_ORIGIN:-http://localhost:8080}
+      MUSTER_COOKIE_SECURE: ${MUSTER_COOKIE_SECURE:-false}
+      # nginx (web) is the only hop in front of the API and replaces X-Forwarded-For.
+      MUSTER_TRUSTED_PROXY_HOPS: "1"
+      MUSTER_SEED: ${MUSTER_SEED:-true}
+      MUSTER_SEED_BACKFILL_HOURS: ${MUSTER_SEED_BACKFILL_HOURS:-24}
+      MUSTER_SIMULATOR: ${MUSTER_SIMULATOR:-on}
+      MUSTER_TICK_SECONDS: ${MUSTER_TICK_SECONDS:-2}
+      MUSTER_CHECKIN_SECONDS: ${MUSTER_CHECKIN_SECONDS:-30}
+      MUSTER_ADMIN_EMAIL: ${MUSTER_ADMIN_EMAIL:-admin@muster.local}
+      MUSTER_ADMIN_PASSWORD: ${MUSTER_ADMIN_PASSWORD:-Muster-Demo-2026!}
+      MUSTER_DEMO_AGENT_TOKEN: ${MUSTER_DEMO_AGENT_TOKEN:-}
+      RUST_LOG: ${RUST_LOG:-info,sqlx=warn,tower_http=info}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/muster-api", "healthcheck"]
+      interval: 10s
+      timeout: 4s
+      start_period: 60s
+      retries: 5
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    ports:
+      - "${MUSTER_WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  pgdata:

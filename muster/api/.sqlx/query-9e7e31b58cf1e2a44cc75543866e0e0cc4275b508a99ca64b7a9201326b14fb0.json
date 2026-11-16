@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT date_bin(make_interval(secs => $2), ts, TIMESTAMPTZ '2000-01-01 00:00:00+00') AS \"ts!\",\n                  max(cpu) AS \"cpu!\", max(mem) AS \"mem!\", min(disk_free) AS \"disk_free!\"\n           FROM samples WHERE device_id = $1 AND ts >= $3\n           GROUP BY 1 ORDER BY 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ts!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "cpu!",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 2,
+        "name": "mem!",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 3,
+        "name": "disk_free!",
+        "type_info": "Float4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "9e7e31b58cf1e2a44cc75543866e0e0cc4275b508a99ca64b7a9201326b14fb0"
+}

@@ -1,0 +1,2500 @@
+openapi: 3.1.0
+info:
+  title: Muster API
+  version: 1.0.0
+  summary: Open-source RMM console API (fleet, alerts, automation, patch rollouts).
+  description: |
+    Contract for the Muster console and agent check-in. All paths live under /api.
+    Browser calls use the `muster_session` cookie; unsafe methods are also checked
+    against the Origin header (403 on mismatch). The agent check-in uses a per-device
+    bearer token. Errors are RFC 9457 `application/problem+json`.
+    Metrics are percent 0-100 with one decimal. Timestamps are RFC 3339 UTC.
+    List endpoints use keyset pagination: pass `next_cursor` back as `cursor`.
+  license:
+    name: AGPL-3.0-or-later
+    identifier: AGPL-3.0-or-later
+servers:
+  - url: /
+    description: Same origin as the console (nginx proxies /api to the API)
+security:
+  - cookieAuth: []
+tags:
+  - name: auth
+    description: Sign-in and session.
+  - name: fleet
+    description: Live fleet snapshot and SSE stream.
+  - name: devices
+    description: Clients, devices and samples.
+  - name: alerts
+    description: Alert inbox and triage.
+  - name: automation
+    description: Monitors, scripts and runs.
+  - name: patches
+    description: Patch catalogue and rollouts.
+  - name: agent
+    description: Agent protocol (simulator uses the same service).
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password
+      description: >-
+        Verifies the argon2id hash, creates a server-side session and sets the
+        `muster_session` cookie (HttpOnly, SameSite=Lax, Path=/). Five failed
+        attempts for an email lock it for 60 seconds (429 with Retry-After).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: admin@muster.local
+              password: muster-demo
+      responses:
+        '200':
+          description: Signed in.
+          headers:
+            Set-Cookie:
+              description: "`muster_session=<token>; HttpOnly; SameSite=Lax; Path=/; Max-Age=43200`"
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+              example:
+                user:
+                  id: 0a6d3e9b-2f7c-4b1e-8a54-7c9e1f3b0d26
+                  email: admin@muster.local
+                  display_name: Demo Admin
+                session_expires_at: '2026-11-15T22:04:11Z'
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Sign out and delete the session
+      responses:
+        '204':
+          description: Session deleted; cookie cleared with Max-Age=0.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current user and session expiry
+      description: Used on app load to decide between Sign-in and Fleet. Slides the session expiry.
+      responses:
+        '200':
+          description: Signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+              example:
+                user:
+                  id: 0a6d3e9b-2f7c-4b1e-8a54-7c9e1f3b0d26
+                  email: admin@muster.local
+                  display_name: Demo Admin
+                session_expires_at: '2026-11-15T22:04:11Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/fleet:
+    get:
+      tags: [fleet]
+      operationId: getFleetSnapshot
+      summary: Full fleet snapshot (all device tiles + summary)
+      description: >-
+        Initial load of the Fleet grid and the polling fallback (every 10 s) when SSE drops.
+        Filters are applied client-side on this payload; `seq` matches the stream's sequence
+        so a client can tell whether a reconnect needs a refetch. Also the source of the
+        sidebar open-alert badge while polling.
+      responses:
+        '200':
+          description: Snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FleetSnapshot'
+              example:
+                seq: 18342
+                generated_at: '2026-11-15T10:04:11Z'
+                sample_interval_seconds: 30
+                summary:
+                  total: 240
+                  online: 214
+                  degraded: 9
+                  offline: 17
+                  open_alerts:
+                    critical: 3
+                    warning: 7
+                    info: 2
+                    total: 12
+                tags:
+                  - front-desk
+                devices:
+                  - id: 7a2c9e14-5b3f-4d8a-a1e6-2f9b0c7d3e52
+                    hostname: HD-FRONTDESK-03
+                    client_id: 3f0b6a8e-2c1d-4a7e-9b51-0d6c2e8f4a11
+                    os: windows
+                    role: workstation
+                    tags:
+                      - front-desk
+                    status: degraded
+                    cpu: 96.2
+                    mem: 71.4
+                    disk_free: 38.0
+                    health: 4
+                    open_alert_count: 1
+                    worst_severity: critical
+                    last_seen: '2026-11-15T10:04:02Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/fleet/stream:
+    get:
+      tags: [fleet]
+      operationId: streamFleet
+      summary: Live event stream (SSE)
+      description: |
+        One `text/event-stream` connection per browser tab, used on every screen.
+        Each message is `event: <type>` plus `data: <JSON StreamEvent>`, and `id: <seq>`.
+        The first message is `hello`. `fleet.delta` is coalesced and sent at most once per
+        simulator tick (~2 s) with only the devices that changed. A `: ping` comment is sent
+        every 15 s. If the client fell behind (broadcast lag) or reconnects with a
+        Last-Event-ID behind the current seq, the server sends `resync`
+        and the client refetches `GET /api/fleet`. There is no replay buffer; the
+        server reads the standard Last-Event-ID request header only to detect a gap.
+      responses:
+        '200':
+          description: Event stream. The schema describes the JSON in each `data:` line.
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/StreamEvent'
+              example:
+                type: fleet.delta
+                seq: 18343
+                ts: '2026-11-15T10:04:13Z'
+                devices:
+                  - id: 7a2c9e14-5b3f-4d8a-a1e6-2f9b0c7d3e52
+                    status: degraded
+                    cpu: 97.1
+                    mem: 71.9
+                    disk_free: 38.0
+                    health: 4
+                    open_alert_count: 1
+                    worst_severity: critical
+                    last_seen: '2026-11-15T10:04:12Z'
+                summary:
+                  total: 240
+                  online: 214
+                  degraded: 9
+                  offline: 17
+                  open_alerts:
+                    critical: 3
+                    warning: 7
+                    info: 2
+                    total: 12
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/clients:
+    get:
+      tags: [devices]
+      operationId: listClients
+      summary: Clients with device tallies
+      description: Feeds client filters (Fleet, Alerts, run device picker) and Fleet section headers.
+      responses:
+        '200':
+          description: All clients (6 seeded; never paginated, small by nature).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Client'
+              example:
+                items:
+                  - id: 3f0b6a8e-2c1d-4a7e-9b51-0d6c2e8f4a11
+                    name: Harbor Dental
+                    slug: harbor-dental
+                    device_count: 41
+                    worst_health: 4
+                    tally:
+                      online: 37
+                      degraded: 2
+                      offline: 2
+                      critical_alerts: 2
+                      open_alerts: 4
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/devices:
+    get:
+      tags: [devices]
+      operationId: listDevices
+      summary: Search and filter devices
+      description: Used by the command palette (q) and the run device picker (client, tag, os, status).
+      parameters:
+        - name: q
+          in: query
+          description: Case-insensitive hostname substring.
+          schema:
+            type: string
+            maxLength: 64
+        - name: client_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/Uuid'
+        - name: os
+          in: query
+          schema:
+            $ref: '#/components/schemas/Os'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/DeviceStatus'
+        - name: tag
+          in: query
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Devices ordered by hostname.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DevicePage'
+              example:
+                items:
+                  - id: 9c4e1f27-8a6b-4c3d-b2f5-6e0a1d8b7c93
+                    hostname: nw-db-01
+                    client_id: 5d2a7f3e-1b9c-4e6a-8d40-7a3f0c9e2b14
+                    os: linux
+                    role: server
+                    tags:
+                      - sql
+                    status: online
+                    cpu: 42.5
+                    mem: 78.0
+                    disk_free: 4.1
+                    health: 4
+                    open_alert_count: 1
+                    worst_severity: critical
+                    last_seen: '2026-11-15T10:04:09Z'
+                next_cursor: null
+                total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/devices/{device_id}:
+    parameters:
+      - $ref: '#/components/parameters/DeviceId'
+    get:
+      tags: [devices]
+      operationId: getDevice
+      summary: Device detail with open alerts, recent runs and pending patches
+      description: One call for the Device page header and sections, and for the Fleet drawer.
+      responses:
+        '200':
+          description: Device detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceDetail'
+              example:
+                id: 7a2c9e14-5b3f-4d8a-a1e6-2f9b0c7d3e52
+                hostname: HD-FRONTDESK-03
+                client_id: 3f0b6a8e-2c1d-4a7e-9b51-0d6c2e8f4a11
+                client_name: Harbor Dental
+                os: windows
+                role: workstation
+                tags:
+                  - front-desk
+                status: degraded
+                cpu: 96.2
+                mem: 71.4
+                disk_free: 38.0
+                health: 4
+                open_alert_count: 1
+                worst_severity: critical
+                last_seen: '2026-11-15T10:04:02Z'
+                agent_version: sim-1.0.0
+                uptime_seconds: 412380
+                open_alerts:
+                  - id: 5b8e2d9f-1a4c-4e7b-9d36-0f2a8c1e6b45
+                    device_id: 7a2c9e14-5b3f-4d8a-a1e6-2f9b0c7d3e52
+                    hostname: HD-FRONTDESK-03
+                    client_id: 3f0b6a8e-2c1d-4a7e-9b51-0d6c2e8f4a11
+                    client_name: Harbor Dental
+                    monitor_id: 1d5f8a3c-7e2b-4f9a-8c61-3b0e9d2a5f74
+                    monitor_name: CPU high
+                    metric: cpu
+                    severity: critical
+                    state: open
+                    opened_at: '2026-11-15T09:58:40Z'
+                    acknowledged_at: null
+                    resolved_at: null
+                    resolved_by: null
+                    last_value: 96.2
+                recent_runs:
+                  - run_id: 6f1c3a8e-4d2b-4b9f-a7e5-8d0c2e1f9b37
+                    script_name: Clear temp files
+                    status: succeeded
+                    exit_code: 0
+                    started_at: '2026-11-15T09:40:00Z'
+                    finished_at: '2026-11-15T09:40:07Z'
+                pending_patches:
+                  - id: 4a9d2f6b-3c8e-4e1a-b5d7-9f0a3c6e2b18
+                    kb: KB5041-3
+                    title: Cumulative security update for Windows 11 24H2
+                    severity: critical
+                    released_at: '2026-11-10T17:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/devices/{device_id}/samples:
+    parameters:
+      - $ref: '#/components/parameters/DeviceId'
+    get:
+      tags: [devices]
+      operationId: getDeviceSamples
+      summary: Bucketed metric samples for charts and sparklines
+      description: >-
+        Server-side bucketing keeps payloads small: cpu and mem are the bucket max,
+        disk_free the bucket min (worst case wins). Empty buckets are omitted; a gap
+        larger than 2 x bucket_seconds means the device was offline. Retention is 24 h.
+        Also returns thresholds of monitors that apply to this device for threshold lines.
+      parameters:
+        - name: window
+          in: query
+          description: Look-back window.
+          schema:
+            type: string
+            enum: [1h, 6h, 24h]
+            default: 24h
+        - name: points
+          in: query
+          description: Target number of buckets (96 for hover sparklines, 288 for charts).
+          schema:
+            type: integer
+            minimum: 12
+            maximum: 720
+            default: 288
+      responses:
+        '200':
+          description: Sample series.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SampleSeries'
+              example:
+                device_id: 7a2c9e14-5b3f-4d8a-a1e6-2f9b0c7d3e52
+                since: '2026-11-14T10:05:00Z'
+                until: '2026-11-15T10:05:00Z'
+                bucket_seconds: 300
+                points:
+                  - ts: '2026-11-15T09:55:00Z'
+                    cpu: 88.4
+                    mem: 70.2
+                    disk_free: 38.1
+                  - ts: '2026-11-15T10:00:00Z'
+                    cpu: 96.9
+                    mem: 71.5
+                    disk_free: 38.0
+                thresholds:
+                  - monitor_id: 1d5f8a3c-7e2b-4f9a-8c61-3b0e9d2a5f74
+                    metric: cpu
+                    comparator: gt
+                    threshold: 90
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/alerts:
+    get:
+      tags: [alerts]
+      operationId: listAlerts
+      summary: Alert inbox
+      description: Sorted by severity (critical first) then opened_at descending.
+      parameters:
+        - name: state
+          in: query
+          description: Repeatable. Default open.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/AlertState'
+        - name: severity
+          in: query
+          description: Repeatable.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/Severity'
+        - name: client_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/Uuid'
+        - name: q
+          in: query
+          description: Hostname or monitor name substring.
+          schema:
+            type: string
+            maxLength: 64
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Alerts page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertPage'
+              example:
+                items:
+                  - id: 5b8e2d9f-1a4c-4e7b-9d36-0f2a8c1e6b45
+                    device_id: 7a2c9e14-5b3f-4d8a-a1e6-2f9b0c7d3e52
+                    hostname: HD-FRONTDESK-03
+                    client_id: 3f0b6a8e-2c1d-4a7e-9b51-0d6c2e8f4a11
+                    client_name: Harbor Dental
+                    monitor_id: 1d5f8a3c-7e2b-4f9a-8c61-3b0e9d2a5f74
+                    monitor_name: CPU high
+                    metric: cpu
+                    severity: critical
+                    state: open
+                    opened_at: '2026-11-15T09:58:40Z'
+                    acknowledged_at: null
+                    resolved_at: null
+                    resolved_by: null
+                    last_value: 96.2
+                next_cursor: null
+                total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/alerts/{alert_id}:
+    parameters:
+      - $ref: '#/components/parameters/AlertId'
+    get:
+      tags: [alerts]
+      operationId: getAlert
+      summary: Alert explanation (rule, evidence, hysteresis, timeline)
+      responses:
+        '200':
+          description: Alert detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertDetail'
+              example:
+                id: 5b8e2d9f-1a4c-4e7b-9d36-0f2a8c1e6b45
+                device_id: 7a2c9e14-5b3f-4d8a-a1e6-2f9b0c7d3e52
+                hostname: HD-FRONTDESK-03
+                client_id: 3f0b6a8e-2c1d-4a7e-9b51-0d6c2e8f4a11
+                client_name: Harbor Dental
+                monitor_id: 1d5f8a3c-7e2b-4f9a-8c61-3b0e9d2a5f74
+                monitor_name: CPU high
+                metric: cpu
+                severity: critical
+                state: open
+                opened_at: '2026-11-15T09:58:40Z'
+                acknowledged_at: null
+                resolved_at: null
+                resolved_by: null
+                last_value: 96.2
+                rule:
+                  metric: cpu
+                  comparator: gt
+                  threshold: 90
+                  breach_count: 3
+                  clear_count: 5
+                  text: CPU above 90% for 3 consecutive samples
+                hysteresis:
+                  breach_count: 3
+                  clear_count: 5
+                  consecutive_healthy: 0
+                  text: Opens after 3 breaches. Auto-resolves after 5 healthy samples. Currently 0 of 5 healthy.
+                evidence:
+                  - ts: '2026-11-15T09:57:40Z'
+                    value: 84.0
+                    breached: false
+                  - ts: '2026-11-15T09:58:10Z'
+                    value: 93.5
+                    breached: true
+                  - ts: '2026-11-15T09:58:40Z'
+                    value: 95.8
+                    breached: true
+                timeline:
+                  - at: '2026-11-15T09:58:40Z'
+                    kind: opened
+                    actor: auto
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/alerts/{alert_id}/ack:
+    parameters:
+      - $ref: '#/components/parameters/AlertId'
+    post:
+      tags: [alerts]
+      operationId: acknowledgeAlert
+      summary: Acknowledge an open alert
+      description: Idempotent for an already acknowledged alert. 409 if resolved.
+      responses:
+        '200':
+          $ref: '#/components/responses/AlertOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/alerts/{alert_id}/resolve:
+    parameters:
+      - $ref: '#/components/parameters/AlertId'
+    post:
+      tags: [alerts]
+      operationId: resolveAlert
+      summary: Resolve an alert manually
+      description: Sets resolved_by=user and resets the monitor's hysteresis counters for this device.
+      responses:
+        '200':
+          $ref: '#/components/responses/AlertOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/alerts/{alert_id}/reopen:
+    parameters:
+      - $ref: '#/components/parameters/AlertId'
+    post:
+      tags: [alerts]
+      operationId: reopenAlert
+      summary: Undo an acknowledge or a manual resolve
+      description: >-
+        Backs the toast "Undo". Returns the alert to open. 409 if the alert was
+        auto-resolved, or if another alert is already open for the same device and monitor.
+      responses:
+        '200':
+          $ref: '#/components/responses/AlertOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/monitors:
+    get:
+      tags: [automation]
+      operationId: listMonitors
+      summary: All monitors
+      description: Includes sample_interval_seconds so the form can say how long N samples take.
+      responses:
+        '200':
+          description: Monitors (small set, not paginated).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, sample_interval_seconds]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Monitor'
+                  sample_interval_seconds:
+                    type: integer
+                    description: Agent check-in interval; one sample per check-in.
+              example:
+                items:
+                  - id: 1d5f8a3c-7e2b-4f9a-8c61-3b0e9d2a5f74
+                    name: CPU high
+                    metric: cpu
+                    comparator: gt
+                    threshold: 90
+                    breach_count: 3
+                    clear_count: 5
+                    severity: critical
+                    scope: all
+                    scope_client_id: null
+                    scope_tag: null
+                    enabled: true
+                    rule_text: CPU above 90% for 3 consecutive samples
+                    updated_at: '2026-11-01T08:00:00Z'
+                sample_interval_seconds: 30
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [automation]
+      operationId: createMonitor
+      summary: Create a monitor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MonitorInput'
+            example:
+              name: Disk nearly full
+              metric: disk_free
+              comparator: lt
+              threshold: 10
+              breach_count: 2
+              clear_count: 5
+              severity: critical
+              scope: tag
+              scope_client_id: null
+              scope_tag: sql
+              enabled: true
+      responses:
+        '201':
+          $ref: '#/components/responses/MonitorOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/monitors/{monitor_id}:
+    parameters:
+      - name: monitor_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Uuid'
+    put:
+      tags: [automation]
+      operationId: updateMonitor
+      summary: Replace a monitor (edit form saves the whole form)
+      description: >-
+        Changing metric, comparator or threshold resets hysteresis counters for this
+        monitor; open alerts stay open and resolve under the new rule.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MonitorInput'
+            example:
+              name: CPU high
+              metric: cpu
+              comparator: gt
+              threshold: 92
+              breach_count: 3
+              clear_count: 5
+              severity: critical
+              scope: all
+              scope_client_id: null
+              scope_tag: null
+              enabled: true
+      responses:
+        '200':
+          $ref: '#/components/responses/MonitorOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/scripts:
+    get:
+      tags: [automation]
+      operationId: listScripts
+      summary: Script library (bodies included)
+      description: The library is small (tens of scripts); bodies are returned so the editor opens instantly.
+      responses:
+        '200':
+          description: Scripts ordered by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Script'
+              example:
+                items:
+                  - id: 2e7a4c1f-9b3d-4a6e-8f52-1c0d7b9e3a86
+                    name: Clear temp files
+                    language: powershell
+                    description: Removes files older than 7 days from user and system temp folders.
+                    body: "Get-ChildItem $env:TEMP -Recurse | Where-Object LastWriteTime -lt (Get-Date).AddDays(-7) | Remove-Item -Force"
+                    updated_at: '2026-11-01T08:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [automation]
+      operationId: createScript
+      summary: Create a script
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScriptInput'
+            example:
+              name: Restart print spooler
+              language: powershell
+              description: Restarts the Spooler service and prints its status.
+              body: "Restart-Service -Name Spooler -Force; Get-Service Spooler"
+      responses:
+        '201':
+          $ref: '#/components/responses/ScriptOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/scripts/{script_id}:
+    parameters:
+      - name: script_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Uuid'
+    put:
+      tags: [automation]
+      operationId: updateScript
+      summary: Replace a script (editor save)
+      description: Runs already started keep the body they were created with.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScriptInput'
+            example:
+              name: Clear temp files
+              language: powershell
+              description: Removes files older than 3 days from user and system temp folders.
+              body: "Get-ChildItem $env:TEMP -Recurse | Where-Object LastWriteTime -lt (Get-Date).AddDays(-3) | Remove-Item -Force"
+      responses:
+        '200':
+          $ref: '#/components/responses/ScriptOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/runs:
+    get:
+      tags: [automation]
+      operationId: listRuns
+      summary: Runs, newest first
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Runs page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunPage'
+              example:
+                items:
+                  - id: 6f1c3a8e-4d2b-4b9f-a7e5-8d0c2e1f9b37
+                    script_id: 2e7a4c1f-9b3d-4a6e-8f52-1c0d7b9e3a86
+                    script_name: Clear temp files
+                    created_by: Demo Admin
+                    created_at: '2026-11-15T09:39:58Z'
+                    target_count: 12
+                    status_counts:
+                      queued: 0
+                      running: 2
+                      succeeded: 9
+                      failed: 1
+                    finished: false
+                next_cursor: null
+                total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [automation]
+      operationId: createRun
+      summary: Run a script on a set of devices
+      description: >-
+        Snapshots the script body, creates one queued result per device and hands each
+        device a job on its next check-in. Offline devices stay queued and fail with
+        "device offline" after 10 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunCreate'
+            example:
+              script_id: 2e7a4c1f-9b3d-4a6e-8f52-1c0d7b9e3a86
+              device_ids:
+                - 7a2c9e14-5b3f-4d8a-a1e6-2f9b0c7d3e52
+      responses:
+        '201':
+          description: Run created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunSummary'
+              example:
+                id: 6f1c3a8e-4d2b-4b9f-a7e5-8d0c2e1f9b37
+                script_id: 2e7a4c1f-9b3d-4a6e-8f52-1c0d7b9e3a86
+                script_name: Clear temp files
+                created_by: Demo Admin
+                created_at: '2026-11-15T09:39:58Z'
+                target_count: 1
+                status_counts:
+                  queued: 1
+                  running: 0
+                  succeeded: 0
+                  failed: 0
+                finished: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/runs/{run_id}:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [automation]
+      operationId: getRun
+      summary: Run with per-device results (no output bodies)
+      responses:
+        '200':
+          description: Run detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunDetail'
+              example:
+                id: 6f1c3a8e-4d2b-4b9f-a7e5-8d0c2e1f9b37
+                script_id: 2e7a4c1f-9b3d-4a6e-8f52-1c0d7b9e3a86
+                script_name: Clear temp files
+                created_by: Demo Admin
+                created_at: '2026-11-15T09:39:58Z'
+                target_count: 1
+                status_counts:
+                  queued: 0
+                  running: 0
+                  succeeded: 0
+                  failed: 1
+                finished: true
+                language: powershell
+                results:
+                  - device_id: 7a2c9e14-5b3f-4d8a-a1e6-2f9b0c7d3e52
+                    hostname: HD-FRONTDESK-03
+                    status: failed
+                    exit_code: 1
+                    started_at: '2026-11-15T09:40:00Z'
+                    finished_at: '2026-11-15T09:40:07Z'
+                    duration_ms: 7012
+                    stderr_tail: "Remove-Item : Access to the path 'C:\\Windows\\Temp\\setup.log' is denied."
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/runs/{run_id}/results/{device_id}:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+      - $ref: '#/components/parameters/DeviceId'
+    get:
+      tags: [automation]
+      operationId: getRunOutput
+      summary: Full stdout and stderr of one device's result
+      description: Output is capped at 64 KiB per stream when stored; `truncated` says so.
+      responses:
+        '200':
+          description: Output.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunOutput'
+              example:
+                run_id: 6f1c3a8e-4d2b-4b9f-a7e5-8d0c2e1f9b37
+                device_id: 7a2c9e14-5b3f-4d8a-a1e6-2f9b0c7d3e52
+                hostname: HD-FRONTDESK-03
+                status: failed
+                exit_code: 1
+                stdout: "Removed 214 files (1.3 GB) from C:\\Users\\frontdesk\\AppData\\Local\\Temp"
+                stderr: "Remove-Item : Access to the path 'C:\\Windows\\Temp\\setup.log' is denied."
+                truncated: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/patches:
+    get:
+      tags: [patches]
+      operationId: listPatches
+      summary: Patch catalogue
+      description: Ordered by severity then released_at descending. Small set (tens), not paginated.
+      responses:
+        '200':
+          description: Patches.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Patch'
+              example:
+                items:
+                  - id: 4a9d2f6b-3c8e-4e1a-b5d7-9f0a3c6e2b18
+                    kb: KB5041-3
+                    title: Cumulative security update for Windows 11 24H2
+                    severity: critical
+                    os: windows
+                    released_at: '2026-11-10T17:00:00Z'
+                    devices_needing: 238
+                    status: available
+                    latest_rollout_id: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/rollouts:
+    get:
+      tags: [patches]
+      operationId: listRollouts
+      summary: Rollouts, newest first
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Rollouts page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RolloutPage'
+              example:
+                items:
+                  - id: 8e3b7c2a-6f1d-4a9c-9e48-2b5f0d7a1c63
+                    patch_id: 4a9d2f6b-3c8e-4e1a-b5d7-9f0a3c6e2b18
+                    patch_kb: KB5041-3
+                    patch_title: Cumulative security update for Windows 11 24H2
+                    state: halted
+                    created_at: '2026-11-14T09:00:00Z'
+                    started_at: '2026-11-14T09:01:00Z'
+                    completed_at: null
+                    halt_count: 1
+                    current_ring: early
+                    halt_reason: "Rollout halted at Early: 4 of 30 devices failed (13.3%), over the 10% limit."
+                    rings:
+                      - ring: canary
+                        share_pct: 5
+                        device_count: 12
+                        installed: 12
+                        failed: 0
+                        pending: 0
+                        failure_threshold_pct: 10
+                        state: completed
+                next_cursor: null
+                total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [patches]
+      operationId: createRollout
+      summary: Approve a patch (creates a draft rollout)
+      description: >-
+        Snapshots the devices needing the patch and assigns them to rings
+        (Canary 5%, Early 25%, Broad rest, at least 1 device in Canary), each with
+        the default 10% failure threshold (edit with PATCH before Start).
+        409 if the patch already has a draft, running, paused or halted rollout.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RolloutCreate'
+            example:
+              patch_id: 4a9d2f6b-3c8e-4e1a-b5d7-9f0a3c6e2b18
+      responses:
+        '201':
+          $ref: '#/components/responses/RolloutOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/rollouts/{rollout_id}:
+    parameters:
+      - $ref: '#/components/parameters/RolloutId'
+    get:
+      tags: [patches]
+      operationId: getRollout
+      summary: Rollout with ring lanes and failed devices
+      responses:
+        '200':
+          $ref: '#/components/responses/RolloutOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [patches]
+      operationId: updateRolloutThresholds
+      summary: Edit per-ring failure thresholds
+      description: Allowed in draft, paused and halted. 409 otherwise.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RolloutThresholds'
+            example:
+              rings:
+                - ring: early
+                  failure_threshold_pct: 15
+      responses:
+        '200':
+          $ref: '#/components/responses/RolloutOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/rollouts/{rollout_id}/start:
+    parameters:
+      - $ref: '#/components/parameters/RolloutId'
+    post:
+      tags: [patches]
+      operationId: startRollout
+      summary: Start a draft rollout (Canary begins)
+      responses:
+        '200':
+          $ref: '#/components/responses/RolloutOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/rollouts/{rollout_id}/pause:
+    parameters:
+      - $ref: '#/components/parameters/RolloutId'
+    post:
+      tags: [patches]
+      operationId: pauseRollout
+      summary: Pause a running rollout (no new installs are dispatched)
+      responses:
+        '200':
+          $ref: '#/components/responses/RolloutOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/rollouts/{rollout_id}/resume:
+    parameters:
+      - $ref: '#/components/parameters/RolloutId'
+    post:
+      tags: [patches]
+      operationId: resumeRollout
+      summary: Resume a paused or halted rollout
+      description: >-
+        From halted, the circuit breaker for the current ring re-baselines: only failures
+        after the resume count toward its threshold. Totals still show all failures.
+      responses:
+        '200':
+          $ref: '#/components/responses/RolloutOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/rollouts/{rollout_id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/RolloutId'
+    post:
+      tags: [patches]
+      operationId: cancelRollout
+      summary: Cancel a draft, paused or halted rollout
+      responses:
+        '200':
+          $ref: '#/components/responses/RolloutOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/agent/checkin:
+    post:
+      tags: [agent]
+      operationId: agentCheckin
+      summary: Agent check-in (metrics in, jobs out)
+      description: |
+        The device is identified by its bearer token (SHA-256 hash stored server-side).
+        One request = one sample. The server, in one transaction: stores the sample,
+        updates the device's latest metrics and status, evaluates monitors with hysteresis,
+        records job results, and returns jobs to run (scripts, patch installs).
+        The built-in simulator calls the same ingest service in-process, not over HTTP.
+        Not cookie-authenticated, so it is exempt from the Origin check.
+      security:
+        - deviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckinRequest'
+            example:
+              agent_version: 1.0.0
+              uptime_seconds: 412380
+              metrics:
+                cpu: 96.2
+                mem: 71.4
+                disk_free: 38.0
+              pending_patches:
+                - KB5041-3
+              results:
+                - job_id: c2f8a1d7-5e3b-4c6a-9f20-4b8d1e7a3c59
+                  status: succeeded
+                  exit_code: 0
+                  stdout: Removed 214 files (1.3 GB)
+                  stderr: ''
+      responses:
+        '200':
+          description: Accepted; jobs to execute.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckinResponse'
+              example:
+                server_time: '2026-11-15T10:04:02Z'
+                next_checkin_seconds: 30
+                jobs:
+                  - job_id: d4a1b7e3-9c2f-4e5a-8b06-3f7d2c1e9a48
+                    kind: patch
+                    patch_kb: KB5041-3
+                    language: null
+                    body: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: muster_session
+      description: Opaque server-side session token. HttpOnly, SameSite=Lax, 12 h sliding expiry.
+    deviceToken:
+      type: http
+      scheme: bearer
+      description: Per-device agent token, issued at enrolment (seeded for simulated devices).
+
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque keyset cursor from a previous page's next_cursor.
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+    DeviceId:
+      name: device_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    AlertId:
+      name: alert_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    RunId:
+      name: run_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    RolloutId:
+      name: rollout_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+
+  responses:
+    AlertOk:
+      description: Updated alert (example shows an acknowledged alert).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AlertSummary'
+          example:
+            id: 5b8e2d9f-1a4c-4e7b-9d36-0f2a8c1e6b45
+            device_id: 7a2c9e14-5b3f-4d8a-a1e6-2f9b0c7d3e52
+            hostname: HD-FRONTDESK-03
+            client_id: 3f0b6a8e-2c1d-4a7e-9b51-0d6c2e8f4a11
+            client_name: Harbor Dental
+            monitor_id: 1d5f8a3c-7e2b-4f9a-8c61-3b0e9d2a5f74
+            monitor_name: CPU high
+            metric: cpu
+            severity: critical
+            state: acknowledged
+            opened_at: '2026-11-15T09:58:40Z'
+            acknowledged_at: '2026-11-15T10:05:02Z'
+            resolved_at: null
+            resolved_by: null
+            last_value: 96.2
+    MonitorOk:
+      description: The saved monitor.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Monitor'
+          example:
+            id: 1d5f8a3c-7e2b-4f9a-8c61-3b0e9d2a5f74
+            name: CPU high
+            metric: cpu
+            comparator: gt
+            threshold: 92
+            breach_count: 3
+            clear_count: 5
+            severity: critical
+            scope: all
+            scope_client_id: null
+            scope_tag: null
+            enabled: true
+            rule_text: CPU above 92% for 3 consecutive samples
+            updated_at: '2026-11-15T10:08:00Z'
+    ScriptOk:
+      description: The saved script.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Script'
+          example:
+            id: 3c8b5d2e-0a4f-4b7c-9d61-2e1f8c0a4b97
+            name: Restart print spooler
+            language: powershell
+            description: Restarts the Spooler service and prints its status.
+            body: "Restart-Service -Name Spooler -Force; Get-Service Spooler"
+            updated_at: '2026-11-15T10:09:00Z'
+    RolloutOk:
+      description: Rollout detail (example is a halted rollout; a new one is draft with all devices pending).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RolloutDetail'
+          example:
+            id: 8e3b7c2a-6f1d-4a9c-9e48-2b5f0d7a1c63
+            patch_id: 4a9d2f6b-3c8e-4e1a-b5d7-9f0a3c6e2b18
+            patch_kb: KB5041-3
+            patch_title: Cumulative security update for Windows 11 24H2
+            state: halted
+            created_at: '2026-11-14T09:00:00Z'
+            started_at: '2026-11-14T09:01:00Z'
+            completed_at: null
+            halt_count: 1
+            current_ring: early
+            halt_reason: "Rollout halted at Early: 4 of 30 devices failed (13.3%), over the 10% limit."
+            rings:
+              - ring: canary
+                share_pct: 5
+                device_count: 12
+                installed: 12
+                failed: 0
+                pending: 0
+                failure_threshold_pct: 10
+                state: completed
+              - ring: early
+                share_pct: 25
+                device_count: 30
+                installed: 22
+                failed: 4
+                pending: 4
+                failure_threshold_pct: 10
+                state: halted
+              - ring: broad
+                share_pct: 70
+                device_count: 196
+                installed: 0
+                failed: 0
+                pending: 196
+                failure_threshold_pct: 10
+                state: waiting
+            failed_devices:
+              - device_id: 7a2c9e14-5b3f-4d8a-a1e6-2f9b0c7d3e52
+                hostname: HD-FRONTDESK-03
+                ring: early
+                error: "Install failed: 0x800f0922 (not enough space in system reserved partition)"
+                at: '2026-11-14T09:31:12Z'
+    Unauthorized:
+      description: No valid session (or device token).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/unauthorized
+            title: Sign in required
+            status: 401
+            code: unauthorized
+            detail: Your session has expired. Sign in again.
+    InvalidCredentials:
+      description: Email and password do not match.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/invalid-credentials
+            title: Invalid credentials
+            status: 401
+            code: invalid_credentials
+            detail: That email and password don't match. Check both and try again.
+    Forbidden:
+      description: Origin header missing or not the console origin (CSRF guard).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/bad-origin
+            title: Request origin not allowed
+            status: 403
+            code: bad_origin
+            detail: This request did not come from the Muster console. Reload the page and try again.
+    NotFound:
+      description: Resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/not-found
+            title: Not found
+            status: 404
+            code: not_found
+            detail: No device with id 7a2c9e14-5b3f-4d8a-a1e6-2f9b0c7d3e52. It may have been removed.
+    Conflict:
+      description: State does not allow this action (or a unique name is taken).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/invalid-state
+            title: Action not allowed in this state
+            status: 409
+            code: invalid_state
+            detail: This rollout is completed, so it can't be paused.
+    ValidationFailed:
+      description: Request body or query failed validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/validation
+            title: Some fields are invalid
+            status: 422
+            code: validation_failed
+            detail: Fix the highlighted fields and save again.
+            errors:
+              - field: threshold
+                message: Enter a number between 0 and 100.
+    TooManyRequests:
+      description: Too many failed sign-ins for this email.
+      headers:
+        Retry-After:
+          description: Seconds until sign-in is allowed again.
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/rate-limited
+            title: Too many attempts
+            status: 429
+            code: rate_limited
+            detail: Too many attempts. Try again in 60 seconds.
+
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details. `code` is the stable machine key; `detail` is user-facing copy.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          enum: [unauthorized, invalid_credentials, bad_origin, not_found, invalid_state, name_taken, validation_failed, rate_limited, internal]
+        detail:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+    Uuid:
+      type: string
+      format: uuid
+    Timestamp:
+      type: string
+      format: date-time
+    NullableTimestamp:
+      type: [string, 'null']
+      format: date-time
+    Pct:
+      type: number
+      minimum: 0
+      maximum: 100
+      description: Percent 0-100, rounded to 1 decimal at ingest.
+    Health:
+      type: integer
+      minimum: 0
+      maximum: 4
+      description: >-
+        Server-computed band from worst of cpu, mem, disk used (100 - disk_free).
+        <60 = 0, 60-75 = 1, 75-85 = 2, 85-93 = 3, >=93 or any open critical alert = 4.
+    Os:
+      type: string
+      enum: [windows, macos, linux]
+    Role:
+      type: string
+      enum: [workstation, server]
+    DeviceStatus:
+      type: string
+      enum: [online, degraded, offline]
+      description: offline = no check-in for 3 intervals; degraded = online with an open warning or critical alert.
+    Severity:
+      type: string
+      enum: [critical, warning, info]
+    AlertState:
+      type: string
+      enum: [open, acknowledged, resolved]
+    Metric:
+      type: string
+      enum: [cpu, mem, disk_free]
+    Comparator:
+      type: string
+      enum: [gt, lt]
+    Ring:
+      type: string
+      enum: [canary, early, broad]
+    RunStatus:
+      type: string
+      enum: [queued, running, succeeded, failed]
+    RolloutState:
+      type: string
+      enum: [draft, running, paused, halted, completed, cancelled]
+
+    User:
+      type: object
+      required: [id, email, display_name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        email:
+          type: string
+          format: email
+        display_name:
+          type: string
+    Me:
+      type: object
+      required: [user, session_expires_at]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        session_expires_at:
+          $ref: '#/components/schemas/Timestamp'
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+
+    FleetSummary:
+      type: object
+      required: [total, online, degraded, offline, open_alerts]
+      properties:
+        total:
+          type: integer
+        online:
+          type: integer
+        degraded:
+          type: integer
+        offline:
+          type: integer
+        open_alerts:
+          type: object
+          description: Counts of alerts in state open or acknowledged.
+          required: [critical, warning, info, total]
+          properties:
+            critical:
+              type: integer
+            warning:
+              type: integer
+            info:
+              type: integer
+            total:
+              type: integer
+    DeviceLive:
+      type: object
+      description: The fields that change at runtime; sent in fleet.delta.
+      required: [id, status, cpu, mem, disk_free, health, open_alert_count, worst_severity, last_seen]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        status:
+          $ref: '#/components/schemas/DeviceStatus'
+        cpu:
+          $ref: '#/components/schemas/Pct'
+        mem:
+          $ref: '#/components/schemas/Pct'
+        disk_free:
+          $ref: '#/components/schemas/Pct'
+        health:
+          $ref: '#/components/schemas/Health'
+        open_alert_count:
+          type: integer
+        worst_severity:
+          description: Highest severity among open/acknowledged alerts; null if none.
+          oneOf:
+            - $ref: '#/components/schemas/Severity'
+            - type: 'null'
+        last_seen:
+          $ref: '#/components/schemas/NullableTimestamp'
+    DeviceTile:
+      description: A device as shown in the grid, lists and pickers.
+      allOf:
+        - $ref: '#/components/schemas/DeviceLive'
+        - type: object
+          required: [hostname, client_id, os, role, tags]
+          properties:
+            hostname:
+              type: string
+            client_id:
+              $ref: '#/components/schemas/Uuid'
+            os:
+              $ref: '#/components/schemas/Os'
+            role:
+              $ref: '#/components/schemas/Role'
+            tags:
+              type: array
+              items:
+                type: string
+    FleetSnapshot:
+      type: object
+      required: [seq, generated_at, sample_interval_seconds, summary, tags, devices]
+      properties:
+        seq:
+          type: integer
+          format: int64
+          description: Stream sequence at the time of the snapshot.
+        generated_at:
+          $ref: '#/components/schemas/Timestamp'
+        sample_interval_seconds:
+          type: integer
+        summary:
+          $ref: '#/components/schemas/FleetSummary'
+        tags:
+          type: array
+          description: All tags in use, for the Tag filter.
+          items:
+            type: string
+        devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeviceTile'
+
+    Client:
+      type: object
+      required: [id, name, slug, device_count, worst_health, tally]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        name:
+          type: string
+        slug:
+          type: string
+        device_count:
+          type: integer
+        worst_health:
+          $ref: '#/components/schemas/Health'
+        tally:
+          type: object
+          required: [online, degraded, offline, critical_alerts, open_alerts]
+          properties:
+            online:
+              type: integer
+            degraded:
+              type: integer
+            offline:
+              type: integer
+            critical_alerts:
+              type: integer
+            open_alerts:
+              type: integer
+
+    DevicePage:
+      type: object
+      required: [items, next_cursor, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeviceTile'
+        next_cursor:
+          type: [string, 'null']
+        total:
+          type: integer
+          description: Total matching the filters (for "Select all 41").
+    DeviceDetail:
+      allOf:
+        - $ref: '#/components/schemas/DeviceTile'
+        - type: object
+          required: [client_name, agent_version, uptime_seconds, open_alerts, recent_runs, pending_patches]
+          properties:
+            client_name:
+              type: string
+            agent_version:
+              type: string
+            uptime_seconds:
+              type: integer
+              format: int64
+            open_alerts:
+              type: array
+              description: Open and acknowledged alerts, severity then age.
+              items:
+                $ref: '#/components/schemas/AlertSummary'
+            recent_runs:
+              type: array
+              description: Last 10 run results on this device.
+              items:
+                $ref: '#/components/schemas/DeviceRunResult'
+            pending_patches:
+              type: array
+              items:
+                $ref: '#/components/schemas/PatchRef'
+    DeviceRunResult:
+      type: object
+      required: [run_id, script_name, status, exit_code, started_at, finished_at]
+      properties:
+        run_id:
+          $ref: '#/components/schemas/Uuid'
+        script_name:
+          type: string
+        status:
+          $ref: '#/components/schemas/RunStatus'
+        exit_code:
+          type: [integer, 'null']
+        started_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        finished_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+    SampleSeries:
+      type: object
+      required: [device_id, since, until, bucket_seconds, points, thresholds]
+      properties:
+        device_id:
+          $ref: '#/components/schemas/Uuid'
+        since:
+          $ref: '#/components/schemas/Timestamp'
+        until:
+          $ref: '#/components/schemas/Timestamp'
+        bucket_seconds:
+          type: integer
+        points:
+          type: array
+          items:
+            type: object
+            required: [ts, cpu, mem, disk_free]
+            properties:
+              ts:
+                $ref: '#/components/schemas/Timestamp'
+              cpu:
+                $ref: '#/components/schemas/Pct'
+              mem:
+                $ref: '#/components/schemas/Pct'
+              disk_free:
+                $ref: '#/components/schemas/Pct'
+        thresholds:
+          type: array
+          items:
+            type: object
+            required: [monitor_id, metric, comparator, threshold]
+            properties:
+              monitor_id:
+                $ref: '#/components/schemas/Uuid'
+              metric:
+                $ref: '#/components/schemas/Metric'
+              comparator:
+                $ref: '#/components/schemas/Comparator'
+              threshold:
+                $ref: '#/components/schemas/Pct'
+
+    AlertSummary:
+      type: object
+      required: [id, device_id, hostname, client_id, client_name, monitor_id, monitor_name, metric, severity, state, opened_at, acknowledged_at, resolved_at, resolved_by, last_value]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        device_id:
+          $ref: '#/components/schemas/Uuid'
+        hostname:
+          type: string
+        client_id:
+          $ref: '#/components/schemas/Uuid'
+        client_name:
+          type: string
+        monitor_id:
+          $ref: '#/components/schemas/Uuid'
+        monitor_name:
+          type: string
+        metric:
+          $ref: '#/components/schemas/Metric'
+        severity:
+          $ref: '#/components/schemas/Severity'
+        state:
+          $ref: '#/components/schemas/AlertState'
+        opened_at:
+          $ref: '#/components/schemas/Timestamp'
+        acknowledged_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        resolved_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        resolved_by:
+          type: [string, 'null']
+          enum: [auto, user, null]
+        last_value:
+          $ref: '#/components/schemas/Pct'
+    AlertPage:
+      type: object
+      required: [items, next_cursor, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertSummary'
+        next_cursor:
+          type: [string, 'null']
+        total:
+          type: integer
+    AlertDetail:
+      allOf:
+        - $ref: '#/components/schemas/AlertSummary'
+        - type: object
+          required: [rule, hysteresis, evidence, timeline]
+          properties:
+            rule:
+              type: object
+              description: The monitor rule as it was when the alert opened.
+              required: [metric, comparator, threshold, breach_count, clear_count, text]
+              properties:
+                metric:
+                  $ref: '#/components/schemas/Metric'
+                comparator:
+                  $ref: '#/components/schemas/Comparator'
+                threshold:
+                  $ref: '#/components/schemas/Pct'
+                breach_count:
+                  type: integer
+                clear_count:
+                  type: integer
+                text:
+                  type: string
+            hysteresis:
+              type: object
+              required: [breach_count, clear_count, consecutive_healthy, text]
+              properties:
+                breach_count:
+                  type: integer
+                clear_count:
+                  type: integer
+                consecutive_healthy:
+                  type: integer
+                  description: Healthy samples in a row since the last breach (live while not resolved).
+                text:
+                  type: string
+            evidence:
+              type: array
+              description: >-
+                Samples copied into the alert at open (up to 10 before plus the N breaches) and
+                the clearing run at auto-resolve. Survives 24 h sample pruning.
+              items:
+                type: object
+                required: [ts, value, breached]
+                properties:
+                  ts:
+                    $ref: '#/components/schemas/Timestamp'
+                  value:
+                    $ref: '#/components/schemas/Pct'
+                  breached:
+                    type: boolean
+            timeline:
+              type: array
+              items:
+                type: object
+                required: [at, kind, actor]
+                properties:
+                  at:
+                    $ref: '#/components/schemas/Timestamp'
+                  kind:
+                    type: string
+                    enum: [opened, acknowledged, reopened, resolved]
+                  actor:
+                    type: string
+                    description: User display name, or "auto".
+
+    MonitorInput:
+      type: object
+      required: [name, metric, comparator, threshold, breach_count, clear_count, severity, scope, scope_client_id, scope_tag, enabled]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        metric:
+          $ref: '#/components/schemas/Metric'
+        comparator:
+          $ref: '#/components/schemas/Comparator'
+        threshold:
+          $ref: '#/components/schemas/Pct'
+        breach_count:
+          type: integer
+          minimum: 1
+          maximum: 60
+        clear_count:
+          type: integer
+          minimum: 1
+          maximum: 60
+        severity:
+          $ref: '#/components/schemas/Severity'
+        scope:
+          type: string
+          enum: [all, client, tag]
+        scope_client_id:
+          description: Required when scope=client, else null.
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        scope_tag:
+          type: [string, 'null']
+          description: Required when scope=tag, else null.
+        enabled:
+          type: boolean
+    Monitor:
+      allOf:
+        - $ref: '#/components/schemas/MonitorInput'
+        - type: object
+          required: [id, rule_text, updated_at]
+          properties:
+            id:
+              $ref: '#/components/schemas/Uuid'
+            rule_text:
+              type: string
+            updated_at:
+              $ref: '#/components/schemas/Timestamp'
+
+    ScriptInput:
+      type: object
+      required: [name, language, description, body]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        language:
+          type: string
+          enum: [powershell, bash]
+        description:
+          type: string
+          maxLength: 280
+        body:
+          type: string
+          minLength: 1
+          maxLength: 65536
+    Script:
+      allOf:
+        - $ref: '#/components/schemas/ScriptInput'
+        - type: object
+          required: [id, updated_at]
+          properties:
+            id:
+              $ref: '#/components/schemas/Uuid'
+            updated_at:
+              $ref: '#/components/schemas/Timestamp'
+
+    RunCreate:
+      type: object
+      required: [script_id, device_ids]
+      properties:
+        script_id:
+          $ref: '#/components/schemas/Uuid'
+        device_ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Uuid'
+    RunSummary:
+      type: object
+      required: [id, script_id, script_name, created_by, created_at, target_count, status_counts, finished]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        script_id:
+          $ref: '#/components/schemas/Uuid'
+        script_name:
+          type: string
+        created_by:
+          type: string
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        target_count:
+          type: integer
+        status_counts:
+          $ref: '#/components/schemas/RunStatusCounts'
+        finished:
+          type: boolean
+          description: True when no result is queued or running.
+    RunStatusCounts:
+      type: object
+      required: [queued, running, succeeded, failed]
+      properties:
+        queued:
+          type: integer
+        running:
+          type: integer
+        succeeded:
+          type: integer
+        failed:
+          type: integer
+    RunPage:
+      type: object
+      required: [items, next_cursor, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RunSummary'
+        next_cursor:
+          type: [string, 'null']
+        total:
+          type: integer
+    RunDetail:
+      allOf:
+        - $ref: '#/components/schemas/RunSummary'
+        - type: object
+          required: [language, results]
+          properties:
+            language:
+              type: string
+              enum: [powershell, bash]
+            results:
+              type: array
+              items:
+                type: object
+                required: [device_id, hostname, status, exit_code, started_at, finished_at, duration_ms]
+                properties:
+                  device_id:
+                    $ref: '#/components/schemas/Uuid'
+                  hostname:
+                    type: string
+                  status:
+                    $ref: '#/components/schemas/RunStatus'
+                  exit_code:
+                    type: [integer, 'null']
+                  started_at:
+                    $ref: '#/components/schemas/NullableTimestamp'
+                  finished_at:
+                    $ref: '#/components/schemas/NullableTimestamp'
+                  duration_ms:
+                    type: [integer, 'null']
+                  stderr_tail:
+                    type: [string, 'null']
+                    description: Last 500 bytes of stderr for failed results.
+    RunOutput:
+      type: object
+      required: [run_id, device_id, hostname, status, exit_code, stdout, stderr, truncated]
+      properties:
+        run_id:
+          $ref: '#/components/schemas/Uuid'
+        device_id:
+          $ref: '#/components/schemas/Uuid'
+        hostname:
+          type: string
+        status:
+          $ref: '#/components/schemas/RunStatus'
+        exit_code:
+          type: [integer, 'null']
+        stdout:
+          type: string
+        stderr:
+          type: string
+        truncated:
+          type: boolean
+
+    PatchSeverity:
+      type: string
+      enum: [critical, important, moderate, low]
+    PatchRef:
+      type: object
+      required: [id, kb, title, severity, released_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        kb:
+          type: string
+          description: Invented KB-style id, e.g. KB5041-3.
+        title:
+          type: string
+        severity:
+          $ref: '#/components/schemas/PatchSeverity'
+        released_at:
+          $ref: '#/components/schemas/Timestamp'
+    Patch:
+      allOf:
+        - $ref: '#/components/schemas/PatchRef'
+        - type: object
+          required: [os, devices_needing, status, latest_rollout_id]
+          properties:
+            os:
+              $ref: '#/components/schemas/Os'
+            devices_needing:
+              type: integer
+            status:
+              type: string
+              enum: [available, in_rollout, deployed]
+              description: in_rollout = a draft, running, paused or halted rollout exists; deployed = no device needs it.
+            latest_rollout_id:
+              oneOf:
+                - $ref: '#/components/schemas/Uuid'
+                - type: 'null'
+    RingProgress:
+      type: object
+      required: [ring, share_pct, device_count, installed, failed, pending, failure_threshold_pct, state]
+      properties:
+        ring:
+          $ref: '#/components/schemas/Ring'
+        share_pct:
+          type: integer
+          description: 5, 25 or 70 (rest).
+        device_count:
+          type: integer
+        installed:
+          type: integer
+        failed:
+          type: integer
+        pending:
+          type: integer
+        failure_threshold_pct:
+          $ref: '#/components/schemas/Pct'
+        state:
+          type: string
+          enum: [waiting, running, completed, halted]
+    Rollout:
+      type: object
+      required: [id, patch_id, patch_kb, patch_title, state, created_at, started_at, completed_at, halt_count, current_ring, halt_reason, rings]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        patch_id:
+          $ref: '#/components/schemas/Uuid'
+        patch_kb:
+          type: string
+        patch_title:
+          type: string
+        state:
+          $ref: '#/components/schemas/RolloutState'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        started_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        completed_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        halt_count:
+          type: integer
+        current_ring:
+          oneOf:
+            - $ref: '#/components/schemas/Ring'
+            - type: 'null'
+        halt_reason:
+          type: [string, 'null']
+        rings:
+          type: array
+          description: Always canary, early, broad in order (example lists may be shortened).
+          items:
+            $ref: '#/components/schemas/RingProgress'
+    RolloutPage:
+      type: object
+      required: [items, next_cursor, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Rollout'
+        next_cursor:
+          type: [string, 'null']
+        total:
+          type: integer
+    RolloutDetail:
+      allOf:
+        - $ref: '#/components/schemas/Rollout'
+        - type: object
+          required: [failed_devices]
+          properties:
+            failed_devices:
+              type: array
+              items:
+                type: object
+                required: [device_id, hostname, ring, error, at]
+                properties:
+                  device_id:
+                    $ref: '#/components/schemas/Uuid'
+                  hostname:
+                    type: string
+                  ring:
+                    $ref: '#/components/schemas/Ring'
+                  error:
+                    type: string
+                  at:
+                    $ref: '#/components/schemas/Timestamp'
+    RolloutCreate:
+      type: object
+      required: [patch_id]
+      properties:
+        patch_id:
+          $ref: '#/components/schemas/Uuid'
+    RolloutThresholds:
+      type: object
+      required: [rings]
+      properties:
+        rings:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            type: object
+            required: [ring, failure_threshold_pct]
+            properties:
+              ring:
+                $ref: '#/components/schemas/Ring'
+              failure_threshold_pct:
+                $ref: '#/components/schemas/Pct'
+
+    CheckinRequest:
+      type: object
+      required: [agent_version, uptime_seconds, metrics, pending_patches, results]
+      properties:
+        agent_version:
+          type: string
+          maxLength: 32
+        uptime_seconds:
+          type: integer
+          format: int64
+          minimum: 0
+        metrics:
+          type: object
+          required: [cpu, mem, disk_free]
+          properties:
+            cpu:
+              $ref: '#/components/schemas/Pct'
+            mem:
+              $ref: '#/components/schemas/Pct'
+            disk_free:
+              $ref: '#/components/schemas/Pct'
+        pending_patches:
+          type: array
+          description: KB ids the device reports as needed; replaces the server's set for this device.
+          maxItems: 200
+          items:
+            type: string
+        results:
+          type: array
+          description: Results for jobs received earlier. A job may report running first, then a final status.
+          maxItems: 50
+          items:
+            type: object
+            required: [job_id, status]
+            properties:
+              job_id:
+                $ref: '#/components/schemas/Uuid'
+              status:
+                type: string
+                enum: [running, succeeded, failed]
+              exit_code:
+                type: [integer, 'null']
+              stdout:
+                type: string
+                description: Truncated server-side to 64 KiB.
+              stderr:
+                type: string
+                description: Truncated server-side to 64 KiB. For patch jobs, the install error.
+    CheckinResponse:
+      type: object
+      required: [server_time, next_checkin_seconds, jobs]
+      properties:
+        server_time:
+          $ref: '#/components/schemas/Timestamp'
+        next_checkin_seconds:
+          type: integer
+        jobs:
+          type: array
+          items:
+            type: object
+            required: [job_id, kind, patch_kb, language, body]
+            properties:
+              job_id:
+                $ref: '#/components/schemas/Uuid'
+              kind:
+                type: string
+                enum: [script, patch]
+              patch_kb:
+                type: [string, 'null']
+                description: Set when kind=patch.
+              language:
+                type: [string, 'null']
+                enum: [powershell, bash, null]
+                description: Set when kind=script.
+              body:
+                type: [string, 'null']
+                description: Script body snapshot, set when kind=script.
+
+    StreamEvent:
+      description: JSON payload of each SSE message; `type` equals the SSE `event:` name.
+      oneOf:
+        - $ref: '#/components/schemas/HelloEvent'
+        - $ref: '#/components/schemas/FleetDeltaEvent'
+        - $ref: '#/components/schemas/AlertEvent'
+        - $ref: '#/components/schemas/RunResultEvent'
+        - $ref: '#/components/schemas/RolloutProgressEvent'
+        - $ref: '#/components/schemas/ResyncEvent'
+      discriminator:
+        propertyName: type
+        mapping:
+          hello: '#/components/schemas/HelloEvent'
+          fleet.delta: '#/components/schemas/FleetDeltaEvent'
+          alert.opened: '#/components/schemas/AlertEvent'
+          alert.updated: '#/components/schemas/AlertEvent'
+          run.result: '#/components/schemas/RunResultEvent'
+          rollout.progress: '#/components/schemas/RolloutProgressEvent'
+          resync: '#/components/schemas/ResyncEvent'
+    HelloEvent:
+      type: object
+      required: [type, seq, server_time, sample_interval_seconds]
+      properties:
+        type:
+          const: hello
+        seq:
+          type: integer
+          format: int64
+        server_time:
+          $ref: '#/components/schemas/Timestamp'
+        sample_interval_seconds:
+          type: integer
+    FleetDeltaEvent:
+      type: object
+      description: Coalesced per tick; only devices whose live fields changed.
+      required: [type, seq, ts, devices, summary]
+      properties:
+        type:
+          const: fleet.delta
+        seq:
+          type: integer
+          format: int64
+        ts:
+          $ref: '#/components/schemas/Timestamp'
+        devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeviceLive'
+        summary:
+          $ref: '#/components/schemas/FleetSummary'
+    AlertEvent:
+      type: object
+      description: alert.opened triggers the tile pulse and the live-region announcement (critical only); alert.updated covers ack, reopen and resolve.
+      required: [type, seq, alert]
+      properties:
+        type:
+          type: string
+          enum: [alert.opened, alert.updated]
+        seq:
+          type: integer
+          format: int64
+        alert:
+          $ref: '#/components/schemas/AlertSummary'
+    RunResultEvent:
+      type: object
+      description: A device result changed status; refetch GET /api/runs/{run_id} if it is on screen.
+      required: [type, seq, run_id, device_id, status, exit_code, status_counts]
+      properties:
+        type:
+          const: run.result
+        seq:
+          type: integer
+          format: int64
+        run_id:
+          $ref: '#/components/schemas/Uuid'
+        device_id:
+          $ref: '#/components/schemas/Uuid'
+        status:
+          $ref: '#/components/schemas/RunStatus'
+        exit_code:
+          type: [integer, 'null']
+        status_counts:
+          $ref: '#/components/schemas/RunStatusCounts'
+    RolloutProgressEvent:
+      type: object
+      description: Sent at most once per ticker pass per rollout when counts or state change.
+      required: [type, seq, rollout]
+      properties:
+        type:
+          const: rollout.progress
+        seq:
+          type: integer
+          format: int64
+        rollout:
+          $ref: '#/components/schemas/Rollout'
+    ResyncEvent:
+      type: object
+      description: Client missed events; refetch GET /api/fleet (and any open detail view).
+      required: [type, seq, reason]
+      properties:
+        type:
+          const: resync
+        seq:
+          type: integer
+          format: int64
+        reason:
+          type: string
+          enum: [lagged, gap]

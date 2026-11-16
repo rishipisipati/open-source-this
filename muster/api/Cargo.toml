@@ -1,0 +1,46 @@
+[package]
+name = "muster-api"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.89"
+license = "AGPL-3.0-or-later"
+description = "Muster: an open-source RMM inspired by MSP fleet consoles (API + fleet simulator)"
+publish = false
+
+[[bin]]
+name = "muster-api"
+path = "src/main.rs"
+
+[dependencies]
+argon2 = { version = "0.5", default-features = false, features = ["alloc", "password-hash", "std"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio", "matched-path", "tracing"] }
+base64 = "0.22"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "macros", "migrate", "uuid", "time"] }
+time = { version = "0.3", features = ["serde-well-known", "formatting", "parsing", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync"] }
+tower-http = { version = "0.6", default-features = false, features = ["trace", "cors"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi", "smallvec", "std"] }
+utoipa = { version = "5", default-features = false, features = ["macros", "uuid", "time"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[dev-dependencies]
+http-body-util = "0.1"
+serde_yaml = "0.9"
+tower = { version = "0.5", default-features = false, features = ["util"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

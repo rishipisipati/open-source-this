@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO devices (id, client_id, hostname, os, role, tags, agent_token_hash, agent_version, uptime_seconds, status)\n           SELECT id, cid, h, o, r, CASE WHEN t = '' THEN '{}'::text[] ELSE string_to_array(t, ',') END, tok, $8, up, 'online'\n           FROM UNNEST($1::uuid[], $2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::bytea[], $9::int8[])\n                AS u(id, cid, h, o, r, t, tok, up)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "ByteaArray",
+        "Text",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "101c8083acf74850c3def578808abf0997a8bb4a04e7d6a726d1d32d16bb3f2f"
+}

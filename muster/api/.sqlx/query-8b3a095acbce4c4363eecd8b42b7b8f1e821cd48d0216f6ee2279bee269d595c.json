@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO rollout_targets (rollout_id, device_id, ring, status, error, dispatched_at, finished_at)\n           SELECT $1, d, r, s, e, f - interval '40 seconds', f\n           FROM UNNEST($2::uuid[], $3::text[], $4::text[], $5::text[], $6::timestamptz[]) AS u(d, r, s, e, f)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8b3a095acbce4c4363eecd8b42b7b8f1e821cd48d0216f6ee2279bee269d595c"
+}
