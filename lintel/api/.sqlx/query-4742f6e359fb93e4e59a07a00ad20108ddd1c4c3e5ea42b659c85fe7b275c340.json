@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO oidc_authorizations (id, app_id, user_id, session_id, status, redirect_uri, scope, state, nonce,\n                                            code_challenge, required_factor, expires_at)\n           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now() + interval '5 minutes')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4742f6e359fb93e4e59a07a00ad20108ddd1c4c3e5ea42b659c85fe7b275c340"
+}

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO users (id, email, display_name, department, country, status, is_admin, password_hash,\n                              totp_enrolled_at, webauthn_enrolled_at, created_at, updated_at)\n           SELECT u.id, u.email, u.name, u.dept, u.country, u.status, u.admin, u.hash, u.totp, u.webauthn, u.created, u.created\n           FROM UNNEST($1::uuid[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::bool[], $8::text[],\n                       $9::timestamptz[], $10::timestamptz[], $11::timestamptz[])\n                AS u(id, email, name, dept, country, status, admin, hash, totp, webauthn, created)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "BoolArray",
+        "TextArray",
+        "TimestamptzArray",
+        "TimestamptzArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bf0039ec64dea0aace59294197b27a05326cc903f2411ce047962571f4b5125f"
+}

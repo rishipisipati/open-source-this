@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.version, v.rules, v.default_action FROM policies p\n           JOIN policy_versions v ON v.policy_id = p.id AND v.version = p.published_version\n           WHERE p.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "rules",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 2,
+        "name": "default_action",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a278ba31ef3ea836fdc9affaf2f3dadf6f5636f6cecea6e911f9645189db3034"
+}

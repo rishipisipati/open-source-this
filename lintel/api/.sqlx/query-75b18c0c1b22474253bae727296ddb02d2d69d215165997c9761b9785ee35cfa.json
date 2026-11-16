@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO audit_events (id, occurred_at, type, action, user_id, app_id, policy_id, policy_version, outcome, reason,\n                                         matched_rule_id, matched_rule_name, context, trace)\n               SELECT e.id, e.at, 'signin', 'signin', e.uid, e.aid, e.pid, e.pver, e.outcome, e.reason, e.rid, e.rname, e.ctx, e.trace\n               FROM UNNEST($1::uuid[], $2::timestamptz[], $3::uuid[], $4::uuid[], $5::uuid[], $6::int4[], $7::text[], $8::text[],\n                           $9::uuid[], $10::text[], $11::jsonb[], $12::jsonb[])\n                    AS e(id, at, uid, aid, pid, pver, outcome, reason, rid, rname, ctx, trace)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TimestamptzArray",
+        "UuidArray",
+        "UuidArray",
+        "UuidArray",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "UuidArray",
+        "TextArray",
+        "JsonbArray",
+        "JsonbArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "75b18c0c1b22474253bae727296ddb02d2d69d215165997c9761b9785ee35cfa"
+}

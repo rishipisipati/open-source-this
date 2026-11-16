@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO app_groups (app_id, group_id) SELECT $1, g FROM UNNEST($2::uuid[]) AS g ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0c709ac3eea98c4f32436ef57aa266630cea6704cd36cc45fb705f618b55fb47"
+}

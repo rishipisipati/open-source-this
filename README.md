@@ -35,6 +35,7 @@ Each project is built in a single automated run:
 | [**Shiftloom**](shiftloom/) | Workforce management for hourly teams | Demand forecast → staffing needs → an auto-scheduler that explains each shift → a drag-and-drop board with live labor-rule checks and a calendar feed for every employee |
 | [**Tranche**](tranche/) | Equity management / cap tables | A dated, append-only ownership ledger you can scrub to any date, a live round modeler and exit waterfall where every number can show its math step by step, exact-fraction engine (Rust + mirrored TS), Postgres |
 | [**Muster**](muster/) | Remote monitoring & management (RMM) for MSP/IT fleets | A live fleet health grid driven by a built-in 240-device simulator, alerts that show the samples and hysteresis behind them, and patch rings with an automatic circuit breaker; Rust + Svelte 5 + Postgres |
+| [Lintel](lintel/) | Workforce identity & sign-on policy consoles | Draft policies preview their impact on the whole directory × every app before publish; every decision (simulator, heatmap, real OIDC sign-in) carries an explainable trace; versioned policy-as-data, self-hosted |
 
 Every project runs the same way:
 

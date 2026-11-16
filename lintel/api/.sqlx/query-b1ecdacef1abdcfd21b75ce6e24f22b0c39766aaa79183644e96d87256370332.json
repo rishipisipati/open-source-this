@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT g.id, g.name, g.description,\n                  (SELECT count(*) FROM memberships m WHERE m.group_id = g.id) AS \"member_count!\",\n                  (SELECT count(*) FROM app_groups ag WHERE ag.group_id = g.id) AS \"app_count!\"\n           FROM groups g ORDER BY lower(g.name), g.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "member_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "app_count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "b1ecdacef1abdcfd21b75ce6e24f22b0c39766aaa79183644e96d87256370332"
+}

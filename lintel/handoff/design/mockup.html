@@ -1,0 +1,153 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lintel Policy Studio mockup</title>
+<style>
+:root {
+  color-scheme: light;
+  /* Stone neutrals (slight warm-green bias) */
+  --c-bg: #f4f4f0;  --c-surface: #fbfbf8;  --c-raised: #ffffff;  --c-sunken: #eaeae4;
+  --c-border: #d6d6cc;  --c-border-strong: #a9a99c;
+  --c-fg: #1c1d19;  --c-muted: #55574d;  --c-faint: #6b6d61;
+  /* Accent: brass */
+  --c-accent: #8a5a0c;  --c-accent-hover: #6f4707;  --c-accent-soft: #f3e6cc;  --c-on-accent: #ffffff;
+  /* Outcomes (heatmap): fg = text/icon, bg = cell fill */
+  --c-allow: #17674a;  --c-allow-bg: #d5ecdf;
+  --c-mfa: #5b3fb0;    --c-mfa-bg: #e3dcf6;
+  --c-deny: #a8201a;   --c-deny-bg: #f6d9d5;
+  --c-changed: #0a5f94; --c-changed-bg: #d3e8f5;
+  /* Status */
+  --c-success: #17674a; --c-success-bg: #d5ecdf;
+  --c-warn: #8a5300;    --c-warn-bg: #f7e5bf;
+  --c-danger: #a8201a;  --c-danger-bg: #f6d9d5;
+  --c-info: #2f4fb8;    --c-info-bg: #dde3f7;
+  --c-focus: #0a5f94;
+  --c-scrim: rgb(28 29 25 / 0.45);
+  --shadow-color: 28 29 25;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark;
+    --c-bg: #121310;  --c-surface: #191a16;  --c-raised: #21221d;  --c-sunken: #0d0e0b;
+    --c-border: #34362e;  --c-border-strong: #5c5f52;
+    --c-fg: #ecece4;  --c-muted: #b0b2a4;  --c-faint: #8f9184;
+    --c-accent: #d9a441;  --c-accent-hover: #e8b95e;  --c-accent-soft: #3a2d14;  --c-on-accent: #1a1405;
+    --c-allow: #5cc79a;  --c-allow-bg: #15342a;
+    --c-mfa: #b9a4f5;    --c-mfa-bg: #2c2350;
+    --c-deny: #ff8f85;   --c-deny-bg: #4a1d1a;
+    --c-changed: #6cc0f2; --c-changed-bg: #12344b;
+    --c-success: #5cc79a; --c-success-bg: #15342a;
+    --c-warn: #e7b24a;    --c-warn-bg: #3d2d0b;
+    --c-danger: #ff8f85;  --c-danger-bg: #4a1d1a;
+    --c-info: #9db0ff;    --c-info-bg: #1f2850;
+    --c-focus: #6cc0f2;
+    --c-scrim: rgb(0 0 0 / 0.6);
+    --shadow-color: 0 0 0;
+  }
+}
+:root[data-theme="dark"] { color-scheme: dark;
+  --c-bg: #121310;  --c-surface: #191a16;  --c-raised: #21221d;  --c-sunken: #0d0e0b;
+  --c-border: #34362e;  --c-border-strong: #5c5f52;
+  --c-fg: #ecece4;  --c-muted: #b0b2a4;  --c-faint: #8f9184;
+  --c-accent: #d9a441;  --c-accent-hover: #e8b95e;  --c-accent-soft: #3a2d14;  --c-on-accent: #1a1405;
+  --c-allow: #5cc79a;  --c-allow-bg: #15342a;
+  --c-mfa: #b9a4f5;    --c-mfa-bg: #2c2350;
+  --c-deny: #ff8f85;   --c-deny-bg: #4a1d1a;
+  --c-changed: #6cc0f2; --c-changed-bg: #12344b;
+  --c-success: #5cc79a; --c-success-bg: #15342a;
+  --c-warn: #e7b24a;    --c-warn-bg: #3d2d0b;
+  --c-danger: #ff8f85;  --c-danger-bg: #4a1d1a;
+  --c-info: #9db0ff;    --c-info-bg: #1f2850;
+  --c-focus: #6cc0f2;
+  --c-scrim: rgb(0 0 0 / 0.6);
+  --shadow-color: 0 0 0;
+}
+:root[data-theme="light"] { color-scheme: light; }
+
+
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:13px/1.25rem "Inter Variable",Inter,ui-sans-serif,system-ui,"Helvetica Neue",Arial,sans-serif;background:var(--c-bg);color:var(--c-fg);display:grid;grid-template-columns:216px 1fr;overflow:hidden}
+code,.mono{font-family:"JetBrains Mono Variable","JetBrains Mono",ui-monospace,Menlo,monospace}
+button{font:inherit;color:inherit}
+aside{background:var(--c-surface);border-right:1px solid var(--c-border);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.logo{display:flex;align-items:center;gap:8px;padding:2px 8px 14px;font:600 19px "Fraunces Variable",Fraunces,Georgia,serif}
+.mark{width:20px;height:20px;position:relative}.mark:before{content:"";position:absolute;left:0;right:0;top:2px;height:3px;background:var(--c-accent)}
+.mark:after{content:"";position:absolute;left:3px;right:3px;top:5px;bottom:0;border-left:2px solid var(--c-fg);border-right:2px solid var(--c-fg)}
+.nav{display:flex;justify-content:space-between;align-items:center;height:34px;padding:0 10px;border-radius:4px;color:var(--c-muted);position:relative}
+.nav kbd{font:10px "JetBrains Mono Variable",ui-monospace,monospace;color:var(--c-faint)}
+.nav.act{background:var(--c-accent-soft);color:var(--c-fg);font-weight:600}.nav.act:before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:2px;background:var(--c-accent)}
+.sp{flex:1}.me{padding:8px 10px;border-top:1px solid var(--c-border);color:var(--c-muted);font-size:12px}.me b{display:block;color:var(--c-fg);font-weight:600}
+main{display:flex;flex-direction:column;min-width:0;height:100%}
+.top{height:48px;border-bottom:1px solid var(--c-border);display:flex;align-items:center;gap:16px;padding:0 20px;background:var(--c-surface)}
+.crumb{color:var(--c-muted)}.crumb b{color:var(--c-fg)}
+.search{margin-left:auto;width:300px;height:30px;border:1px solid var(--c-border-strong);border-radius:4px;background:var(--c-raised);color:var(--c-faint);display:flex;align-items:center;justify-content:space-between;padding:0 10px}
+.bar{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--c-border)}
+h1{font:560 22px/28px "Fraunces Variable",Fraunces,Georgia,serif;margin:0}
+.sub{color:var(--c-muted);font-size:12px}
+.btn{height:32px;padding:0 12px;border-radius:4px;border:1px solid var(--c-border-strong);background:var(--c-raised);font-weight:500}
+.btn.p{background:var(--c-accent);color:var(--c-on-accent);border-color:var(--c-accent);font-weight:600}
+.pill{height:22px;padding:0 8px;border-radius:4px;background:var(--c-warn-bg);color:var(--c-warn);font-size:11px;font-weight:600;display:inline-flex;align-items:center}
+.cols{flex:1;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;padding:16px 20px;min-height:0}
+section{background:var(--c-surface);border:1px solid var(--c-border);border-radius:6px;display:flex;flex-direction:column;min-height:0}
+.right{display:flex;flex-direction:column;gap:16px;min-height:0;min-width:0}
+h2{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--c-muted);font-weight:600}
+.sh{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--c-border)}
+ol{list-style:none;margin:0;padding:10px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.rule{display:flex;align-items:center;gap:10px;background:var(--c-raised);border:1px solid var(--c-border);border-radius:6px;padding:9px 12px 9px 6px}
+.rule.chd{box-shadow:inset 3px 0 0 var(--c-changed)}
+.rule.matched{outline:2px solid var(--c-accent);outline-offset:-1px}
+.grip{color:var(--c-faint);letter-spacing:-2px;width:18px;text-align:center;font-weight:700}
+.n{font:500 11px "JetBrains Mono Variable",ui-monospace,monospace;color:var(--c-faint);width:12px}
+.rb{flex:1;min-width:0}.rt{display:flex;gap:6px;align-items:center}.rn{font-weight:600}
+.cc{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;align-items:center}
+code{font-size:11px;background:var(--c-sunken);border:1px solid var(--c-border);padding:0 6px;border-radius:4px;color:var(--c-muted);line-height:18px}
+.tag{font-style:normal;font-size:10px;font-weight:600;padding:0 6px;border-radius:4px;background:var(--c-changed-bg);color:var(--c-changed);line-height:16px}.tag.m{background:var(--c-accent-soft);color:var(--c-accent)}
+.chip{font-size:11px;font-weight:600;padding:0 8px;line-height:20px;border-radius:4px;white-space:nowrap}
+.chip.deny,.cell.deny{background:var(--c-deny-bg);color:var(--c-deny)}.chip.mfa,.cell.mfa{background:var(--c-mfa-bg);color:var(--c-mfa)}.chip.allow,.cell.allow{background:var(--c-allow-bg);color:var(--c-allow)}
+.sw{width:30px;height:18px;border-radius:9px;background:var(--c-border-strong);position:relative;flex:none}.sw.on{background:var(--c-accent)}.sw:after{content:"";position:absolute;top:2px;left:14px;width:14px;height:14px;border-radius:50%;background:var(--c-raised)}
+.rule.def{border-style:dashed;background:transparent}
+.sim{display:grid;grid-template-columns:1.1fr 1fr;gap:0}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:12px 14px;align-content:start}
+label{font-size:11px;font-weight:600;color:var(--c-muted);display:flex;flex-direction:column;gap:3px}
+.f{height:28px;border:1px solid var(--c-border-strong);background:var(--c-raised);border-radius:4px;padding:0 8px;line-height:26px;color:var(--c-fg);font-weight:400;font-size:12px}
+.res{padding:12px 14px;border-left:1px solid var(--c-border);display:flex;flex-direction:column;gap:8px}
+.big{font-size:15px;line-height:30px;padding:0 12px;align-self:flex-start}
+.tr{font:11px/17px "JetBrains Mono Variable",ui-monospace,monospace;margin:0;padding:0;display:flex;flex-direction:column;gap:1px;list-style:none;overflow:visible}
+.tr li{padding:1px 6px;border-radius:3px;color:var(--c-muted)}.tr .ok{color:var(--c-allow)}.tr .no{color:var(--c-deny)}.tr .hit{background:var(--c-accent-soft);color:var(--c-fg);font-weight:600}
+.cnt{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+.hm{padding:8px 14px 10px;display:grid;grid-template-columns:104px repeat(10,minmax(0,1fr));gap:3px;align-items:center;flex:1;min-height:0}
+.ch-h{height:64px;position:relative}.ch-h span{position:absolute;left:6px;bottom:2px;transform-origin:left bottom;transform:rotate(-45deg);white-space:nowrap;font-size:10.5px;color:var(--c-muted)}
+.rl{display:flex;justify-content:space-between;font-size:11.5px;font-weight:500;padding-right:6px}.rl i{font-style:normal;color:var(--c-faint);font-size:10.5px}
+.cell{height:25px;border:0;border-radius:3px;font-size:11px;font-weight:700;position:relative;cursor:pointer;padding:0}
+.cell.ch{box-shadow:0 0 0 2px var(--c-surface),0 0 0 4px var(--c-changed)}.cell.ch:after{content:"";position:absolute;top:-2px;right:-2px;width:6px;height:6px;border-radius:50%;background:var(--c-changed);border:1px solid var(--c-surface)}
+.leg{display:flex;gap:14px;padding:6px 14px 10px;color:var(--c-muted);font-size:11px;align-items:center}.leg .chip{line-height:16px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;box-shadow:0 0 0 1.5px var(--c-changed);margin-right:4px;vertical-align:-1px}
+</style></head><body>
+<aside><div class="logo"><span class="mark"></span>Lintel</div>
+<div class="nav">Overview<kbd>g o</kbd></div><div class="nav">People<kbd>g p</kbd></div><div class="nav">Groups<kbd>g g</kbd></div><div class="nav">Apps<kbd>g a</kbd></div><div class="nav act">Policies<kbd>g l</kbd></div>
+<div class="sp"></div><div class="me"><b>Priya Natarajan</b>Admin · Theme: System</div></aside>
+<main>
+<div class="top"><span class="crumb">Policies / <b>Workforce sign-on</b></span><div class="search"><span>Search or jump to…</span><kbd class="mono" style="font-size:10px">Ctrl K</kbd></div></div>
+<div class="bar"><div><h1>Workforce sign-on</h1><div class="sub">Draft based on v14 · Saved just now · applies to 10 apps</div></div><span class="pill">3 changes</span><span style="margin-left:auto" class="sub">History</span><button class="btn">Discard draft</button><button class="btn p">Publish…</button></div>
+<div class="cols">
+<section aria-labelledby="rl"><div class="sh"><h2 id="rl">Rules · priority order</h2><span class="sub" style="margin-left:auto">Alt+↑/↓ to reorder</span><button class="btn" style="height:26px;padding:0 10px">Add rule</button></div>
+<ol aria-label="Rules, in priority order"><li class="rule chd" tabindex="0"><span class="grip" aria-hidden="true">⋮⋮</span><b class="n">1</b>
+<div class="rb"><div class="rt"><span class="rn">Contractors outside VPN</span></div><div class="cc"><code>group = Contractors</code><code>zone ≠ VPN</code><em class="tag">Moved</em></div></div>
+<span class="chip deny">⊘ Deny</span><span class="sw on" role="switch" aria-checked="true" aria-label="Enabled"></span></li><li class="rule chd" tabindex="0"><span class="grip" aria-hidden="true">⋮⋮</span><b class="n">2</b>
+<div class="rb"><div class="rt"><span class="rn">Block high-risk sign-ins</span></div><div class="cc"><code>risk >= high</code><em class="tag">New</em></div></div>
+<span class="chip deny">⊘ Deny</span><span class="sw on" role="switch" aria-checked="true" aria-label="Enabled"></span></li><li class="rule chd matched" tabindex="0"><span class="grip" aria-hidden="true">⋮⋮</span><b class="n">3</b>
+<div class="rb"><div class="rt"><span class="rn">Engineering on Data Warehouse</span></div><div class="cc"><code>group = Engineering</code><code>app = Data Warehouse</code><em class="tag">Edited</em><em class="tag m">Matched</em></div></div>
+<span class="chip mfa">◆ MFA · webauthn every sign-in</span><span class="sw on" role="switch" aria-checked="true" aria-label="Enabled"></span></li><li class="rule chd" tabindex="0"><span class="grip" aria-hidden="true">⋮⋮</span><b class="n">4</b>
+<div class="rb"><div class="rt"><span class="rn">Finance on Payroll</span></div><div class="cc"><code>group = Finance</code><code>app = Payroll</code><em class="tag">Edited</em></div></div>
+<span class="chip mfa">◆ MFA · totp every 8 hours</span><span class="sw on" role="switch" aria-checked="true" aria-label="Enabled"></span></li><li class="rule" tabindex="0"><span class="grip" aria-hidden="true">⋮⋮</span><b class="n">5</b>
+<div class="rb"><div class="rt"><span class="rn">Office HQ trusted</span></div><div class="cc"><code>zone = Office HQ</code><code>device in [macOS, Windows]</code></div></div>
+<span class="chip allow">✓ Allow</span><span class="sw on" role="switch" aria-checked="true" aria-label="Enabled"></span></li><li class="rule" tabindex="0"><span class="grip" aria-hidden="true">⋮⋮</span><b class="n">6</b>
+<div class="rb"><div class="rt"><span class="rn">Anyone abroad</span></div><div class="cc"><code>country ∉ [DE, FR, US]</code></div></div>
+<span class="chip mfa">◆ MFA · any factor every sign-in</span><span class="sw on" role="switch" aria-checked="true" aria-label="Enabled"></span></li>
+<li class="rule def"><span class="grip" style="opacity:.3">⋮⋮</span><b class="n">7</b><div class="rb"><div class="rt"><span class="rn">Default rule</span></div><div class="sub">Applies when no rule above matches</div></div><span class="chip deny">⊘ Deny</span></li></ol></section>
+<div class="right">
+<section aria-labelledby="sm"><div class="sh"><h2 id="sm">Simulator</h2><span class="sub" style="margin-left:auto">Live · 150 ms</span></div>
+<div class="sim"><div class="form"><label>User<span class="f">Dana Okafor</span></label><label>App<span class="f">Data Warehouse</span></label><label>Network zone<span class="f">VPN</span></label><label>Country<span class="f">Germany</span></label><label>Device<span class="f">macOS</span></label><label>Risk<span class="f">Low</span></label></div>
+<div class="res" aria-live="polite"><div style="display:flex;gap:8px;align-items:center"><span class="chip mfa big">◆ MFA · webauthn</span><span class="sub">was Allow in v14</span></div>
+<ol class="tr" aria-label="Decision trace"><li><span class="no">✗</span> 1 Contractors outside VPN · group = Contractors failed</li><li><span class="no">✗</span> 2 Block high-risk · risk >= high failed</li><li class="hit"><span class="ok">✓</span> 3 Engineering on Data Warehouse · matched</li><li style="color:var(--c-faint)">Remaining rules not evaluated</li></ol></div></div></section>
+<section aria-labelledby="im" style="flex:1"><div class="sh"><h2 id="im">Impact vs v14</h2><div class="cnt" aria-live="polite"><span class="chip deny">+12 newly denied</span><span class="chip mfa">+7 newly MFA</span><span class="chip allow">−30 MFA</span><span class="chip" style="background:var(--c-sunken);color:var(--c-muted)">10 cells changed</span></div></div>
+<div class="hm" role="grid" aria-label="Impact by group and app"><div></div><div class="ch-h"><span>Payroll</span></div><div class="ch-h"><span>Code Hosting</span></div><div class="ch-h"><span>CRM</span></div><div class="ch-h"><span>Wiki</span></div><div class="ch-h"><span>Design Tool</span></div><div class="ch-h"><span>Data Warehouse</span></div><div class="ch-h"><span>Ticketing</span></div><div class="ch-h"><span>Expenses</span></div><div class="ch-h"><span>Status Page</span></div><div class="ch-h"><span>Admin Tools</span></div><div class="rl" role="rowheader"><span>Engineering</span><i>24</i></div><button class="cell allow" aria-label="Engineering, Payroll: Allow">✓</button><button class="cell allow" aria-label="Engineering, Code Hosting: Allow">✓</button><button class="cell allow" aria-label="Engineering, CRM: Allow">✓</button><button class="cell allow" aria-label="Engineering, Wiki: Allow">✓</button><button class="cell allow" aria-label="Engineering, Design Tool: Allow">✓</button><button class="cell mfa ch" aria-label="Engineering, Data Warehouse: MFA, changed">◆</button><button class="cell allow" aria-label="Engineering, Ticketing: Allow">✓</button><button class="cell allow" aria-label="Engineering, Expenses: Allow">✓</button><button class="cell allow" aria-label="Engineering, Status Page: Allow">✓</button><button class="cell mfa" aria-label="Engineering, Admin Tools: MFA">◆</button><div class="rl" role="rowheader"><span>Contractors</span><i>14</i></div><button class="cell deny" aria-label="Contractors, Payroll: Deny">⊘</button><button class="cell deny ch" aria-label="Contractors, Code Hosting: Deny, changed">⊘</button><button class="cell deny ch" aria-label="Contractors, CRM: Deny, changed">⊘</button><button class="cell deny ch" aria-label="Contractors, Wiki: Deny, changed">⊘</button><button class="cell mfa" aria-label="Contractors, Design Tool: MFA">◆</button><button class="cell deny" aria-label="Contractors, Data Warehouse: Deny">⊘</button><button class="cell deny ch" aria-label="Contractors, Ticketing: Deny, changed">⊘</button><button class="cell deny" aria-label="Contractors, Expenses: Deny">⊘</button><button class="cell mfa" aria-label="Contractors, Status Page: MFA">◆</button><button class="cell deny" aria-label="Contractors, Admin Tools: Deny">⊘</button><div class="rl" role="rowheader"><span>Finance</span><i>12</i></div><button class="cell mfa ch" aria-label="Finance, Payroll: MFA, changed">◆</button><button class="cell allow" aria-label="Finance, Code Hosting: Allow">✓</button><button class="cell allow" aria-label="Finance, CRM: Allow">✓</button><button class="cell allow" aria-label="Finance, Wiki: Allow">✓</button><button class="cell allow" aria-label="Finance, Design Tool: Allow">✓</button><button class="cell allow" aria-label="Finance, Data Warehouse: Allow">✓</button><button class="cell allow" aria-label="Finance, Ticketing: Allow">✓</button><button class="cell mfa ch" aria-label="Finance, Expenses: MFA, changed">◆</button><button class="cell allow" aria-label="Finance, Status Page: Allow">✓</button><button class="cell allow" aria-label="Finance, Admin Tools: Allow">✓</button><div class="rl" role="rowheader"><span>Sales</span><i>18</i></div><button class="cell deny" aria-label="Sales, Payroll: Deny">⊘</button><button class="cell deny" aria-label="Sales, Code Hosting: Deny">⊘</button><button class="cell allow" aria-label="Sales, CRM: Allow">✓</button><button class="cell allow" aria-label="Sales, Wiki: Allow">✓</button><button class="cell allow" aria-label="Sales, Design Tool: Allow">✓</button><button class="cell allow" aria-label="Sales, Data Warehouse: Allow">✓</button><button class="cell allow" aria-label="Sales, Ticketing: Allow">✓</button><button class="cell allow" aria-label="Sales, Expenses: Allow">✓</button><button class="cell allow ch" aria-label="Sales, Status Page: Allow, changed">✓</button><button class="cell deny" aria-label="Sales, Admin Tools: Deny">⊘</button><div class="rl" role="rowheader"><span>Support</span><i>16</i></div><button class="cell deny" aria-label="Support, Payroll: Deny">⊘</button><button class="cell deny" aria-label="Support, Code Hosting: Deny">⊘</button><button class="cell allow" aria-label="Support, CRM: Allow">✓</button><button class="cell allow ch" aria-label="Support, Wiki: Allow, changed">✓</button><button class="cell allow" aria-label="Support, Design Tool: Allow">✓</button><button class="cell allow" aria-label="Support, Data Warehouse: Allow">✓</button><button class="cell allow" aria-label="Support, Ticketing: Allow">✓</button><button class="cell allow" aria-label="Support, Expenses: Allow">✓</button><button class="cell allow" aria-label="Support, Status Page: Allow">✓</button><button class="cell deny" aria-label="Support, Admin Tools: Deny">⊘</button><div class="rl" role="rowheader"><span>People Ops</span><i>8</i></div><button class="cell mfa" aria-label="People Ops, Payroll: MFA">◆</button><button class="cell allow" aria-label="People Ops, Code Hosting: Allow">✓</button><button class="cell allow" aria-label="People Ops, CRM: Allow">✓</button><button class="cell allow" aria-label="People Ops, Wiki: Allow">✓</button><button class="cell allow" aria-label="People Ops, Design Tool: Allow">✓</button><button class="cell allow" aria-label="People Ops, Data Warehouse: Allow">✓</button><button class="cell allow" aria-label="People Ops, Ticketing: Allow">✓</button><button class="cell mfa" aria-label="People Ops, Expenses: MFA">◆</button><button class="cell allow" aria-label="People Ops, Status Page: Allow">✓</button><button class="cell allow" aria-label="People Ops, Admin Tools: Allow">✓</button><div class="rl" role="rowheader"><span>Design</span><i>10</i></div><button class="cell deny" aria-label="Design, Payroll: Deny">⊘</button><button class="cell allow" aria-label="Design, Code Hosting: Allow">✓</button><button class="cell allow" aria-label="Design, CRM: Allow">✓</button><button class="cell allow ch" aria-label="Design, Wiki: Allow, changed">✓</button><button class="cell allow" aria-label="Design, Design Tool: Allow">✓</button><button class="cell allow" aria-label="Design, Data Warehouse: Allow">✓</button><button class="cell allow" aria-label="Design, Ticketing: Allow">✓</button><button class="cell allow" aria-label="Design, Expenses: Allow">✓</button><button class="cell allow" aria-label="Design, Status Page: Allow">✓</button><button class="cell deny" aria-label="Design, Admin Tools: Deny">⊘</button><div class="rl" role="rowheader"><span>Executives</span><i>6</i></div><button class="cell mfa" aria-label="Executives, Payroll: MFA">◆</button><button class="cell allow" aria-label="Executives, Code Hosting: Allow">✓</button><button class="cell allow" aria-label="Executives, CRM: Allow">✓</button><button class="cell allow" aria-label="Executives, Wiki: Allow">✓</button><button class="cell allow" aria-label="Executives, Design Tool: Allow">✓</button><button class="cell allow" aria-label="Executives, Data Warehouse: Allow">✓</button><button class="cell allow" aria-label="Executives, Ticketing: Allow">✓</button><button class="cell allow" aria-label="Executives, Expenses: Allow">✓</button><button class="cell allow" aria-label="Executives, Status Page: Allow">✓</button><button class="cell allow" aria-label="Executives, Admin Tools: Allow">✓</button></div>
+<div class="leg"><span class="chip allow">✓ Allow</span><span class="chip mfa">◆ MFA</span><span class="chip deny">⊘ Deny</span><span><i class="dot"></i>Changed vs published</span><span style="margin-left:auto">Evaluated 120 people × 10 apps in 0.4 s</span></div></section>
+</div></div></main></body></html>

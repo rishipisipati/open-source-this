@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE apps SET display_name = COALESCE($2, display_name), redirect_uris = COALESCE($3, redirect_uris),\n                  policy_id = COALESCE($4, policy_id), updated_at = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "TextArray",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "103408c876de4b313c6193544c21147c0ff155376b9820ade9f05ba9a47f6e9e"
+}

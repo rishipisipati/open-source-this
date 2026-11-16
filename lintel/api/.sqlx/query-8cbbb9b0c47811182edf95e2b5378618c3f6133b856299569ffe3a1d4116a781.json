@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO network_zones (id, name, cidrs, is_default) VALUES ($1, 'Office HQ', $2, false), ($3, 'VPN', $4, false), ($5, 'Anywhere', '{}', true)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "CidrArray",
+        "Uuid",
+        "CidrArray",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8cbbb9b0c47811182edf95e2b5378618c3f6133b856299569ffe3a1d4116a781"
+}

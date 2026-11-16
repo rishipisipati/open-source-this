@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id, a.display_name FROM app_groups ag JOIN apps a ON a.id = ag.app_id WHERE ag.group_id = $1 ORDER BY lower(a.display_name)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "display_name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "294149160b1f34ba7c620b80f1bac68c9362856ba53b252f9e1ddc345a651afc"
+}

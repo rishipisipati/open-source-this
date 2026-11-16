@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT h.hour_start AS \"hour_start!\",\n                  count(e.id) FILTER (WHERE e.outcome = 'allow') AS \"allow!\",\n                  count(e.id) FILTER (WHERE e.outcome = 'mfa') AS \"mfa!\",\n                  count(e.id) FILTER (WHERE e.outcome = 'deny') AS \"deny!\"\n           FROM generate_series(date_trunc('hour', now()) - interval '23 hours', date_trunc('hour', now()), interval '1 hour') AS h(hour_start)\n           LEFT JOIN audit_events e ON e.type = 'signin' AND e.occurred_at >= h.hour_start AND e.occurred_at < h.hour_start + interval '1 hour'\n           GROUP BY h.hour_start ORDER BY h.hour_start",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "hour_start!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "allow!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "mfa!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "deny!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "fe8ee58d99334fde33baab099fc20031a0885405afc38b7cf9faff66bd067818"
+}

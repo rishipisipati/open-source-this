@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO audit_events (id, type, action, user_id, app_id, policy_id, policy_version, outcome, reason,\n                                     matched_rule_id, matched_rule_name, context, trace)\n           VALUES ($1, 'signin', 'signin', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int4",
+        "Text",
+        "Text",
+        "Uuid",
+        "Text",
+        "Jsonb",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cf5ea33e1ef8af0e3c6a7be92d40f4acf0c285eaf231bba92f5bedb446ad5824"
+}

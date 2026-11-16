@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, name, cidrs AS \"cidrs: Vec<sqlx::types::ipnetwork::IpNetwork>\", is_default FROM network_zones",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "cidrs: Vec<sqlx::types::ipnetwork::IpNetwork>",
+        "type_info": "CidrArray"
+      },
+      {
+        "ordinal": 3,
+        "name": "is_default",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "00f187eaef5147352e1059752d1ae6894fef65d1a23f769db07bb709cce169eb"
+}

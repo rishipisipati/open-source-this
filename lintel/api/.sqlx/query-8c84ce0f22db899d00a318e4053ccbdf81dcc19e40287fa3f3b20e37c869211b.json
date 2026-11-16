@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT revision, rules, default_action FROM policy_drafts WHERE policy_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "revision",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "rules",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 2,
+        "name": "default_action",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "8c84ce0f22db899d00a318e4053ccbdf81dcc19e40287fa3f3b20e37c869211b"
+}

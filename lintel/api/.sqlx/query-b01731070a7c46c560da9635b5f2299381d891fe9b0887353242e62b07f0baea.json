@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE users u SET last_signin_at = x.m\n           FROM (SELECT user_id, max(occurred_at) AS m FROM audit_events WHERE type = 'signin' GROUP BY user_id) x\n           WHERE u.id = x.user_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "b01731070a7c46c560da9635b5f2299381d891fe9b0887353242e62b07f0baea"
+}

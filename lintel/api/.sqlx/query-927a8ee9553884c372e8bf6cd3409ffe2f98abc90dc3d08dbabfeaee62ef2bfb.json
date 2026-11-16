@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT rules, default_action FROM policy_versions WHERE policy_id = $1 AND version = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rules",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 1,
+        "name": "default_action",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "927a8ee9553884c372e8bf6cd3409ffe2f98abc90dc3d08dbabfeaee62ef2bfb"
+}

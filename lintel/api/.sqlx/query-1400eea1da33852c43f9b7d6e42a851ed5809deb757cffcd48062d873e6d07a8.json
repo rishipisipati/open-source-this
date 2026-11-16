@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM app_groups WHERE group_id = $1 AND NOT (app_id = ANY($2))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1400eea1da33852c43f9b7d6e42a851ed5809deb757cffcd48062d873e6d07a8"
+}

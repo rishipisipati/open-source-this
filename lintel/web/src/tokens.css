@@ -1,0 +1,121 @@
+/*
+ * Lintel design tokens (Tailwind 4). Import once from app.css: @import "tailwindcss"; @import "./tokens.css";
+ * npm packages for fonts (import the CSS in main.ts, not here):
+ *   @fontsource-variable/inter            (UI text, family "Inter Variable")
+ *   @fontsource-variable/jetbrains-mono   (ids, traces, code, family "JetBrains Mono Variable")
+ *   @fontsource-variable/fraunces         (display headings only, family "Fraunces Variable")
+ * Themes: default follows OS; <html data-theme="dark|light"> forces one.
+ * Raw vars (--c-*) hold per-theme values; @theme inline exposes them as Tailwind utilities (bg-surface, text-muted, ...).
+ */
+:root {
+  color-scheme: light;
+  /* Stone neutrals (slight warm-green bias) */
+  --c-bg: #f4f4f0;  --c-surface: #fbfbf8;  --c-raised: #ffffff;  --c-sunken: #eaeae4;
+  --c-border: #d6d6cc;  --c-border-strong: #a9a99c;
+  --c-fg: #1c1d19;  --c-muted: #55574d;  --c-faint: #6b6d61;
+  /* Accent: brass */
+  --c-accent: #8a5a0c;  --c-accent-hover: #6f4707;  --c-accent-soft: #f3e6cc;  --c-on-accent: #ffffff;
+  /* Outcomes (heatmap): fg = text/icon, bg = cell fill */
+  --c-allow: #17674a;  --c-allow-bg: #d5ecdf;
+  --c-mfa: #5b3fb0;    --c-mfa-bg: #e3dcf6;
+  --c-deny: #a8201a;   --c-deny-bg: #f6d9d5;
+  --c-changed: #0a5f94; --c-changed-bg: #d3e8f5;
+  /* Status */
+  --c-success: #17674a; --c-success-bg: #d5ecdf;
+  --c-warn: #8a5300;    --c-warn-bg: #f7e5bf;
+  --c-danger: #a8201a;  --c-danger-bg: #f6d9d5;
+  --c-info: #2f4fb8;    --c-info-bg: #dde3f7;
+  --c-focus: #0a5f94;
+  --c-scrim: rgb(28 29 25 / 0.45);
+  --shadow-color: 28 29 25;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark;
+    --c-bg: #121310;  --c-surface: #191a16;  --c-raised: #21221d;  --c-sunken: #0d0e0b;
+    --c-border: #34362e;  --c-border-strong: #5c5f52;
+    --c-fg: #ecece4;  --c-muted: #b0b2a4;  --c-faint: #8f9184;
+    --c-accent: #d9a441;  --c-accent-hover: #e8b95e;  --c-accent-soft: #3a2d14;  --c-on-accent: #1a1405;
+    --c-allow: #5cc79a;  --c-allow-bg: #15342a;
+    --c-mfa: #b9a4f5;    --c-mfa-bg: #2c2350;
+    --c-deny: #ff8f85;   --c-deny-bg: #4a1d1a;
+    --c-changed: #6cc0f2; --c-changed-bg: #12344b;
+    --c-success: #5cc79a; --c-success-bg: #15342a;
+    --c-warn: #e7b24a;    --c-warn-bg: #3d2d0b;
+    --c-danger: #ff8f85;  --c-danger-bg: #4a1d1a;
+    --c-info: #9db0ff;    --c-info-bg: #1f2850;
+    --c-focus: #6cc0f2;
+    --c-scrim: rgb(0 0 0 / 0.6);
+    --shadow-color: 0 0 0;
+  }
+}
+:root[data-theme="dark"] { color-scheme: dark;
+  --c-bg: #121310;  --c-surface: #191a16;  --c-raised: #21221d;  --c-sunken: #0d0e0b;
+  --c-border: #34362e;  --c-border-strong: #5c5f52;
+  --c-fg: #ecece4;  --c-muted: #b0b2a4;  --c-faint: #8f9184;
+  --c-accent: #d9a441;  --c-accent-hover: #e8b95e;  --c-accent-soft: #3a2d14;  --c-on-accent: #1a1405;
+  --c-allow: #5cc79a;  --c-allow-bg: #15342a;
+  --c-mfa: #b9a4f5;    --c-mfa-bg: #2c2350;
+  --c-deny: #ff8f85;   --c-deny-bg: #4a1d1a;
+  --c-changed: #6cc0f2; --c-changed-bg: #12344b;
+  --c-success: #5cc79a; --c-success-bg: #15342a;
+  --c-warn: #e7b24a;    --c-warn-bg: #3d2d0b;
+  --c-danger: #ff8f85;  --c-danger-bg: #4a1d1a;
+  --c-info: #9db0ff;    --c-info-bg: #1f2850;
+  --c-focus: #6cc0f2;
+  --c-scrim: rgb(0 0 0 / 0.6);
+  --shadow-color: 0 0 0;
+}
+:root[data-theme="light"] { color-scheme: light; }
+
+@theme inline {
+  --color-bg: var(--c-bg);  --color-surface: var(--c-surface);  --color-raised: var(--c-raised);  --color-sunken: var(--c-sunken);
+  --color-border: var(--c-border);  --color-border-strong: var(--c-border-strong);
+  --color-fg: var(--c-fg);  --color-muted: var(--c-muted);  --color-faint: var(--c-faint);
+  --color-accent: var(--c-accent);  --color-accent-hover: var(--c-accent-hover);  --color-accent-soft: var(--c-accent-soft);  --color-on-accent: var(--c-on-accent);
+  --color-allow: var(--c-allow);  --color-allow-bg: var(--c-allow-bg);
+  --color-mfa: var(--c-mfa);      --color-mfa-bg: var(--c-mfa-bg);
+  --color-deny: var(--c-deny);    --color-deny-bg: var(--c-deny-bg);
+  --color-changed: var(--c-changed);  --color-changed-bg: var(--c-changed-bg);
+  --color-success: var(--c-success);  --color-success-bg: var(--c-success-bg);
+  --color-warn: var(--c-warn);        --color-warn-bg: var(--c-warn-bg);
+  --color-danger: var(--c-danger);    --color-danger-bg: var(--c-danger-bg);
+  --color-info: var(--c-info);        --color-info-bg: var(--c-info-bg);
+  --color-focus: var(--c-focus);
+  --color-scrim: var(--c-scrim);
+}
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", monospace;
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+
+  --text-2xs: 0.6875rem;  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;     --text-xs--line-height: 1.125rem;
+  --text-sm: 0.8125rem;   --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem; --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.625rem;
+  --text-xl: 1.375rem;    --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;    --text-2xl--line-height: 2.125rem;
+  --text-3xl: 2.25rem;    --text-3xl--line-height: 2.5rem;
+
+  --spacing: 0.25rem; /* 4px grid: p-1=4, p-2=8, p-3=12, p-4=16, p-6=24 */
+
+  --radius-xs: 2px;  --radius-sm: 4px;  --radius-md: 6px;  --radius-lg: 10px;  --radius-full: 9999px;
+
+  --shadow-sm: 0 1px 2px rgb(var(--shadow-color) / 0.08);
+  --shadow-md: 0 4px 12px rgb(var(--shadow-color) / 0.12), 0 1px 3px rgb(var(--shadow-color) / 0.08);
+  --shadow-lg: 0 16px 40px rgb(var(--shadow-color) / 0.22), 0 2px 6px rgb(var(--shadow-color) / 0.1);
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --animate-toast-in: toast-in 180ms var(--ease-out-quart);
+  @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+}
+
+@layer base {
+  html { font-family: var(--font-sans); font-size: 16px; background: var(--c-bg); color: var(--c-fg); font-feature-settings: "cv11", "ss03"; }
+  body { background: var(--c-bg); color: var(--c-fg); font-size: var(--text-base); line-height: 1.5; }
+  :focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+  ::selection { background: var(--c-accent-soft); }
+  .tabular { font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+}

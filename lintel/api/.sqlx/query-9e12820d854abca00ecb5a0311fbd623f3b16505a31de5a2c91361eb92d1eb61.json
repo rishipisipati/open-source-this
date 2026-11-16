@@ -1,0 +1,61 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.version, v.published_at, v.summary, v.change_count, v.source_version, v.published_by,\n                  u.display_name AS \"published_by_name?\"\n           FROM policy_versions v LEFT JOIN users u ON u.id = v.published_by\n           WHERE v.policy_id = $1 AND ($2::int IS NULL OR v.version < $2) AND ($3::int IS NULL OR v.version = $3)\n           ORDER BY v.version DESC LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "published_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "summary",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "change_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "source_version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "published_by",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "published_by_name?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "9e12820d854abca00ecb5a0311fbd623f3b16505a31de5a2c91361eb92d1eb61"
+}

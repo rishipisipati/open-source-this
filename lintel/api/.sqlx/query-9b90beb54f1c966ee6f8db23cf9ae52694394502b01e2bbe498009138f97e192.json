@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id, a.display_name, a.client_id, a.redirect_uris, a.created_at, a.updated_at,\n                  p.id AS policy_id, p.name AS policy_name,\n                  COALESCE(array_agg(ag.group_id ORDER BY ag.group_id) FILTER (WHERE ag.group_id IS NOT NULL), '{}') AS \"group_ids!\"\n           FROM apps a JOIN policies p ON p.id = a.policy_id\n           LEFT JOIN app_groups ag ON ag.app_id = a.id\n           WHERE ($1::uuid IS NULL OR a.id = $1)\n           GROUP BY a.id, p.id\n           ORDER BY lower(a.display_name), a.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "display_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "client_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "redirect_uris",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "policy_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "policy_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "group_ids!",
+        "type_info": "UuidArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "9b90beb54f1c966ee6f8db23cf9ae52694394502b01e2bbe498009138f97e192"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE users SET\n              email = COALESCE($2, email),\n              display_name = COALESCE($3, display_name),\n              department = COALESCE($4, department),\n              country = COALESCE($5, country),\n              is_admin = COALESCE($6, is_admin),\n              status = COALESCE($7, status),\n              password_hash = COALESCE($8, password_hash),\n              totp_enrolled_at = CASE WHEN $9::bool IS NULL THEN totp_enrolled_at WHEN $9 THEN COALESCE(totp_enrolled_at, now()) ELSE NULL END,\n              webauthn_enrolled_at = CASE WHEN $10::bool IS NULL THEN webauthn_enrolled_at WHEN $10 THEN COALESCE(webauthn_enrolled_at, now()) ELSE NULL END,\n              updated_at = now()\n           WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Bpchar",
+        "Bool",
+        "Text",
+        "Text",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "190e8775a5e7ed87320a830339fb532a6364909e7e1a4c3d79ac720a0b81157b"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE oidc_authorizations SET status = 'code_issued', code_hash = $2, expires_at = now() + interval '60 seconds'\n           WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8e3ef6281741f675695ce74a304643b8f093087c92919c5cf970214f4b68b9c5"
+}

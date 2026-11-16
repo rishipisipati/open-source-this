@@ -1,0 +1,104 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.id, e.occurred_at, e.user_id, u.display_name AS \"user_name?\", e.app_id, a.display_name AS \"app_name?\",\n                  e.outcome, e.reason, e.policy_id, p.name AS \"policy_name?\", e.policy_version, e.matched_rule_name, e.context, e.trace\n           FROM audit_events e\n           LEFT JOIN users u ON u.id = e.user_id\n           LEFT JOIN apps a ON a.id = e.app_id\n           LEFT JOIN policies p ON p.id = e.policy_id\n           WHERE e.type = 'signin'\n             AND ($1::uuid IS NULL OR e.user_id = $1)\n             AND ($2::text IS NULL OR e.outcome = $2)\n             AND ($3::timestamptz IS NULL OR (e.occurred_at, e.id) < ($3, $4::uuid))\n           ORDER BY e.occurred_at DESC, e.id DESC\n           LIMIT $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "occurred_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "user_name?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "app_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "app_name?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "outcome",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "policy_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 9,
+        "name": "policy_name?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "policy_version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "matched_rule_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "context",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 13,
+        "name": "trace",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "48a6d92609cd4660949c9c68088c5dfcecf77fa4b992e4994cb932e5562a76ec"
+}

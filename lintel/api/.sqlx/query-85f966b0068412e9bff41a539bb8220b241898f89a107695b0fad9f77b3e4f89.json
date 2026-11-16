@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.based_on_version, d.revision, d.rules, d.default_action, d.updated_at, d.updated_by,\n                  u.display_name AS \"updated_by_name?\"\n           FROM policy_drafts d LEFT JOIN users u ON u.id = d.updated_by WHERE d.policy_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "based_on_version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "revision",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "rules",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 3,
+        "name": "default_action",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 4,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "updated_by",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_by_name?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "85f966b0068412e9bff41a539bb8220b241898f89a107695b0fad9f77b3e4f89"
+}

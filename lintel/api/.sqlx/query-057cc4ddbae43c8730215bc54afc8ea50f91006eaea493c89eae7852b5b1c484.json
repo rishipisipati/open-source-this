@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO apps (id, display_name, client_id, client_secret_hash, redirect_uris, policy_id, created_at, updated_at)\n           SELECT a.id, a.name, a.cid, a.hash, ARRAY[a.uri], a.pid, a.at, a.at\n           FROM UNNEST($1::uuid[], $2::text[], $3::text[], $4::bytea[], $5::text[], $6::uuid[], $7::timestamptz[])\n                AS a(id, name, cid, hash, uri, pid, at)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "ByteaArray",
+        "TextArray",
+        "UuidArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "057cc4ddbae43c8730215bc54afc8ea50f91006eaea493c89eae7852b5b1c484"
+}

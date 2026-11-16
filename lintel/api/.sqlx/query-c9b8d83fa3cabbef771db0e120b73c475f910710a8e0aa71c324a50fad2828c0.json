@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sessions SET last_seen_at = now(),\n                   expires_at = LEAST(now() + make_interval(secs => $2), absolute_expires_at)\n               WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c9b8d83fa3cabbef771db0e120b73c475f910710a8e0aa71c324a50fad2828c0"
+}

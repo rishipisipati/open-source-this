@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id, u.display_name, u.status, u.country, u.totp_enrolled_at IS NOT NULL AS \"totp!\",\n                  u.webauthn_enrolled_at IS NOT NULL AS \"webauthn!\",\n                  COALESCE(array_agg(m.group_id) FILTER (WHERE m.group_id IS NOT NULL), '{}') AS \"groups!\"\n           FROM users u LEFT JOIN memberships m ON m.user_id = u.id\n           WHERE u.id = $1 GROUP BY u.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "display_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "country",
+        "type_info": "Bpchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "totp!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "webauthn!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "groups!",
+        "type_info": "UuidArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "48b597b065eaf88b3c2f4b92fd54a914202b9bc7353835079979e9a2b9ed7285"
+}

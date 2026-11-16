@@ -1,0 +1,63 @@
+# Lintel: `cp .env.example .env`, set LINTEL_SECRET_KEY, then `docker compose up --build`.
+# Console: http://localhost:8080  (demo admin: admin@lintel.dev / LINTEL_SEED_ADMIN_PASSWORD)
+name: lintel
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lintel
+      POSTGRES_USER: lintel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lintel}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lintel -d lintel"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: ./api
+    environment:
+      DATABASE_URL: postgres://lintel:${POSTGRES_PASSWORD:-lintel}@db:5432/lintel
+      LINTEL_SECRET_KEY: ${LINTEL_SECRET_KEY:?set LINTEL_SECRET_KEY in .env (32+ random characters)}
+      LINTEL_PUBLIC_URL: ${LINTEL_PUBLIC_URL:-http://localhost:8080}
+      LINTEL_COOKIE_SECURE: ${LINTEL_COOKIE_SECURE:-true}
+      # nginx (web) is the one proxy in front of the api.
+      LINTEL_TRUSTED_PROXY_HOPS: "1"
+      LINTEL_COUNTRY_HEADER: ${LINTEL_COUNTRY_HEADER:-}
+      LINTEL_RISK_HEADER: ${LINTEL_RISK_HEADER:-}
+      LINTEL_SEED: ${LINTEL_SEED:-true}
+      LINTEL_SEED_ADMIN_PASSWORD: ${LINTEL_SEED_ADMIN_PASSWORD:-lintel-demo-admin}
+      RUST_LOG: ${RUST_LOG:-info,tower_http=info,sqlx=warn}
+    expose:
+      - "8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/lintel-api", "--healthcheck"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    ports:
+      - "${LINTEL_HTTP_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  db-data:

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT kid, public_key FROM signing_keys\n           WHERE status = 'active' OR (status = 'retired' AND retired_at > now() - interval '24 hours') ORDER BY created_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kid",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "public_key",
+        "type_info": "Bytea"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "5bbf2272b8d32fbfcde4a1e0a36cee042cb73e75a39ddf130732f1aa291e12a5"
+}

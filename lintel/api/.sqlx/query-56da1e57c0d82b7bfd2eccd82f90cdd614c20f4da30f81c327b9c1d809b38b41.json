@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO policy_drafts (policy_id, based_on_version, revision, rules, default_action, updated_by, updated_at)\n           VALUES ($1, $2, 1, $3, $4, $5, now())\n           ON CONFLICT (policy_id) DO UPDATE SET revision = policy_drafts.revision + 1, rules = EXCLUDED.rules,\n               default_action = EXCLUDED.default_action, updated_by = EXCLUDED.updated_by, updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Jsonb",
+        "Jsonb",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "56da1e57c0d82b7bfd2eccd82f90cdd614c20f4da30f81c327b9c1d809b38b41"
+}

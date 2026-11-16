@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.name, p.published_version, GREATEST(p.updated_at, d.updated_at) AS \"updated_at!\",\n                  (SELECT count(*) FROM apps a WHERE a.policy_id = p.id) AS \"app_count!\",\n                  v.rules AS pub_rules, v.default_action AS pub_default,\n                  d.rules AS \"draft_rules?\", d.default_action AS \"draft_default?\"\n           FROM policies p\n           JOIN policy_versions v ON v.policy_id = p.id AND v.version = p.published_version\n           LEFT JOIN policy_drafts d ON d.policy_id = p.id\n           ORDER BY lower(p.name), p.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "published_version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "updated_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "app_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "pub_rules",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "pub_default",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
+        "name": "draft_rules?",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 8,
+        "name": "draft_default?",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "6ab4ab295c5a145e9d219ca5d86651ff546735e4970f13c281737bdab48adf44"
+}

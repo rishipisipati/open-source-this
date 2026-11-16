@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO policy_versions (policy_id, version, rules, default_action, summary, change_count, published_by)\n           VALUES ($1, 1, '[]'::jsonb, $2, 'Policy created', 0, $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e5f7d02429ed1ba5103863bf3b3e7dd729a4d51dd6e76b72cd9da53f4fef0434"
+}
