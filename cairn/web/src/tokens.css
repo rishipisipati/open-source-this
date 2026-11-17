@@ -1,0 +1,165 @@
+/*
+ * Cairn design tokens (Tailwind 4).
+ * npm packages: @fontsource-variable/nunito (test screen, headings, warm and round),
+ *               @fontsource-variable/inter (UI + tables, crisp, tabular-nums),
+ *               @fontsource-variable/jetbrains-mono (trace numerals, code).
+ * Import in main.css:  @import "tailwindcss"; @import "./tokens.css";
+ *   and in main.tsx: import "@fontsource-variable/nunito"; import "@fontsource-variable/inter";
+ *                    import "@fontsource-variable/jetbrains-mono";
+ * Dark: add class "dark" to <html>; without it, prefers-color-scheme applies.
+ * Add class "light" to <html> to force light against an OS dark setting.
+ * Tier colors never stand alone: always pair with glyph + label (see --glyph-*).
+ */
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* ---------- type ---------- */
+  --font-display: "Nunito Variable", "Nunito", ui-rounded, system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+  --text-xs: 0.75rem;   --text-xs--line-height: 1.0rem;
+  --text-sm: 0.8125rem; --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem; --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;  --text-lg--line-height: 1.6rem;
+  --text-xl: 1.375rem;  --text-xl--line-height: 1.8rem;
+  --text-2xl: 1.75rem;  --text-2xl--line-height: 2.2rem;
+  --text-3xl: 2.25rem;  --text-3xl--line-height: 2.7rem;
+  /* test screen (child-facing) */
+  --text-stem: 2.75rem; --text-stem--line-height: 3.4rem;
+  --text-choice: 1.875rem; --text-choice--line-height: 2.4rem;
+
+  /* ---------- spacing / radius / shadow ---------- */
+  --spacing: 0.25rem;
+  --radius-xs: 3px; --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px; --radius-xl: 24px; --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgb(var(--shadow-rgb) / 0.08);
+  --shadow-md: 0 4px 14px rgb(var(--shadow-rgb) / 0.10), 0 1px 3px rgb(var(--shadow-rgb) / 0.08);
+  --shadow-lg: 0 18px 48px rgb(var(--shadow-rgb) / 0.18), 0 2px 8px rgb(var(--shadow-rgb) / 0.10);
+  --ease-calm: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --rail-width: 15rem;
+  --rail-width-collapsed: 4rem;
+  --trace-width: 24rem;
+
+  /* ---------- semantic colors (resolve to the CSS vars below) ---------- */
+  --color-bg: var(--c-bg);
+  --color-bg-sunk: var(--c-bg-sunk);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-border: var(--c-border);
+  --color-border-strong: var(--c-border-strong);
+  --color-text: var(--c-text);
+  --color-muted: var(--c-muted);
+  --color-accent: var(--c-accent);
+  --color-accent-hover: var(--c-accent-hover);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-on-accent: var(--c-on-accent);
+  --color-focus: var(--c-focus);
+  --color-danger: var(--c-danger);
+  --color-danger-soft: var(--c-danger-soft);
+  --color-success: var(--c-success);
+
+  --color-tier-ontrack: var(--c-t1);   --color-tier-ontrack-bg: var(--c-t1-bg);   --color-tier-ontrack-fg: var(--c-t1-fg);   --color-on-tier-ontrack: var(--c-t1-on);
+  --color-tier-watch: var(--c-t2);     --color-tier-watch-bg: var(--c-t2-bg);     --color-tier-watch-fg: var(--c-t2-fg);     --color-on-tier-watch: var(--c-t2-on);
+  --color-tier-support: var(--c-t3);   --color-tier-support-bg: var(--c-t3-bg);   --color-tier-support-fg: var(--c-t3-fg);   --color-on-tier-support: var(--c-t3-on);
+  --color-tier-intensive: var(--c-t4); --color-tier-intensive-bg: var(--c-t4-bg); --color-tier-intensive-fg: var(--c-t4-fg); --color-on-tier-intensive: var(--c-t4-on);
+
+  --color-chart-screen: var(--c-ch-screen);
+  --color-chart-probe: var(--c-ch-probe);
+  --color-chart-aim: var(--c-ch-aim);
+  --color-chart-trend: var(--c-ch-trend);
+  --color-chart-se: var(--c-ch-se);
+  --color-chart-grid: var(--c-ch-grid);
+  --color-chart-phase: var(--c-ch-phase);
+  --color-correct: var(--c-correct);
+  --color-incorrect: var(--c-incorrect);
+}
+
+/* ---------- light (default) ---------- */
+:root {
+  color-scheme: light;
+  --shadow-rgb: 28 40 44;
+  --c-bg: #f5f6f3;          /* cool paper with a green cast */
+  --c-bg-sunk: #eceee9;
+  --c-surface: #ffffff;
+  --c-surface-2: #f9faf8;
+  --c-border: #dde1da;
+  --c-border-strong: #bfc6bc;
+  --c-text: #1b2623;        /* 15.6:1 on bg */
+  --c-muted: #55645f;       /* 5.6:1 on bg */
+  --c-accent: #1d6a67;      /* deep teal; 5.9:1 on white */
+  --c-accent-hover: #155451;
+  --c-accent-soft: #dcefec;
+  --c-on-accent: #ffffff;
+  --c-focus: #2a7bd6;
+  --c-danger: #b3261e;
+  --c-danger-soft: #fbe6e3;
+  --c-success: #2b7a4b;
+
+  /* tiers: solid mark / tint bg / text on tint / text on solid. Glyphs: circle, triangle, diamond, square */
+  --c-t1: #2a7d4f; --c-t1-bg: #def2e5; --c-t1-fg: #17542f; --c-t1-on: #ffffff;
+  --c-t2: #c58a12; --c-t2-bg: #fbefcf; --c-t2-fg: #6b4700; --c-t2-on: #231800;
+  --c-t3: #bf530a; --c-t3-bg: #fde5d2; --c-t3-fg: #7c3306; --c-t3-on: #ffffff;
+  --c-t4: #b0213f; --c-t4-bg: #f9dde3; --c-t4-fg: #7d1129; --c-t4-on: #ffffff;
+
+  --c-ch-screen: #1d6a67;   /* screening points: filled circles */
+  --c-ch-probe: #5b6fc4;    /* probes: small hollow-ring dots */
+  --c-ch-aim: #8a5a00;      /* aim line: dashed */
+  --c-ch-trend: #a42d6b;    /* trend line: solid */
+  --c-ch-se: rgb(29 106 103 / 0.16);
+  --c-ch-grid: #e3e6e0;
+  --c-ch-phase: rgb(91 111 196 / 0.10);
+  --c-correct: #2b7a4b;
+  --c-incorrect: #a8542a;   /* not red: gentle for children */
+}
+
+/* ---------- dark ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+    --shadow-rgb: 0 0 0;
+    --c-bg: #101615; --c-bg-sunk: #0b1110; --c-surface: #172120; --c-surface-2: #1c2827;
+    --c-border: #2b3a38; --c-border-strong: #43564f;
+    --c-text: #e8eeea; --c-muted: #9cada6;
+    --c-accent: #5fc4bd; --c-accent-hover: #86d8d2; --c-accent-soft: #19403f; --c-on-accent: #07201f;
+    --c-focus: #7db4f2; --c-danger: #f28b82; --c-danger-soft: #3d1f1d; --c-success: #6fcf97;
+    --c-t1: #4fb27a; --c-t1-bg: #17382a; --c-t1-fg: #a6e6c1; --c-t1-on: #06200f;
+    --c-t2: #e0aa33; --c-t2-bg: #3a2d0c; --c-t2-fg: #f5d98a; --c-t2-on: #231800;
+    --c-t3: #ee8541; --c-t3-bg: #40240f; --c-t3-fg: #fbbf93; --c-t3-on: #2a1004;
+    --c-t4: #e8627f; --c-t4-bg: #432029; --c-t4-fg: #f8aebd; --c-t4-on: #2d0510;
+    --c-ch-screen: #5fc4bd; --c-ch-probe: #94a4ee; --c-ch-aim: #e0aa33; --c-ch-trend: #f08cbc;
+    --c-ch-se: rgb(95 196 189 / 0.20); --c-ch-grid: #26332f; --c-ch-phase: rgb(148 164 238 / 0.12);
+    --c-correct: #6fcf97; --c-incorrect: #f0a37a;
+  }
+}
+.dark {
+  color-scheme: dark;
+  --shadow-rgb: 0 0 0;
+  --c-bg: #101615; --c-bg-sunk: #0b1110; --c-surface: #172120; --c-surface-2: #1c2827;
+  --c-border: #2b3a38; --c-border-strong: #43564f;
+  --c-text: #e8eeea; --c-muted: #9cada6;
+  --c-accent: #5fc4bd; --c-accent-hover: #86d8d2; --c-accent-soft: #19403f; --c-on-accent: #07201f;
+  --c-focus: #7db4f2; --c-danger: #f28b82; --c-danger-soft: #3d1f1d; --c-success: #6fcf97;
+  --c-t1: #4fb27a; --c-t1-bg: #17382a; --c-t1-fg: #a6e6c1; --c-t1-on: #06200f;
+  --c-t2: #e0aa33; --c-t2-bg: #3a2d0c; --c-t2-fg: #f5d98a; --c-t2-on: #231800;
+  --c-t3: #ee8541; --c-t3-bg: #40240f; --c-t3-fg: #fbbf93; --c-t3-on: #2a1004;
+  --c-t4: #e8627f; --c-t4-bg: #432029; --c-t4-fg: #f8aebd; --c-t4-on: #2d0510;
+  --c-ch-screen: #5fc4bd; --c-ch-probe: #94a4ee; --c-ch-aim: #e0aa33; --c-ch-trend: #f08cbc;
+  --c-ch-se: rgb(95 196 189 / 0.20); --c-ch-grid: #26332f; --c-ch-phase: rgb(148 164 238 / 0.12);
+  --c-correct: #6fcf97; --c-incorrect: #f0a37a;
+}
+
+/* ---------- base ---------- */
+@layer base {
+  html { font-family: var(--font-sans); background: var(--c-bg); color: var(--c-text); }
+  body { font-size: var(--text-base); line-height: 1.5; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  table, .tabular { font-variant-numeric: tabular-nums lining-nums; }
+  :focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; border-radius: var(--radius-xs); }
+  .font-display { font-family: var(--font-display); }
+  /* tier glyph helper content: use <span class="tier-glyph" data-tier="1..4"> */
+  .tier-glyph[data-tier="1"]::before { content: "\25CF"; }  /* circle */
+  .tier-glyph[data-tier="2"]::before { content: "\25B2"; }  /* triangle */
+  .tier-glyph[data-tier="3"]::before { content: "\25C6"; }  /* diamond */
+  .tier-glyph[data-tier="4"]::before { content: "\25A0"; }  /* square */
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+}

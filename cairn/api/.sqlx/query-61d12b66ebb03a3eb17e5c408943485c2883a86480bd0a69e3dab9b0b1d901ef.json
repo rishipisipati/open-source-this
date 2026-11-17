@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO responses (session_id, seq, item_id, choice_index, correct, theta_before, se_before, info,\n                   theta_after, se_after, reason, answered_at)\n               SELECT * FROM UNNEST($1::uuid[], $2::int2[], $3::uuid[], $4::int2[], $5::bool[], $6::float8[], $7::float8[],\n                                    $8::float8[], $9::float8[], $10::float8[], $11::jsonb[], $12::timestamptz[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Int2Array",
+        "UuidArray",
+        "Int2Array",
+        "BoolArray",
+        "Float8Array",
+        "Float8Array",
+        "Float8Array",
+        "Float8Array",
+        "Float8Array",
+        "JsonbArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "61d12b66ebb03a3eb17e5c408943485c2883a86480bd0a69e3dab9b0b1d901ef"
+}

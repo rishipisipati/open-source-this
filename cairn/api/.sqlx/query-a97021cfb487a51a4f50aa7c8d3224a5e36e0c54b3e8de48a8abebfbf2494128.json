@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE settings SET version = version + 1, consecutive_points = $1, min_probes_for_trend = $2,\n               slope_tolerance = $3, updated_at = now(), updated_by = $4 WHERE id = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int2",
+        "Int2",
+        "Float8",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a97021cfb487a51a4f50aa7c8d3224a5e36e0c54b3e8de48a8abebfbf2494128"
+}

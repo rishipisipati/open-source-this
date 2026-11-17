@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH latest AS (\n               SELECT DISTINCT ON (student_id) cs\n               FROM test_sessions\n               WHERE window_id = $1 AND grade = $2 AND status = 'completed' AND answer_mode = 'live' AND kind = 'screening'\n               ORDER BY student_id, completed_at DESC\n           )\n           SELECT count(*) FILTER (WHERE cs < $3) AS \"below!\", count(*) FILTER (WHERE cs = $3) AS \"equal!\", count(*) AS \"n!\"\n           FROM latest",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "below!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "equal!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int2",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "2dc9cf678361ca665820b91aa8beeffd5aefbada7de19cc04a80c6ec4a6eadd5"
+}

@@ -1,0 +1,82 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.kind, t.window_id, t.grade, t.answer_mode AS \"answer_mode!\", t.cs AS \"cs!\", t.cs_se AS \"cs_se!\",\n                  t.stop_reason AS \"stop_reason!\", t.completed_on AS \"completed_on!\", t.completed_at AS \"completed_at!\",\n                  (SELECT count(*) FROM responses r WHERE r.session_id = t.id) AS \"items!\"\n           FROM test_sessions t\n           WHERE t.student_id = $1 AND t.status = 'completed'\n           ORDER BY t.completed_at, t.created_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "window_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "grade",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 4,
+        "name": "answer_mode!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "cs!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "cs_se!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "stop_reason!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "completed_on!",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 9,
+        "name": "completed_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "items!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "8b8d3d967554c2022e96d97931a1d8e16b2117a8815cc83c8b18e3194304fa79"
+}

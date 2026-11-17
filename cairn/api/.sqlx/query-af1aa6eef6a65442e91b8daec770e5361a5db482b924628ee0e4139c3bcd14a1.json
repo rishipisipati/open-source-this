@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO interventions (student_id, name, start_date, end_date, created_by)\n           SELECT * FROM UNNEST($1::uuid[], $2::text[], $3::date[], $4::date[], $5::uuid[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "DateArray",
+        "DateArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "af1aa6eef6a65442e91b8daec770e5361a5db482b924628ee0e4139c3bcd14a1"
+}

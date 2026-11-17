@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE auth_sessions\n               SET expires_at = LEAST(now() + make_interval(secs => $2), absolute_expires_at), last_seen_at = now()\n               WHERE token_hash = $1\n               RETURNING EXTRACT(EPOCH FROM (expires_at - now()))::float8 AS \"remaining!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "remaining!",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "fbd3c7ad563f20d91310f5a9c122882f6cccd71355f4004365c406cf3730bb19"
+}

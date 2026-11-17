@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO windows (school_year, season, name, start_date, end_date) VALUES\n           ($1, 'fall', 'Fall', $2, $3), ($1, 'winter', 'Winter', $4, $5), ($1, 'spring', 'Spring', $6, $7)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Date",
+        "Date",
+        "Date",
+        "Date",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ddf79b2bc97ac620db0bc684d8e4dfb39997d349460c97581311cd671365fef2"
+}

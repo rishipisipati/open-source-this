@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE windows w SET name = u.name, start_date = u.start_date, end_date = u.end_date\n               FROM UNNEST($1::uuid[], $2::text[], $3::date[], $4::date[]) AS u(id, name, start_date, end_date)\n               WHERE w.id = u.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "DateArray",
+        "DateArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e08da49776e182ba360759b5037a9d94c86ca1f76c1dc6333fc17d8deffbce16"
+}

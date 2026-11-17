@@ -1,0 +1,2495 @@
+openapi: 3.1.0
+info:
+  title: Cairn API
+  version: 1.0.0
+  description: |
+    Contract between the Rust API and the Svelte web app. All domain logic (CAT, EAP,
+    scaling, norms, tiers, decision rule, simulator, tier-cut preview, item generation)
+    lives behind these endpoints. Read handoff/arch/endpoints.md first, ADR.md for rules.
+    - Auth: HttpOnly cookie `cairn_session`; any response may re-issue it (sliding expiry).
+    - CSRF: unsafe methods need `Origin` = public origin, else 403 `bad-origin`.
+    - Errors: `application/problem+json`. Validation errors are 422 with an `errors` map
+      keyed by JSON path (`tier_cuts[3].watch_min`).
+    - IDs are UUIDs. Dates are `YYYY-MM-DD` in the district time zone; instants are UTC.
+    - Grades are integers 0..6 (0 = K). `choice_index` is 0-based (UI shows 1..4).
+    - θ, SE, b are logits (float). CS is an integer 100..900; `cs_se` is an integer.
+    - Teachers see only students in their classes (others are 404). Admin sees all.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+servers:
+  - url: /
+security:
+  - cookieAuth: []
+paths:
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Sign in with email and password; sets the session cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: teacher@demo.cairn
+              password: correct horse battery
+      responses:
+        '200':
+          description: Signed in. A fresh session token is issued (no fixation).
+          headers:
+            Set-Cookie:
+              description: cairn_session=<token>; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=43200
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 0193a6c2-1f00-7a10-8000-000000000001
+                email: teacher@demo.cairn
+                name: Dana Reyes
+                role: teacher
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Delete the server session and clear the cookie. Idempotent.
+      responses:
+        '204':
+          description: Signed out.
+          headers:
+            Set-Cookie:
+              description: cairn_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0
+              schema:
+                type: string
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/auth/me:
+    get:
+      operationId: getMe
+      summary: Current user (app shell user chip, route guard).
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 0193a6c2-1f00-7a10-8000-000000000001
+                email: teacher@demo.cairn
+                name: Dana Reyes
+                role: teacher
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/classes:
+    get:
+      operationId: listClasses
+      summary: Classes visible to the user (teacher - own classes, admin - all).
+      responses:
+        '200':
+          description: Class list, ordered by school then name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassList'
+              example:
+                classes:
+                  - id: 0193a6c2-2000-7a10-8000-000000000204
+                    name: Room 204
+                    grade: 3
+                    school_name: Juniper Elementary
+                    student_count: 24
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/classes/{classId}/overview:
+    get:
+      operationId: getClassOverview
+      summary: Class overview screen in one call - roster with latest result, sparkline, tier distribution.
+      description: |
+        Percentiles are local norms computed on read (ADR "Norms"); tiers apply the current
+        cuts. Tier filter and search are client-side over `rows` (a class is ≤ ~35 rows).
+      parameters:
+        - $ref: '#/components/parameters/ClassId'
+        - name: window_id
+          in: query
+          required: false
+          description: Window to show. Default - the open window, else the most recent past one.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Overview for the selected window.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassOverview'
+              example:
+                class:
+                  id: 0193a6c2-2000-7a10-8000-000000000204
+                  name: Room 204
+                  grade: 3
+                  school_name: Juniper Elementary
+                  student_count: 24
+                window_id: 0193a6c2-3000-7a10-8000-00000000000a
+                windows:
+                  - id: 0193a6c2-3000-7a10-8000-00000000000a
+                    season: winter
+                    name: Winter
+                    start_date: '2027-01-11'
+                    end_date: '2027-01-29'
+                    status: closed
+                progress:
+                  tested: 23
+                  total: 24
+                distribution:
+                  on_track: 15
+                  watch: 4
+                  support: 3
+                  intensive: 1
+                  not_tested: 1
+                rows:
+                  - student_id: 0193a6c2-4000-7a10-8000-000000000031
+                    first_name: Maya
+                    last_name: Okafor
+                    result:
+                      session_id: 0193a6c2-5000-7a10-8000-000000000777
+                      cs: 452
+                      cs_se: 29
+                      percentile: 18
+                      tier: support
+                      tested_at: '2027-01-14T15:02:10Z'
+                    sparkline:
+                      - 431
+                      - 452
+                    last_tested_at: '2027-02-08T14:20:00Z'
+                    open_session_id: null
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/students/{studentId}:
+    get:
+      operationId: getStudent
+      summary: Student screen in one call - growth, goal, trend, decision, interventions, test history.
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: Student detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentDetail'
+              example:
+                student:
+                  id: 0193a6c2-4000-7a10-8000-000000000031
+                  first_name: Maya
+                  last_name: Okafor
+                  grade: 3
+                  class_id: 0193a6c2-2000-7a10-8000-000000000204
+                  class_name: Room 204
+                  school_name: Juniper Elementary
+                current:
+                  session_id: 0193a6c2-5000-7a10-8000-000000000777
+                  cs: 452
+                  cs_se: 29
+                  percentile: 18
+                  tier: support
+                  tested_at: '2027-01-14T15:02:10Z'
+                windows:
+                  - id: 0193a6c2-3000-7a10-8000-00000000000a
+                    season: winter
+                    name: Winter
+                    start_date: '2027-01-11'
+                    end_date: '2027-01-29'
+                    status: closed
+                goal:
+                  id: 0193a6c2-6000-7a10-8000-000000000001
+                  baseline_cs: 452
+                  baseline_date: '2027-01-14'
+                  target_cs: 500
+                  end_date: '2027-05-14'
+                  aim_slope_per_week: 2.8
+                  created_at: '2027-01-15T16:00:00Z'
+                goal_baseline:
+                  date: '2027-01-14'
+                  cs: 452
+                trend: null
+                decision:
+                  verdict: insufficient_data
+                  rule: too_few_points
+                  explanation: Needs 6 probes for a trend. 1 so far.
+                  probes_count: 1
+                  probes_needed: 6
+                  last_points: []
+                  trend_slope: null
+                  aim_slope: 2.8
+                  slope_tolerance: 0.5
+                interventions:
+                  - id: 0193a6c2-7000-7a10-8000-000000000001
+                    name: Number Talks
+                    start_date: '2027-01-18'
+                    end_date: null
+                tests:
+                  - session_id: 0193a6c2-5000-7a10-8000-000000000801
+                    kind: probe
+                    date: '2027-01-21'
+                    window_id: null
+                    cs: 455
+                    cs_se: 38
+                    percentile: null
+                    tier: null
+                    items: 12
+                    stop_reason: max_items
+                    counted: true
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/students/{studentId}/goal:
+    put:
+      operationId: putGoal
+      summary: Set or update the active goal (target CS by end date). Baseline is chosen by the server.
+      description: |
+        No active goal - creates one with baseline = latest completed live test (`goal_baseline`).
+        Active goal - updates target/end date; `rebaseline: true` closes it and starts a new
+        one from the latest score.
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalUpsert'
+            example:
+              target_cs: 500
+              end_date: '2027-05-14'
+              rebaseline: false
+      responses:
+        '200':
+          description: Goal saved. The client refetches GET /students/{id} for the new decision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+              example:
+                id: 0193a6c2-6000-7a10-8000-000000000001
+                baseline_cs: 452
+                baseline_date: '2027-01-14'
+                target_cs: 500
+                end_date: '2027-05-14'
+                aim_slope_per_week: 2.8
+                created_at: '2027-01-15T16:00:00Z'
+        '422':
+          $ref: '#/components/responses/Validation'
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/students/{studentId}/interventions:
+    post:
+      operationId: startIntervention
+      summary: Start an intervention phase. At most one active per student.
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterventionStart'
+            example:
+              name: Number Talks
+              start_date: '2027-01-18'
+      responses:
+        '201':
+          description: Intervention started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Intervention'
+              example:
+                id: 0193a6c2-7000-7a10-8000-000000000001
+                name: Number Talks
+                start_date: '2027-01-18'
+                end_date: null
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Validation'
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/interventions/{interventionId}/end:
+    post:
+      operationId: endIntervention
+      summary: Stop an active intervention (sets end_date).
+      parameters:
+        - $ref: '#/components/parameters/InterventionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterventionEnd'
+            example:
+              end_date: '2027-03-05'
+      responses:
+        '200':
+          description: Intervention ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Intervention'
+              example:
+                id: 0193a6c2-7000-7a10-8000-000000000001
+                name: Number Talks
+                start_date: '2027-01-18'
+                end_date: '2027-03-05'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Validation'
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/test-sessions:
+    post:
+      operationId: createTestSession
+      summary: Start (or resume) a screening or probe; returns the first item, student-safe.
+      description: |
+        If the student already has an in-progress session of the same kind (and window),
+        it is returned with 200 (resume, "Your answers are saved"). Otherwise 201.
+        `restart: true` abandons that session first (simulator Reset). Sessions idle > 24 h
+        are abandoned instead of resumed.
+        Screening needs an open window; `window_id` defaults to it. Probes have no window.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTestSession'
+            example:
+              student_id: 0193a6c2-4000-7a10-8000-000000000031
+              kind: screening
+      responses:
+        '200':
+          $ref: '#/components/responses/SessionStateOk'
+        '201':
+          $ref: '#/components/responses/SessionStateOk'
+        '422':
+          $ref: '#/components/responses/Validation'
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/test-sessions/{sessionId}:
+    get:
+      operationId: getTestSession
+      summary: Student-facing session state - current item WITHOUT answer key, b, θ or SE.
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          $ref: '#/components/responses/SessionStateOk'
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/test-sessions/{sessionId}/responses:
+    post:
+      operationId: submitResponse
+      summary: Answer the current item; returns the next item or completion.
+      description: |
+        Guard - `seq` must equal `next_seq` and `item_id` the presented item, else 409
+        `stale-submission` (client re-GETs state). Re-sending an already accepted
+        (seq, item_id, choice_index) returns 200 with current state and writes nothing.
+        `?include=trace` adds `steps` with the scored step (θ, SE, b, info, reason) for the
+        teacher trace panel; the child view never sends it.
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - name: include
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - trace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitResponse'
+            example:
+              seq: 9
+              item_id: 0193a6c2-8000-7a10-8000-000000000522
+              choice_index: 1
+      responses:
+        '200':
+          description: Accepted. `item` is the next item, or null when status is completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionState'
+              example:
+                id: 0193a6c2-5000-7a10-8000-000000000900
+                student:
+                  id: 0193a6c2-4000-7a10-8000-000000000031
+                  first_name: Maya
+                  last_name: Okafor
+                  grade: 3
+                kind: screening
+                status: in_progress
+                answer_mode: live
+                items_answered: 9
+                next_seq: 10
+                item:
+                  id: 0193a6c2-8000-7a10-8000-000000000611
+                  stem: What fraction of the bar is shaded?
+                  choices:
+                    - 1/3
+                    - 2/3
+                    - 3/2
+                    - 2/5
+                  visual:
+                    kind: fraction_bar
+                    parts: 3
+                    shaded: 2
+                steps:
+                  - seq: 9
+                    item_id: 0193a6c2-8000-7a10-8000-000000000522
+                    domain: number_sense
+                    b: 0.4
+                    theta_before: 0.28
+                    se_before: 0.45
+                    info: 0.24
+                    pick_rank: 2
+                    top_k: 5
+                    pool_size: 61
+                    previous_domain: operations
+                    reason: "Max information near θ̂ 0.28 (top 5 pool, picked #2); balances Number sense after Operations."
+                    choice_index: 1
+                    correct: true
+                    theta_after: 0.31
+                    se_after: 0.42
+                    cs_after: 531
+                    true_theta: null
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Validation'
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/test-sessions/{sessionId}/trace:
+    get:
+      operationId: getTestTrace
+      summary: Teacher ability trace - engine config, every answered step, stop reason, result.
+      description: |
+        Contains only ANSWERED items (never the presented, unanswered one). Used to open the
+        trace panel mid-test and by the result page replay. `result` is null until completed.
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Full trace.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trace'
+              example:
+                session_id: 0193a6c2-5000-7a10-8000-000000000900
+                kind: screening
+                status: completed
+                answer_mode: live
+                student:
+                  id: 0193a6c2-4000-7a10-8000-000000000031
+                  first_name: Maya
+                  last_name: Okafor
+                  grade: 3
+                window_name: Winter
+                created_at: '2027-01-14T14:48:00Z'
+                completed_at: '2027-01-14T15:02:10Z'
+                engine:
+                  prior_mean: 0.0
+                  prior_sd: 1.0
+                  prior_source: grade_mean
+                  start_theta: 0.0
+                  se_target: 0.3
+                  min_items: 10
+                  max_items: 30
+                steps:
+                  - seq: 1
+                    item_id: 0193a6c2-8000-7a10-8000-000000000101
+                    domain: number_sense
+                    b: 0.02
+                    theta_before: 0.0
+                    se_before: 1.0
+                    info: 0.25
+                    pick_rank: 1
+                    top_k: 5
+                    pool_size: 88
+                    previous_domain: null
+                    reason: "Max information near θ̂ 0.00 (top 5 pool, picked #1); starts the rotation with Number sense."
+                    choice_index: 2
+                    correct: false
+                    theta_after: -0.52
+                    se_after: 0.83
+                    cs_after: 448
+                    true_theta: null
+                stop:
+                  reason: se_target
+                  message: 'Stopped at item 14: SE 0.29 is below 0.30.'
+                result:
+                  theta: -0.48
+                  se: 0.29
+                  cs: 452
+                  cs_se: 29
+                  percentile: 18
+                  tier: support
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/test-sessions/{sessionId}/simulate:
+    post:
+      operationId: simulateTestSession
+      summary: Server answers with a simulated student of true θ - one step or run to the end.
+      description: |
+        Deterministic given (seed, item bank). Marks the session `answer_mode: simulated`
+        (excluded from norms, tiers, growth and decisions). 409 `mode-conflict` once a live
+        answer exists. `seed` is honored only on the first simulated step.
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulateRequest'
+            example:
+              true_theta: 0.5
+              mode: step
+      responses:
+        '200':
+          description: New steps (with the chosen choice for the highlight) and the resulting state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionState'
+              example:
+                id: 0193a6c2-5000-7a10-8000-000000000901
+                student:
+                  id: 0193a6c2-4000-7a10-8000-000000000031
+                  first_name: Maya
+                  last_name: Okafor
+                  grade: 3
+                kind: screening
+                status: in_progress
+                answer_mode: simulated
+                items_answered: 1
+                next_seq: 2
+                item:
+                  id: 0193a6c2-8000-7a10-8000-000000000233
+                  stem: 48 + 27 = ?
+                  choices:
+                    - '65'
+                    - '75'
+                    - '715'
+                    - '85'
+                  visual: null
+                steps:
+                  - seq: 1
+                    item_id: 0193a6c2-8000-7a10-8000-000000000101
+                    domain: number_sense
+                    b: 0.02
+                    theta_before: 0.0
+                    se_before: 1.0
+                    info: 0.25
+                    pick_rank: 3
+                    top_k: 5
+                    pool_size: 88
+                    previous_domain: null
+                    reason: "Max information near θ̂ 0.00 (top 5 pool, picked #3); starts the rotation with Number sense."
+                    choice_index: 1
+                    correct: true
+                    theta_after: 0.52
+                    se_after: 0.83
+                    cs_after: 552
+                    true_theta: 0.5
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Validation'
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/items:
+    get:
+      operationId: listItems
+      summary: Item bank table with filters, sort and offset pagination (stats included).
+      parameters:
+        - $ref: '#/components/parameters/DomainFilter'
+        - $ref: '#/components/parameters/GradeFilter'
+        - name: b_min
+          in: query
+          required: false
+          schema:
+            type: number
+        - name: b_max
+          in: query
+          required: false
+          schema:
+            type: number
+        - name: q
+          in: query
+          required: false
+          description: Case-insensitive substring of stem or code.
+          schema:
+            type: string
+            maxLength: 100
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            default: code
+            enum:
+              - code
+              - -code
+              - b
+              - -b
+              - administered
+              - -administered
+              - p_value
+              - -p_value
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: page_size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: One page of items.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemPage'
+              example:
+                items:
+                  - id: 0193a6c2-8000-7a10-8000-000000000412
+                    code: FS-0412
+                    stem: What is 3/4 of 12?
+                    domain: fractions
+                    grade_min: 3
+                    grade_max: 4
+                    b: 0.62
+                    template_id: fraction-of-set
+                    administered: 37
+                    p_value: 0.43
+                total: 812
+                page: 1
+                page_size: 50
+        '422':
+          $ref: '#/components/responses/Validation'
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/items/histogram:
+    get:
+      operationId: getItemHistogram
+      summary: Difficulty histogram, 24 bins of 0.25 on [-3, 3], stacked by domain.
+      description: Ignores b_min/b_max on purpose (the brush sets them). Items outside [-3, 3] count in the end bins.
+      parameters:
+        - $ref: '#/components/parameters/DomainFilter'
+        - $ref: '#/components/parameters/GradeFilter'
+      responses:
+        '200':
+          description: Histogram bins (always 24).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Histogram'
+              example:
+                min: -3
+                max: 3
+                bin_width: 0.25
+                bins:
+                  - lo: -3
+                    hi: -2.75
+                    by_domain:
+                      number_sense: 6
+                      operations: 3
+                      fractions: 0
+                      measurement: 0
+                      ratio: 0
+        '422':
+          $ref: '#/components/responses/Validation'
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/items/{itemId}:
+    get:
+      operationId: getItem
+      summary: Item preview drawer - stem, choices, answer key, template, b, stats. Staff only.
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+      responses:
+        '200':
+          description: Item detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemDetail'
+              example:
+                id: 0193a6c2-8000-7a10-8000-000000000412
+                code: FS-0412
+                stem: What is 3/4 of 12?
+                choices:
+                  - '6'
+                  - '8'
+                  - '9'
+                  - '4'
+                answer_index: 2
+                visual: null
+                domain: fractions
+                grade_min: 3
+                grade_max: 4
+                b: 0.62
+                template_id: fraction-of-set
+                template_name: Fraction of a set
+                params:
+                  numerator: 3
+                  denominator: 4
+                  whole: 12
+                administered: 37
+                correct: 16
+                p_value: 0.43
+                last_administered_at: '2027-01-29T15:40:00Z'
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/item-templates:
+    get:
+      operationId: listItemTemplates
+      summary: Item templates (defined in code) with their difficulty model and item count.
+      responses:
+        '200':
+          description: All templates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateList'
+              example:
+                templates:
+                  - id: fraction-of-set
+                    name: Fraction of a set
+                    domain: fractions
+                    grade_min: 3
+                    grade_max: 5
+                    description: Find a unit or non-unit fraction of a small whole number set.
+                    difficulty_model: b = -0.6 + 0.35·(denominator − 2) + 0.4·[numerator > 1] + 0.02·whole
+                    item_count: 64
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/item-templates/{templateId}/generate:
+    post:
+      operationId: generateItems
+      summary: Generate new items from a template (admin). Duplicates (same params) are skipped.
+      parameters:
+        - name: templateId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9-]{1,64}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateRequest'
+            example:
+              count: 20
+      responses:
+        '201':
+          description: Items created (may be fewer than requested if the param space is exhausted).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerateResult'
+              example:
+                template_id: fraction-of-set
+                template_name: Fraction of a set
+                requested: 20
+                created: 1
+                items:
+                  - id: 0193a6c2-8000-7a10-8000-000000000990
+                    code: FS-0990
+                    stem: What is 2/5 of 15?
+                    domain: fractions
+                    grade_min: 3
+                    grade_max: 5
+                    b: 0.93
+                    template_id: fraction-of-set
+                    administered: 0
+                    p_value: null
+        '422':
+          $ref: '#/components/responses/Validation'
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/settings:
+    get:
+      operationId: getSettings
+      summary: Windows, tier cuts, decision rule, defaults (Restore defaults) and whether the user may edit.
+      responses:
+        '200':
+          $ref: '#/components/responses/SettingsOk'
+        4XX:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: putSettings
+      summary: Save all settings atomically (admin); returns them with version + 1. Nothing changes on error.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingsUpdate'
+            example:
+              version: 7
+              windows:
+                - id: 0193a6c2-3000-7a10-8000-00000000000b
+                  name: Spring
+                  start_date: '2027-04-26'
+                  end_date: '2027-05-14'
+              tier_cuts:
+                - grade: 3
+                  season: winter
+                  on_track_min: 40
+                  watch_min: 25
+                  support_min: 10
+              decision_rule:
+                consecutive_points: 4
+                min_probes_for_trend: 6
+                slope_tolerance: 0.5
+      responses:
+        '200':
+          $ref: '#/components/responses/SettingsOk'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Validation'
+        4XX:
+          $ref: '#/components/responses/Error'
+  /api/v1/settings/tier-cuts/preview:
+    post:
+      operationId: previewTierCuts
+      summary: How many current-year screening results would change tier under proposed cuts (admin, read-only).
+      description: Client debounces 150 ms and aborts the previous request. Target p95 < 50 ms.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TierCutPreviewRequest'
+            example:
+              tier_cuts:
+                - grade: 3
+                  season: winter
+                  on_track_min: 45
+                  watch_min: 25
+                  support_min: 10
+      responses:
+        '200':
+          description: Counts of student-window results moving tier; matrix lists non-zero moves.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TierCutPreview'
+              example:
+                total: 418
+                moved: 9
+                up: 4
+                down: 5
+                matrix:
+                  - from: on_track
+                    to: watch
+                    count: 5
+                  - from: support
+                    to: watch
+                    count: 4
+        '422':
+          $ref: '#/components/responses/Validation'
+        4XX:
+          $ref: '#/components/responses/Error'
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: cairn_session
+  parameters:
+    DomainFilter:
+      name: domain
+      in: query
+      required: false
+      description: Repeatable (`domain=fractions&domain=ratio`).
+      schema:
+        type: array
+        items:
+          $ref: '#/components/schemas/Domain'
+    GradeFilter:
+      name: grade
+      in: query
+      required: false
+      description: Repeatable; an item matches if grade_min ≤ grade ≤ grade_max.
+      schema:
+        type: array
+        items:
+          $ref: '#/components/schemas/Grade'
+    ClassId:
+      name: classId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    StudentId:
+      name: studentId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    InterventionId:
+      name: interventionId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+  responses:
+    SessionStateOk:
+      description: Student-facing session state.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SessionState'
+          example:
+            id: 0193a6c2-5000-7a10-8000-000000000900
+            student:
+              id: 0193a6c2-4000-7a10-8000-000000000031
+              first_name: Maya
+              last_name: Okafor
+              grade: 3
+            kind: screening
+            status: in_progress
+            answer_mode: live
+            items_answered: 4
+            next_seq: 5
+            item:
+              id: 0193a6c2-8000-7a10-8000-000000000101
+              stem: How many dots are in the ten-frame?
+              choices:
+                - '6'
+                - '7'
+                - '8'
+                - '9'
+              visual:
+                kind: ten_frame
+                frames: 1
+                filled: 7
+    SettingsOk:
+      description: Current settings.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Settings'
+          example:
+            version: 7
+            editable: true
+            windows:
+              - id: 0193a6c2-3000-7a10-8000-00000000000b
+                season: spring
+                name: Spring
+                start_date: '2027-04-26'
+                end_date: '2027-05-14'
+                status: upcoming
+            tier_cuts:
+              - grade: 3
+                season: winter
+                on_track_min: 40
+                watch_min: 25
+                support_min: 10
+            decision_rule:
+              consecutive_points: 4
+              min_probes_for_trend: 6
+              slope_tolerance: 0.5
+            rule_text: If the last 4 probes are all below the aim line, intensify; if all above, raise the goal or consider exit; otherwise, with at least 6 probes, compare the trend slope to the aim slope (±0.5 CS per week).
+            defaults:
+              tier_cut:
+                on_track_min: 40
+                watch_min: 25
+                support_min: 10
+              decision_rule:
+                consecutive_points: 4
+                min_probes_for_trend: 6
+                slope_tolerance: 0.5
+    Error:
+      description: |
+        Generic problem. 401 unauthenticated (session missing or expired - go to sign-in),
+        403 forbidden (admin only) or bad-origin (CSRF), 404 not-found (also for records
+        outside the teacher's classes), 400 malformed JSON. See endpoints.md per endpoint.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:cairn:problem:unauthenticated
+            title: Sign in required
+            status: 401
+            detail: Your session has ended. Sign in again.
+    InvalidCredentials:
+      description: Wrong email or password (same response for unknown email).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:cairn:problem:invalid-credentials
+            title: Email or password is not right
+            status: 401
+            detail: Email or password is not right. Check them and try again.
+    Conflict:
+      description: |
+        State conflict. `type` is one of stale-submission, session-not-active, mode-conflict,
+        intervention-active, intervention-ended, stale-settings.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:cairn:problem:stale-submission
+            title: Answer was for an old question
+            status: 409
+            detail: Expected seq 10 for item 0193a6c2-8000-7a10-8000-000000000611; reload the session.
+    Validation:
+      description: Invalid input. `errors` maps JSON paths to messages.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:cairn:problem:validation
+            title: Some fields need attention
+            status: 422
+            detail: Cut scores must be in order.
+            errors:
+              tier_cuts[3].watch_min:
+                - 'Cut scores must be in order: On Track ≥ Watch ≥ Support.'
+    RateLimited:
+      description: Too many sign-in attempts.
+      headers:
+        Retry-After:
+          description: Seconds until another attempt is allowed.
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:cairn:problem:rate-limited
+            title: Too many attempts
+            status: 429
+            detail: Wait a minute, then try again.
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details.
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          description: urn:cairn:problem:<slug>
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    Domain:
+      type: string
+      enum:
+        - number_sense
+        - operations
+        - fractions
+        - measurement
+        - ratio
+    Tier:
+      type: string
+      enum:
+        - on_track
+        - watch
+        - support
+        - intensive
+    Season:
+      type: string
+      enum:
+        - fall
+        - winter
+        - spring
+    TestKind:
+      type: string
+      enum:
+        - screening
+        - probe
+    StopReason:
+      type: string
+      description: se_target - SE below target after min items; max_items; pool_exhausted.
+      enum:
+        - se_target
+        - max_items
+        - pool_exhausted
+    SessionStatus:
+      type: string
+      enum:
+        - in_progress
+        - completed
+        - abandoned
+    AnswerMode:
+      description: Fixed by the first answer; null before it. Simulated sessions never count.
+      type:
+        - string
+        - 'null'
+      enum:
+        - live
+        - simulated
+        - null
+    Grade:
+      type: integer
+      minimum: 0
+      maximum: 6
+      description: 0 = Kindergarten.
+    Uuid:
+      type: string
+      format: uuid
+    StudentRef:
+      type: object
+      required:
+        - id
+        - first_name
+        - last_name
+        - grade
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        first_name:
+          type: string
+        last_name:
+          type: string
+        grade:
+          $ref: '#/components/schemas/Grade'
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+    User:
+      type: object
+      required:
+        - id
+        - email
+        - name
+        - role
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        email:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum:
+            - teacher
+            - admin
+    ClassSummary:
+      type: object
+      required:
+        - id
+        - name
+        - grade
+        - school_name
+        - student_count
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        name:
+          type: string
+        grade:
+          $ref: '#/components/schemas/Grade'
+        school_name:
+          type: string
+        student_count:
+          type: integer
+    ClassList:
+      type: object
+      required:
+        - classes
+      properties:
+        classes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClassSummary'
+    Window:
+      type: object
+      required:
+        - id
+        - season
+        - name
+        - start_date
+        - end_date
+        - status
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        season:
+          $ref: '#/components/schemas/Season'
+        name:
+          type: string
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+          description: Inclusive.
+        status:
+          type: string
+          description: Derived from today's date in the district time zone.
+          enum:
+            - upcoming
+            - open
+            - closed
+    ResultSummary:
+      type: object
+      description: Latest completed, counted screening in a window.
+      required:
+        - session_id
+        - cs
+        - cs_se
+        - percentile
+        - tier
+        - tested_at
+      properties:
+        session_id:
+          $ref: '#/components/schemas/Uuid'
+        cs:
+          type: integer
+        cs_se:
+          type: integer
+        percentile:
+          type: integer
+          minimum: 1
+          maximum: 99
+        tier:
+          $ref: '#/components/schemas/Tier'
+        tested_at:
+          type: string
+          format: date-time
+    TierCounts:
+      type: object
+      required:
+        - on_track
+        - watch
+        - support
+        - intensive
+        - not_tested
+      properties:
+        on_track:
+          type: integer
+        watch:
+          type: integer
+        support:
+          type: integer
+        intensive:
+          type: integer
+        not_tested:
+          type: integer
+    RosterRow:
+      type: object
+      required:
+        - student_id
+        - first_name
+        - last_name
+        - result
+        - sparkline
+        - last_tested_at
+        - open_session_id
+      properties:
+        student_id:
+          $ref: '#/components/schemas/Uuid'
+        first_name:
+          type: string
+        last_name:
+          type: string
+        result:
+          description: Null = not tested in this window ("Not tested", row action "Start test").
+          oneOf:
+            - $ref: '#/components/schemas/ResultSummary'
+            - type: 'null'
+        sparkline:
+          type: array
+          description: Up to 8 screening CS values (one per window), oldest first.
+          maxItems: 8
+          items:
+            type: integer
+        last_tested_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        open_session_id:
+          description: In-progress session to resume, if any.
+          type:
+            - string
+            - 'null'
+          format: uuid
+    ClassOverview:
+      type: object
+      required:
+        - class
+        - window_id
+        - windows
+        - progress
+        - distribution
+        - rows
+      properties:
+        class:
+          $ref: '#/components/schemas/ClassSummary'
+        window_id:
+          $ref: '#/components/schemas/Uuid'
+        windows:
+          type: array
+          description: Current school year windows (switcher); `window_id` is the selected one.
+          items:
+            $ref: '#/components/schemas/Window'
+        progress:
+          type: object
+          required:
+            - tested
+            - total
+          properties:
+            tested:
+              type: integer
+            total:
+              type: integer
+        distribution:
+          $ref: '#/components/schemas/TierCounts'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/RosterRow'
+    DatedCs:
+      type: object
+      required:
+        - date
+        - cs
+      properties:
+        date:
+          type: string
+          format: date
+        cs:
+          type: integer
+    Goal:
+      type: object
+      description: Aim line runs from (baseline_date, baseline_cs) to (end_date, target_cs).
+      required:
+        - id
+        - baseline_cs
+        - baseline_date
+        - target_cs
+        - end_date
+        - aim_slope_per_week
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        baseline_cs:
+          type: integer
+        baseline_date:
+          type: string
+          format: date
+        target_cs:
+          type: integer
+        end_date:
+          type: string
+          format: date
+        aim_slope_per_week:
+          type: number
+          description: (target_cs − baseline_cs) / (days(end_date − baseline_date) / 7), 1 dp.
+        created_at:
+          type: string
+          format: date-time
+    Trend:
+      type: object
+      description: OLS fit over probes since the goal baseline; draw start→end.
+      required:
+        - start_date
+        - start_cs
+        - end_date
+        - end_cs
+        - slope_per_week
+        - n_points
+        - provisional
+      properties:
+        start_date:
+          type: string
+          format: date
+        start_cs:
+          type: number
+        end_date:
+          type: string
+          format: date
+        end_cs:
+          type: number
+        slope_per_week:
+          type: number
+        n_points:
+          type: integer
+        provisional:
+          type: boolean
+          description: True while n_points < min_probes_for_trend (draw dashed).
+    DecisionPoint:
+      type: object
+      required:
+        - date
+        - cs
+        - aim_cs
+        - position
+      properties:
+        date:
+          type: string
+          format: date
+        cs:
+          type: integer
+        aim_cs:
+          type: number
+        position:
+          type: string
+          enum:
+            - above
+            - below
+            - on
+    Decision:
+      type: object
+      required:
+        - verdict
+        - rule
+        - explanation
+        - probes_count
+        - probes_needed
+        - last_points
+        - trend_slope
+        - aim_slope
+        - slope_tolerance
+      properties:
+        verdict:
+          type: string
+          enum:
+            - keep_going
+            - intensify
+            - raise_goal
+            - insufficient_data
+            - no_goal
+        rule:
+          type: string
+          description: Which rule fired (ADR "Decision rule").
+          enum:
+            - no_goal
+            - too_few_points
+            - consecutive_below
+            - consecutive_above
+            - trend_below_aim
+            - trend_above_aim
+            - trend_on_aim
+        explanation:
+          type: string
+        probes_count:
+          type: integer
+        probes_needed:
+          type: integer
+        last_points:
+          type: array
+          description: The last `consecutive_points` probes vs the aim line (may be fewer).
+          items:
+            $ref: '#/components/schemas/DecisionPoint'
+        trend_slope:
+          type:
+            - number
+            - 'null'
+        aim_slope:
+          type:
+            - number
+            - 'null'
+        slope_tolerance:
+          type: number
+    Intervention:
+      type: object
+      required:
+        - id
+        - name
+        - start_date
+        - end_date
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        name:
+          type: string
+        start_date:
+          type: string
+          format: date
+        end_date:
+          description: Null while active.
+          type:
+            - string
+            - 'null'
+          format: date
+    TestRow:
+      type: object
+      description: A completed session. The growth chart plots rows with counted = true.
+      required:
+        - session_id
+        - kind
+        - date
+        - window_id
+        - cs
+        - cs_se
+        - percentile
+        - tier
+        - items
+        - stop_reason
+        - counted
+      properties:
+        session_id:
+          $ref: '#/components/schemas/Uuid'
+        kind:
+          $ref: '#/components/schemas/TestKind'
+        date:
+          type: string
+          format: date
+          description: Completion date in the district time zone.
+        window_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        cs:
+          type: integer
+        cs_se:
+          type: integer
+        percentile:
+          description: Screenings only; probes are not normed.
+          type:
+            - integer
+            - 'null'
+        tier:
+          oneOf:
+            - $ref: '#/components/schemas/Tier'
+            - type: 'null'
+        items:
+          type: integer
+        stop_reason:
+          $ref: '#/components/schemas/StopReason'
+        counted:
+          type: boolean
+          description: False for simulated sessions (listed in history, never in growth, norms or decisions).
+    StudentDetail:
+      type: object
+      required:
+        - student
+        - current
+        - windows
+        - goal
+        - goal_baseline
+        - trend
+        - decision
+        - interventions
+        - tests
+      properties:
+        student:
+          allOf:
+            - $ref: '#/components/schemas/StudentRef'
+            - type: object
+              required:
+                - class_id
+                - class_name
+                - school_name
+              properties:
+                class_id:
+                  $ref: '#/components/schemas/Uuid'
+                class_name:
+                  type: string
+                school_name:
+                  type: string
+        current:
+          description: Latest counted screening (header CS ± SE, percentile, tier).
+          oneOf:
+            - $ref: '#/components/schemas/ResultSummary'
+            - type: 'null'
+        windows:
+          type: array
+          description: Window bands for the chart (current school year).
+          items:
+            $ref: '#/components/schemas/Window'
+        goal:
+          oneOf:
+            - $ref: '#/components/schemas/Goal'
+            - type: 'null'
+        goal_baseline:
+          description: Baseline a new goal (or rebaseline) would use; null = no counted test yet.
+          oneOf:
+            - $ref: '#/components/schemas/DatedCs'
+            - type: 'null'
+        trend:
+          oneOf:
+            - $ref: '#/components/schemas/Trend'
+            - type: 'null'
+        decision:
+          $ref: '#/components/schemas/Decision'
+        interventions:
+          type: array
+          description: Phases, oldest first.
+          items:
+            $ref: '#/components/schemas/Intervention'
+        tests:
+          type: array
+          description: Completed sessions, oldest first (chart + history list).
+          items:
+            $ref: '#/components/schemas/TestRow'
+    GoalUpsert:
+      type: object
+      required:
+        - target_cs
+        - end_date
+      properties:
+        target_cs:
+          type: integer
+          minimum: 100
+          maximum: 900
+        end_date:
+          type: string
+          format: date
+          description: Must be at least 2 weeks after the baseline date.
+        rebaseline:
+          type: boolean
+          default: false
+    InterventionStart:
+      type: object
+      required:
+        - name
+        - start_date
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        start_date:
+          type: string
+          format: date
+    InterventionEnd:
+      type: object
+      required:
+        - end_date
+      properties:
+        end_date:
+          type: string
+          format: date
+          description: On or after start_date, not in the future.
+    CreateTestSession:
+      type: object
+      required:
+        - student_id
+        - kind
+      properties:
+        student_id:
+          $ref: '#/components/schemas/Uuid'
+        kind:
+          $ref: '#/components/schemas/TestKind'
+        window_id:
+          description: Screening only; default the open window. Must be open.
+          type: string
+          format: uuid
+        restart:
+          type: boolean
+          default: false
+          description: Abandon an in-progress session of the same kind and start fresh.
+    TenFrame:
+      type: object
+      required:
+        - kind
+        - frames
+        - filled
+      properties:
+        kind:
+          const: ten_frame
+        frames:
+          type: integer
+          minimum: 1
+          maximum: 2
+        filled:
+          type: integer
+          minimum: 0
+          maximum: 20
+    NumberLine:
+      type: object
+      required:
+        - kind
+        - min
+        - max
+        - step
+        - marked
+      properties:
+        kind:
+          const: number_line
+        min:
+          type: number
+        max:
+          type: number
+        step:
+          type: number
+        marked:
+          type:
+            - number
+            - 'null'
+    FractionBar:
+      type: object
+      required:
+        - kind
+        - parts
+        - shaded
+      properties:
+        kind:
+          const: fraction_bar
+        parts:
+          type: integer
+          minimum: 1
+          maximum: 12
+        shaded:
+          type: integer
+          minimum: 0
+          maximum: 12
+    Visual:
+      description: Declarative picture, discriminated by `kind`; the web app renders it as SVG.
+      oneOf:
+        - $ref: '#/components/schemas/TenFrame'
+        - $ref: '#/components/schemas/NumberLine'
+        - $ref: '#/components/schemas/FractionBar'
+    PresentedItem:
+      type: object
+      description: What the child sees. No b, domain, answer key.
+      required:
+        - id
+        - stem
+        - choices
+        - visual
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        stem:
+          type: string
+        choices:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: string
+        visual:
+          oneOf:
+            - $ref: '#/components/schemas/Visual'
+            - type: 'null'
+    SessionState:
+      type: object
+      description: Student-safe. Never contains θ, SE, b or answer keys, except `steps` when explicitly requested.
+      required:
+        - id
+        - student
+        - kind
+        - status
+        - answer_mode
+        - items_answered
+        - next_seq
+        - item
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        student:
+          $ref: '#/components/schemas/StudentRef'
+        kind:
+          $ref: '#/components/schemas/TestKind'
+        status:
+          $ref: '#/components/schemas/SessionStatus'
+        answer_mode:
+          $ref: '#/components/schemas/AnswerMode'
+        items_answered:
+          type: integer
+        next_seq:
+          type: integer
+          description: The seq the next submit must carry (= items_answered + 1).
+        item:
+          description: Current item; null when not in progress.
+          oneOf:
+            - $ref: '#/components/schemas/PresentedItem'
+            - type: 'null'
+        steps:
+          type: array
+          description: Only from simulate (steps answered by that call) or submit with include=trace (the scored step).
+          items:
+            $ref: '#/components/schemas/TraceStep'
+    SubmitResponse:
+      type: object
+      required:
+        - seq
+        - item_id
+        - choice_index
+      properties:
+        seq:
+          type: integer
+          minimum: 1
+        item_id:
+          $ref: '#/components/schemas/Uuid'
+        choice_index:
+          type: integer
+          minimum: 0
+          maximum: 3
+    TraceStep:
+      type: object
+      description: One answered item - why it was picked, the answer, the estimate after.
+      required:
+        - seq
+        - item_id
+        - domain
+        - b
+        - theta_before
+        - se_before
+        - info
+        - pick_rank
+        - top_k
+        - pool_size
+        - previous_domain
+        - reason
+        - choice_index
+        - correct
+        - theta_after
+        - se_after
+        - cs_after
+        - true_theta
+      properties:
+        seq:
+          type: integer
+        item_id:
+          $ref: '#/components/schemas/Uuid'
+        domain:
+          $ref: '#/components/schemas/Domain'
+        b:
+          type: number
+        theta_before:
+          type: number
+          description: θ̂ when the item was selected.
+        se_before:
+          type: number
+        info:
+          type: number
+          description: Fisher information P(1−P) at theta_before.
+        pick_rank:
+          type: integer
+          description: Rank (1 = most informative) of the randomesque pick within the top-k.
+        top_k:
+          type: integer
+        pool_size:
+          type: integer
+          description: Eligible items in the target domain at selection.
+        previous_domain:
+          oneOf:
+            - $ref: '#/components/schemas/Domain'
+            - type: 'null'
+        reason:
+          type: string
+          description: Server-written sentence for the annotation row.
+        choice_index:
+          type: integer
+        correct:
+          type: boolean
+        theta_after:
+          type: number
+        se_after:
+          type: number
+        cs_after:
+          type: integer
+        true_theta:
+          description: Simulated student's true θ; null for live answers.
+          type:
+            - number
+            - 'null'
+    Trace:
+      type: object
+      required:
+        - session_id
+        - kind
+        - status
+        - answer_mode
+        - student
+        - window_name
+        - created_at
+        - completed_at
+        - engine
+        - steps
+        - stop
+        - result
+      properties:
+        session_id:
+          $ref: '#/components/schemas/Uuid'
+        kind:
+          $ref: '#/components/schemas/TestKind'
+        status:
+          $ref: '#/components/schemas/SessionStatus'
+        answer_mode:
+          $ref: '#/components/schemas/AnswerMode'
+        student:
+          $ref: '#/components/schemas/StudentRef'
+        window_name:
+          type:
+            - string
+            - 'null'
+        created_at:
+          type: string
+          format: date-time
+        completed_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        engine:
+          type: object
+          description: Snapshot taken at session creation (settings changes never alter a running test).
+          required:
+            - prior_mean
+            - prior_sd
+            - prior_source
+            - start_theta
+            - se_target
+            - min_items
+            - max_items
+          properties:
+            prior_mean:
+              type: number
+            prior_sd:
+              type: number
+            prior_source:
+              type: string
+              enum:
+                - grade_mean
+                - last_screening
+            start_theta:
+              type: number
+            se_target:
+              type: number
+            min_items:
+              type: integer
+            max_items:
+              type: integer
+        steps:
+          type: array
+          description: Answered steps, seq ascending.
+          items:
+            $ref: '#/components/schemas/TraceStep'
+        stop:
+          oneOf:
+            - type: object
+              required:
+                - reason
+                - message
+              properties:
+                reason:
+                  $ref: '#/components/schemas/StopReason'
+                message:
+                  type: string
+            - type: 'null'
+        result:
+          oneOf:
+            - type: object
+              required:
+                - theta
+                - se
+                - cs
+                - cs_se
+                - percentile
+                - tier
+              properties:
+                theta:
+                  type: number
+                se:
+                  type: number
+                cs:
+                  type: integer
+                cs_se:
+                  type: integer
+                percentile:
+                  description: Screenings only. A simulated result is ranked against the live norm group.
+                  type:
+                    - integer
+                    - 'null'
+                tier:
+                  oneOf:
+                    - $ref: '#/components/schemas/Tier'
+                    - type: 'null'
+            - type: 'null'
+    SimulateRequest:
+      type: object
+      required:
+        - true_theta
+        - mode
+      properties:
+        true_theta:
+          type: number
+          minimum: -4
+          maximum: 4
+        mode:
+          type: string
+          enum:
+            - step
+            - run
+        seed:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+    ItemSummary:
+      type: object
+      required:
+        - id
+        - code
+        - stem
+        - domain
+        - grade_min
+        - grade_max
+        - b
+        - template_id
+        - administered
+        - p_value
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        code:
+          type: string
+        stem:
+          type: string
+        domain:
+          $ref: '#/components/schemas/Domain'
+        grade_min:
+          $ref: '#/components/schemas/Grade'
+        grade_max:
+          $ref: '#/components/schemas/Grade'
+        b:
+          type: number
+        template_id:
+          type: string
+        administered:
+          type: integer
+          description: Live responses to this item.
+        p_value:
+          description: Proportion correct over live responses; null if never administered.
+          type:
+            - number
+            - 'null'
+    ItemPage:
+      type: object
+      required:
+        - items
+        - total
+        - page
+        - page_size
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemSummary'
+        total:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+    ItemDetail:
+      allOf:
+        - $ref: '#/components/schemas/ItemSummary'
+        - type: object
+          required:
+            - choices
+            - answer_index
+            - visual
+            - template_name
+            - params
+            - correct
+            - last_administered_at
+          properties:
+            choices:
+              type: array
+              minItems: 4
+              maxItems: 4
+              items:
+                type: string
+            answer_index:
+              type: integer
+              minimum: 0
+              maximum: 3
+            visual:
+              oneOf:
+                - $ref: '#/components/schemas/Visual'
+                - type: 'null'
+            template_name:
+              type: string
+            params:
+              type: object
+              description: Template parameters that produced the item.
+              additionalProperties: true
+            correct:
+              type: integer
+              description: Live correct responses (p_value = correct / administered).
+            last_administered_at:
+              type:
+                - string
+                - 'null'
+              format: date-time
+    DomainCounts:
+      type: object
+      required:
+        - number_sense
+        - operations
+        - fractions
+        - measurement
+        - ratio
+      properties:
+        number_sense:
+          type: integer
+        operations:
+          type: integer
+        fractions:
+          type: integer
+        measurement:
+          type: integer
+        ratio:
+          type: integer
+    Histogram:
+      type: object
+      required:
+        - min
+        - max
+        - bin_width
+        - bins
+      properties:
+        min:
+          type: number
+        max:
+          type: number
+        bin_width:
+          type: number
+        bins:
+          type: array
+          items:
+            type: object
+            required:
+              - lo
+              - hi
+              - by_domain
+            properties:
+              lo:
+                type: number
+              hi:
+                type: number
+              by_domain:
+                $ref: '#/components/schemas/DomainCounts'
+    Template:
+      type: object
+      required:
+        - id
+        - name
+        - domain
+        - grade_min
+        - grade_max
+        - description
+        - difficulty_model
+        - item_count
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        domain:
+          $ref: '#/components/schemas/Domain'
+        grade_min:
+          $ref: '#/components/schemas/Grade'
+        grade_max:
+          $ref: '#/components/schemas/Grade'
+        description:
+          type: string
+        difficulty_model:
+          type: string
+          description: Human-readable formula for b from the params.
+        item_count:
+          type: integer
+    TemplateList:
+      type: object
+      required:
+        - templates
+      properties:
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/Template'
+    GenerateRequest:
+      type: object
+      required:
+        - count
+      properties:
+        count:
+          type: integer
+          minimum: 1
+          maximum: 50
+        seed:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+    GenerateResult:
+      type: object
+      required:
+        - template_id
+        - template_name
+        - requested
+        - created
+        - items
+      properties:
+        template_id:
+          type: string
+        template_name:
+          type: string
+        requested:
+          type: integer
+        created:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemSummary'
+    TierCutValues:
+      type: object
+      description: Percentile cuts. Tier = On Track if PR ≥ on_track_min, Watch if ≥ watch_min, Support if ≥ support_min, else Intensive.
+      required:
+        - on_track_min
+        - watch_min
+        - support_min
+      properties:
+        on_track_min:
+          type: integer
+          minimum: 2
+          maximum: 99
+        watch_min:
+          type: integer
+          minimum: 1
+          maximum: 98
+        support_min:
+          type: integer
+          minimum: 1
+          maximum: 97
+    TierCut:
+      allOf:
+        - $ref: '#/components/schemas/TierCutValues'
+        - type: object
+          required:
+            - grade
+            - season
+          properties:
+            grade:
+              $ref: '#/components/schemas/Grade'
+            season:
+              $ref: '#/components/schemas/Season'
+    DecisionRuleParams:
+      type: object
+      required:
+        - consecutive_points
+        - min_probes_for_trend
+        - slope_tolerance
+      properties:
+        consecutive_points:
+          type: integer
+          minimum: 3
+          maximum: 6
+        min_probes_for_trend:
+          type: integer
+          minimum: 4
+          maximum: 12
+        slope_tolerance:
+          type: number
+          minimum: 0
+          maximum: 5
+          description: CS per week; trend within aim ± tolerance = on aim.
+    Settings:
+      type: object
+      required:
+        - version
+        - editable
+        - windows
+        - tier_cuts
+        - decision_rule
+        - rule_text
+        - defaults
+      properties:
+        version:
+          type: integer
+        editable:
+          type: boolean
+          description: True for admins; teachers get read-only.
+        windows:
+          type: array
+          description: Current school year, fall/winter/spring.
+          items:
+            $ref: '#/components/schemas/Window'
+        tier_cuts:
+          type: array
+          description: One row per grade (0..6) x season.
+          items:
+            $ref: '#/components/schemas/TierCut'
+        decision_rule:
+          $ref: '#/components/schemas/DecisionRuleParams'
+        rule_text:
+          type: string
+        defaults:
+          type: object
+          required:
+            - tier_cut
+            - decision_rule
+          properties:
+            tier_cut:
+              $ref: '#/components/schemas/TierCutValues'
+            decision_rule:
+              $ref: '#/components/schemas/DecisionRuleParams'
+    SettingsUpdate:
+      type: object
+      required:
+        - version
+        - windows
+        - tier_cuts
+        - decision_rule
+      properties:
+        version:
+          type: integer
+          description: Version read; 409 stale-settings if it changed meanwhile.
+        windows:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            required:
+              - id
+              - name
+              - start_date
+              - end_date
+            properties:
+              id:
+                $ref: '#/components/schemas/Uuid'
+              name:
+                type: string
+                minLength: 1
+                maxLength: 40
+              start_date:
+                type: string
+                format: date
+              end_date:
+                type: string
+                format: date
+        tier_cuts:
+          type: array
+          maxItems: 21
+          items:
+            $ref: '#/components/schemas/TierCut'
+        decision_rule:
+          $ref: '#/components/schemas/DecisionRuleParams'
+    TierCutPreviewRequest:
+      type: object
+      required:
+        - tier_cuts
+      properties:
+        tier_cuts:
+          type: array
+          description: Proposed rows; grade x season pairs not listed keep their saved cuts.
+          maxItems: 21
+          items:
+            $ref: '#/components/schemas/TierCut'
+    TierCutPreview:
+      type: object
+      required:
+        - total
+        - moved
+        - up
+        - down
+        - matrix
+      properties:
+        total:
+          type: integer
+          description: Counted screening results (latest per student x window, current school year).
+        moved:
+          type: integer
+        up:
+          type: integer
+          description: Moved to a less intensive tier.
+        down:
+          type: integer
+        matrix:
+          type: array
+          description: Non-zero from→to moves only.
+          items:
+            type: object
+            required:
+              - from
+              - to
+              - count
+            properties:
+              from:
+                $ref: '#/components/schemas/Tier'
+              to:
+                $ref: '#/components/schemas/Tier'
+              count:
+                type: integer

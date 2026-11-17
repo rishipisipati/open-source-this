@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT LEAST(GREATEST(width_bucket(i.b, -3, 3, 24), 1), 24) AS \"bin!\", i.domain, count(*) AS \"n!\"\n           FROM items i\n           WHERE ($1::text[] IS NULL OR i.domain = ANY($1))\n             AND ($2::int2[] IS NULL OR EXISTS (SELECT 1 FROM unnest($2::int2[]) g WHERE g BETWEEN i.grade_min AND i.grade_max))\n           GROUP BY 1, 2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bin!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "domain",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int2Array"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "de48942f078616139e7edba778a15fa9ea07b010b221c7015a04df416faff0b5"
+}

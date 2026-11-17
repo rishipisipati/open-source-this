@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, stem, choices, visual FROM items WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "stem",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "choices",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 3,
+        "name": "visual",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "c349d53c4cd521e4fb507a171f35b6b9872cad1cca15b9acf273bb7752093291"
+}

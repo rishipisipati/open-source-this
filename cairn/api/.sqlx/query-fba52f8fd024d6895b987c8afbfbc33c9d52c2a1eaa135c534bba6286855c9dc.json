@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.name, t.domain, t.grade_min, t.grade_max, t.description, t.difficulty_model,\n                  (SELECT count(*) FROM items i WHERE i.template_id = t.id) AS \"item_count!\"\n           FROM item_templates t ORDER BY array_position(ARRAY['number_sense','operations','fractions','measurement','ratio'], t.domain), t.grade_min, t.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "domain",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "grade_min",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 4,
+        "name": "grade_max",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 5,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "difficulty_model",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "item_count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "fba52f8fd024d6895b987c8afbfbc33c9d52c2a1eaa135c534bba6286855c9dc"
+}

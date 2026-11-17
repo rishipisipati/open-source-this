@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM windows WHERE NOT EXISTS (SELECT 1 FROM test_sessions t WHERE t.window_id = windows.id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "a051ce1eb19b9a6dc4799491a2d5803d153d5468e0b061eb3f7a322ec99ceb8b"
+}

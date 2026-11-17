@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.seq, r.item_id, i.domain, i.b, r.choice_index, r.correct, r.theta_after, r.se_after, r.reason, r.sim_true_theta\n           FROM responses r JOIN items i ON i.id = r.item_id WHERE r.session_id = $1 ORDER BY r.seq",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seq",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 1,
+        "name": "item_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "domain",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "b",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 4,
+        "name": "choice_index",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 5,
+        "name": "correct",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "theta_after",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "se_after",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 8,
+        "name": "reason",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 9,
+        "name": "sim_true_theta",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "4cad3b1b531dab76cb66f397d2b22fed317c904c0a00bdddd7463239c90b0ca7"
+}

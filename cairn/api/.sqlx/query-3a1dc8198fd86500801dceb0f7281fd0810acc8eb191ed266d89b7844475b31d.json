@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b, answer_index FROM items WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "b",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 1,
+        "name": "answer_index",
+        "type_info": "Int2"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "3a1dc8198fd86500801dceb0f7281fd0810acc8eb191ed266d89b7844475b31d"
+}

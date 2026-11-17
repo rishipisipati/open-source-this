@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.b, r.correct, i.domain FROM responses r JOIN items i ON i.id = r.item_id WHERE r.session_id = $1 ORDER BY r.seq",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "b",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 1,
+        "name": "correct",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "domain",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "0022c1c15de080e0a1e2c4c9ff8ed6d2f6d5257ad05ff9c18c20e11c938ded0d"
+}

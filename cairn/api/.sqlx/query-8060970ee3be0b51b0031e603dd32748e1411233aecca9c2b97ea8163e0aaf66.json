@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE test_sessions SET status = 'completed', current_item_id = NULL, current_selection = NULL,\n                       next_seq = $2, stop_reason = $3, theta = $4, se = $5, cs = $6, cs_se = $7,\n                       completed_at = now(),\n                       completed_on = (now() AT TIME ZONE COALESCE((SELECT timezone FROM settings WHERE id = 1), 'UTC'))::date,\n                       last_activity_at = now()\n                   WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int2",
+        "Text",
+        "Float8",
+        "Float8",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8060970ee3be0b51b0031e603dd32748e1411233aecca9c2b97ea8163e0aaf66"
+}

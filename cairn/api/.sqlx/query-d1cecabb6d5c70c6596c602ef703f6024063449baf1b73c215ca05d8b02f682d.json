@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (now() AT TIME ZONE COALESCE((SELECT timezone FROM settings WHERE id = 1), 'UTC'))::date AS \"d!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "d!",
+        "type_info": "Date"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d1cecabb6d5c70c6596c602ef703f6024063449baf1b73c215ca05d8b02f682d"
+}

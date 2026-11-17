@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT r.item_id FROM responses r JOIN test_sessions t ON t.id = r.session_id\n           WHERE t.student_id = $1 AND r.sim_true_theta IS NULL AND r.answered_at > now() - interval '90 days'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "item_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "460af2f313fa25bd6f6871e1cd2e9ff590ef0eb0e0b3f1b4cbf0d7660bb28e4a"
+}

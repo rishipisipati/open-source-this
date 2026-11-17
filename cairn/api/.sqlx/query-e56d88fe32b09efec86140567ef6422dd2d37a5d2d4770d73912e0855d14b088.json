@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH latest AS (\n               SELECT DISTINCT ON (window_id, student_id) id, student_id, window_id, grade, cs, cs_se, completed_at\n               FROM test_sessions\n               WHERE window_id = ANY($1) AND status = 'completed' AND answer_mode = 'live' AND kind = 'screening'\n               ORDER BY window_id, student_id, completed_at DESC\n           ), ranked AS (\n               SELECT l.*,\n                      rank() OVER (PARTITION BY window_id, grade ORDER BY cs) - 1 AS below,\n                      count(*) OVER (PARTITION BY window_id, grade, cs) AS equal,\n                      count(*) OVER (PARTITION BY window_id, grade) AS n\n               FROM latest l\n           )\n           SELECT r.id AS \"id!\", r.student_id AS \"student_id!\", r.window_id AS \"window_id!\", r.grade AS \"grade!\",\n                  w.season, r.cs AS \"cs!\", r.cs_se AS \"cs_se!\", r.completed_at AS \"completed_at!\",\n                  r.below AS \"below!\", r.equal AS \"equal!\", r.n AS \"n!\"\n           FROM ranked r JOIN windows w ON w.id = r.window_id\n           WHERE $2::uuid[] IS NULL OR r.student_id = ANY($2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "student_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "window_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "grade!",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 4,
+        "name": "season",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "cs!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "cs_se!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "completed_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "below!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "equal!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "e56d88fe32b09efec86140567ef6422dd2d37a5d2d4770d73912e0855d14b088"
+}

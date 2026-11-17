@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO test_sessions (id, student_id, kind, window_id, grade, status, answer_mode, prior_mean, prior_sd,\n               prior_source, start_theta, se_target, min_items, max_items, selection_seed, next_seq, stop_reason, theta, se,\n               cs, cs_se, created_by, created_at, last_activity_at, completed_at, completed_on)\n           SELECT u.id, u.student_id, u.kind, u.window_id, u.grade, 'completed', 'live', u.prior_mean, 1.0, u.prior_source,\n                  u.start_theta, 0.30, u.min_items, u.max_items, u.seed, u.next_seq, u.stop, u.theta, u.se, u.cs, u.cs_se,\n                  u.created_by, u.created_at, u.completed_at, u.completed_at, u.completed_on\n           FROM UNNEST($1::uuid[], $2::uuid[], $3::text[], $4::uuid[], $5::int2[], $6::float8[], $7::text[], $8::float8[],\n                       $9::int2[], $10::int2[], $11::int8[], $12::int2[], $13::text[], $14::float8[], $15::float8[],\n                       $16::int4[], $17::int4[], $18::uuid[], $19::timestamptz[], $20::timestamptz[], $21::date[])\n                AS u(id, student_id, kind, window_id, grade, prior_mean, prior_source, start_theta, min_items, max_items,\n                     seed, next_seq, stop, theta, se, cs, cs_se, created_by, created_at, completed_at, completed_on)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray",
+        "TextArray",
+        "UuidArray",
+        "Int2Array",
+        "Float8Array",
+        "TextArray",
+        "Float8Array",
+        "Int2Array",
+        "Int2Array",
+        "Int8Array",
+        "Int2Array",
+        "TextArray",
+        "Float8Array",
+        "Float8Array",
+        "Int4Array",
+        "Int4Array",
+        "UuidArray",
+        "TimestamptzArray",
+        "TimestamptzArray",
+        "DateArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "87159117efbca4f32fd0c1e68932723f96c7eabe717a97e547199c84988c50c9"
+}

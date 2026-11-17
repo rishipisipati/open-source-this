@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.id, i.start_date, i.end_date FROM interventions i\n           JOIN students s ON s.id = i.student_id JOIN classes c ON c.id = s.class_id\n           WHERE i.id = $1 AND ($2 OR c.teacher_id = $3)\n           FOR UPDATE OF i",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "start_date",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 2,
+        "name": "end_date",
+        "type_info": "Date"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "3d4d64f66c67cf6fd77677138dc99a55a5a4b79198e601697e0dc414d214c37b"
+}

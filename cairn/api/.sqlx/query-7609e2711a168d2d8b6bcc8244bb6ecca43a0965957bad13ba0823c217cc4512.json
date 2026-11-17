@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT theta AS \"theta!\" FROM test_sessions\n                   WHERE student_id = $1 AND kind = 'screening' AND status = 'completed' AND answer_mode = 'live'\n                   ORDER BY completed_at DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "theta!",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "7609e2711a168d2d8b6bcc8244bb6ecca43a0965957bad13ba0823c217cc4512"
+}

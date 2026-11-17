@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE test_sessions SET status = 'abandoned', current_item_id = NULL, current_selection = NULL\n           WHERE student_id = $1 AND kind = $2 AND status = 'in_progress'\n             AND (last_activity_at < now() - interval '24 hours' OR $3 OR window_id IS DISTINCT FROM $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bool",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4333ae6458c3e1acdc933d5aaeb1acfa99e3558375cb6cb4c6b8e76bea756a43"
+}

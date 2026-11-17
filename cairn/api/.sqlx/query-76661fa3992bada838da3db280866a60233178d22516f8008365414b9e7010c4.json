@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH filtered AS (\n               SELECT i.id, i.code, i.stem, i.domain, i.grade_min, i.grade_max, i.b, i.template_id FROM items i\n               WHERE ($1::text[] IS NULL OR i.domain = ANY($1))\n                 AND ($2::int2[] IS NULL OR EXISTS (SELECT 1 FROM unnest($2::int2[]) g WHERE g BETWEEN i.grade_min AND i.grade_max))\n                 AND ($3::float8 IS NULL OR i.b >= $3) AND ($4::float8 IS NULL OR i.b <= $4)\n                 AND ($5::text IS NULL OR i.stem ILIKE $5 OR i.code ILIKE $5)\n           ), stats AS (\n               SELECT r.item_id, count(*) AS administered, count(*) FILTER (WHERE r.correct) AS correct\n               FROM responses r WHERE r.sim_true_theta IS NULL AND r.item_id IN (SELECT id FROM filtered)\n               GROUP BY r.item_id\n           )\n           SELECT f.id, f.code, f.stem, f.domain, f.grade_min, f.grade_max, f.b, f.template_id,\n                  COALESCE(s.administered, 0) AS \"administered!\", COALESCE(s.correct, 0) AS \"correct!\"\n           FROM filtered f LEFT JOIN stats s ON s.item_id = f.id\n           ORDER BY\n             CASE WHEN $6 = 'b' THEN f.b END ASC,\n             CASE WHEN $6 = '-b' THEN f.b END DESC,\n             CASE WHEN $6 = 'administered' THEN COALESCE(s.administered, 0) END ASC,\n             CASE WHEN $6 = '-administered' THEN COALESCE(s.administered, 0) END DESC,\n             CASE WHEN $6 = 'p_value' THEN s.correct::float8 / NULLIF(s.administered, 0) END ASC NULLS LAST,\n             CASE WHEN $6 = '-p_value' THEN s.correct::float8 / NULLIF(s.administered, 0) END DESC NULLS LAST,\n             CASE WHEN $6 = '-code' THEN f.code END DESC,\n             f.code ASC\n           LIMIT $7 OFFSET $8",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "code",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "stem",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "domain",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "grade_min",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 5,
+        "name": "grade_max",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 6,
+        "name": "b",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "template_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "administered!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "correct!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int2Array",
+        "Float8",
+        "Float8",
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "76661fa3992bada838da3db280866a60233178d22516f8008365414b9e7010c4"
+}

@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO items (id, code, template_id, params, stem, choices, answer_index, visual, domain, grade_min, grade_max, b)\n           SELECT u.id, COALESCE(u.code, $3 || '-' || lpad(nextval('item_code_seq')::text, 4, '0')), $1, u.params, u.stem,\n                  ARRAY(SELECT jsonb_array_elements_text(u.choices)), u.answer_index, u.visual, $2, u.gmin, u.gmax, u.b\n           FROM UNNEST($4::uuid[], $5::text[], $6::jsonb[], $7::text[], $8::jsonb[], $9::int2[], $10::jsonb[], $11::int2[], $12::int2[], $13::float8[])\n                WITH ORDINALITY AS u(id, code, params, stem, choices, answer_index, visual, gmin, gmax, b, ord)\n           ORDER BY u.ord\n           ON CONFLICT (template_id, params) DO NOTHING\n           RETURNING id, code, stem, domain, grade_min, grade_max, b, template_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "code",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "stem",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "domain",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "grade_min",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 5,
+        "name": "grade_max",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 6,
+        "name": "b",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "template_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "UuidArray",
+        "TextArray",
+        "JsonbArray",
+        "TextArray",
+        "JsonbArray",
+        "Int2Array",
+        "JsonbArray",
+        "Int2Array",
+        "Int2Array",
+        "Float8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "4ab111c4167a08dd015c074adebc0f8bfff9e2c6f56f38709fda0715a4a687e0"
+}

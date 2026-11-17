@@ -1,0 +1,66 @@
+# Cairn: local/self-hosted stack. `docker compose up --build`, then open http://localhost:8080
+# Demo sign-in: teacher@cairn.test or admin@cairn.test / cairn-demo-2026 (seeded because CAIRN_SEED=1).
+name: cairn
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cairn
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cairn-local-only}
+      POSTGRES_DB: cairn
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cairn -d cairn"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # Runs migrations on start, then seeds the demo district once (idempotent).
+    environment:
+      DATABASE_URL: postgres://cairn:${POSTGRES_PASSWORD:-cairn-local-only}@db:5432/cairn
+      CAIRN_BIND: 0.0.0.0:8080
+      CAIRN_SEED: ${CAIRN_SEED:-1}
+      CAIRN_ALLOWED_ORIGINS: ${CAIRN_ALLOWED_ORIGINS:-http://localhost:8080}
+      # Local http only. Behind HTTPS (any real deployment) this must be true.
+      CAIRN_COOKIE_SECURE: ${CAIRN_COOKIE_SECURE:-false}
+      # nginx (web) is the one trusted proxy in front of the API.
+      CAIRN_TRUSTED_PROXY_HOPS: "1"
+      RUST_LOG: ${RUST_LOG:-info}
+    expose:
+      - "8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/cairn", "healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${CAIRN_WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz && wget -q -O /dev/null http://127.0.0.1:8080/index.html"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

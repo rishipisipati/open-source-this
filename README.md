@@ -36,6 +36,7 @@ Each project is built in a single automated run:
 | [**Tranche**](tranche/) | Equity management / cap tables | A dated, append-only ownership ledger you can scrub to any date, a live round modeler and exit waterfall where every number can show its math step by step, exact-fraction engine (Rust + mirrored TS), Postgres |
 | [**Muster**](muster/) | Remote monitoring & management (RMM) for MSP/IT fleets | A live fleet health grid driven by a built-in 240-device simulator, alerts that show the samples and hysteresis behind them, and patch rings with an automatic circuit breaker; Rust + Svelte 5 + Postgres |
 | [Lintel](lintel/) | Workforce identity & sign-on policy consoles | Draft policies preview their impact on the whole directory × every app before publish; every decision (simulator, heatmap, real OIDC sign-in) carries an explainable trace; versioned policy-as-data, self-hosted |
+| [**Cairn**](cairn/) | K–12 adaptive assessment & progress monitoring | An explainable Rasch adaptive math screener with a live, replayable ability trace and a built-in simulated student, an open item bank generated from templates, local norms with editable tier cuts (live impact preview), and growth charts whose decision rule says which rule fired; Rust + Svelte 5 + Postgres |
 
 Every project runs the same way:
 

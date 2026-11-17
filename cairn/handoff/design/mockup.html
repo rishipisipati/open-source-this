@@ -1,0 +1,146 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cairn test session mockup</title>
+<style>
+@font-face{font-family:"Nunito Variable";src:url(fonts/nunito-latin-wght-normal.woff2) format("woff2");font-weight:200 1000}
+@font-face{font-family:"JetBrains Mono Variable";src:url(fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 800}
+:root{--font-display:"Nunito Variable",ui-rounded,sans-serif;--font-sans:"Inter",system-ui,sans-serif;--font-mono:"JetBrains Mono Variable",monospace;
+  color-scheme: light;
+  --shadow-rgb: 28 40 44;
+  --c-bg: #f5f6f3;          /* cool paper with a green cast */
+  --c-bg-sunk: #eceee9;
+  --c-surface: #ffffff;
+  --c-surface-2: #f9faf8;
+  --c-border: #dde1da;
+  --c-border-strong: #bfc6bc;
+  --c-text: #1b2623;        /* 15.6:1 on bg */
+  --c-muted: #55645f;       /* 5.6:1 on bg */
+  --c-accent: #1d6a67;      /* deep teal; 5.9:1 on white */
+  --c-accent-hover: #155451;
+  --c-accent-soft: #dcefec;
+  --c-on-accent: #ffffff;
+  --c-focus: #2a7bd6;
+  --c-danger: #b3261e;
+  --c-danger-soft: #fbe6e3;
+  --c-success: #2b7a4b;
+
+  /* tiers: solid mark / tint bg / text on tint / text on solid. Glyphs: circle, triangle, diamond, square */
+  --c-t1: #2a7d4f; --c-t1-bg: #def2e5; --c-t1-fg: #17542f; --c-t1-on: #ffffff;
+  --c-t2: #c58a12; --c-t2-bg: #fbefcf; --c-t2-fg: #6b4700; --c-t2-on: #231800;
+  --c-t3: #bf530a; --c-t3-bg: #fde5d2; --c-t3-fg: #7c3306; --c-t3-on: #ffffff;
+  --c-t4: #b0213f; --c-t4-bg: #f9dde3; --c-t4-fg: #7d1129; --c-t4-on: #ffffff;
+
+  --c-ch-screen: #1d6a67;   /* screening points: filled circles */
+  --c-ch-probe: #5b6fc4;    /* probes: small hollow-ring dots */
+  --c-ch-aim: #8a5a00;      /* aim line: dashed */
+  --c-ch-trend: #a42d6b;    /* trend line: solid */
+  --c-ch-se: rgb(29 106 103 / 0.16);
+  --c-ch-grid: #e3e6e0;
+  --c-ch-phase: rgb(91 111 196 / 0.10);
+  --c-correct: #2b7a4b;
+  --c-incorrect: #a8542a;   /* not red: gentle for children */}
+:root.dark{
+  color-scheme: dark;
+  --shadow-rgb: 0 0 0;
+  --c-bg: #101615; --c-bg-sunk: #0b1110; --c-surface: #172120; --c-surface-2: #1c2827;
+  --c-border: #2b3a38; --c-border-strong: #43564f;
+  --c-text: #e8eeea; --c-muted: #9cada6;
+  --c-accent: #5fc4bd; --c-accent-hover: #86d8d2; --c-accent-soft: #19403f; --c-on-accent: #07201f;
+  --c-focus: #7db4f2; --c-danger: #f28b82; --c-danger-soft: #3d1f1d; --c-success: #6fcf97;
+  --c-t1: #4fb27a; --c-t1-bg: #17382a; --c-t1-fg: #a6e6c1; --c-t1-on: #06200f;
+  --c-t2: #e0aa33; --c-t2-bg: #3a2d0c; --c-t2-fg: #f5d98a; --c-t2-on: #231800;
+  --c-t3: #ee8541; --c-t3-bg: #40240f; --c-t3-fg: #fbbf93; --c-t3-on: #2a1004;
+  --c-t4: #e8627f; --c-t4-bg: #432029; --c-t4-fg: #f8aebd; --c-t4-on: #2d0510;
+  --c-ch-screen: #5fc4bd; --c-ch-probe: #94a4ee; --c-ch-aim: #e0aa33; --c-ch-trend: #f08cbc;
+  --c-ch-se: rgb(95 196 189 / 0.20); --c-ch-grid: #26332f; --c-ch-phase: rgb(148 164 238 / 0.12);
+  --c-correct: #6fcf97; --c-incorrect: #f0a37a;}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--c-bg);color:var(--c-text);font:15px/1.5 var(--font-sans);font-variant-numeric:tabular-nums;overflow:hidden}
+.mono{font-family:var(--font-mono);font-size:12px} .mu{color:var(--c-muted)}
+.app{display:flex;height:900px;width:1440px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 28px}
+.brand{display:flex;align-items:center;gap:10px;font:800 20px var(--font-display)}
+.brand .s{display:flex;flex-direction:column;align-items:center;gap:2px}
+.brand .s i{display:block;background:var(--c-accent);border-radius:5px}
+.who{color:var(--c-muted);font-size:14px;margin-left:8px;font-family:var(--font-sans);font-weight:500}
+.prog{display:flex;gap:7px;align-items:center}
+.prog i{width:14px;height:10px;border-radius:5px 5px 4px 4px;background:var(--c-border-strong);opacity:.55}
+.prog i.on{background:var(--c-accent);opacity:1} .prog i.cur{background:var(--c-accent);opacity:1;outline:3px solid var(--c-accent-soft);outline-offset:1px;width:20px;height:14px}
+.prog span{font:700 15px var(--font-display);color:var(--c-muted);margin-left:10px}
+.tb{display:flex;gap:10px}
+.btn{height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--c-border-strong);background:var(--c-surface);color:var(--c-text);font:600 13px var(--font-sans);display:inline-flex;align-items:center;gap:8px}
+kbd{font:600 11px var(--font-mono);border:1px solid var(--c-border-strong);border-radius:5px;padding:1px 6px;color:var(--c-muted);background:var(--c-surface-2)}
+.btn.on{background:var(--c-accent-soft);border-color:var(--c-accent);color:var(--c-text)}
+.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:0 40px 40px}
+.stem{font:800 44px/54px var(--font-display);text-align:center;max-width:680px;margin:0;text-wrap:balance}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:680px}
+.ch{min-height:84px;border-radius:24px;background:var(--c-surface);border:2px solid var(--c-border-strong);display:flex;align-items:center;gap:18px;padding:0 22px;font:800 32px var(--font-display);box-shadow:0 1px 2px rgb(var(--shadow-rgb)/.08)}
+.ch .k{width:34px;height:34px;border-radius:9px;background:var(--c-bg-sunk);color:var(--c-muted);font:700 15px var(--font-mono);display:grid;place-items:center}
+.ch.sel{background:var(--c-accent-soft);border:3px solid var(--c-accent);padding:0 21px}
+.ch.sel .k{background:var(--c-accent);color:var(--c-on-accent)}
+.ch .tick{margin-left:auto;color:var(--c-accent);font-size:26px}
+.next{height:58px;padding:0 44px;border-radius:16px;background:var(--c-accent);color:var(--c-on-accent);font:800 20px var(--font-display);border:0;display:inline-flex;align-items:center;gap:12px}
+.next kbd{background:transparent;color:var(--c-on-accent);border-color:currentColor;opacity:.8}
+.sim-note{font-size:12px;color:var(--c-muted)}
+.panel{width:384px;border-left:1px solid var(--c-border);background:var(--c-surface);display:flex;flex-direction:column;height:900px}
+.ph{padding:14px 18px 10px;display:flex;justify-content:space-between;align-items:flex-start}
+.ph h2{margin:0;font:800 17px var(--font-display)} .ph p{margin:0;font-size:12px;color:var(--c-muted)}
+.x{width:28px;height:28px;border-radius:8px;border:1px solid var(--c-border);display:grid;place-items:center;color:var(--c-muted)}
+.read{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;padding:0 18px 8px}
+.read div{display:flex;flex-direction:column} .read small{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--c-muted);font-weight:600}
+.read b{font:700 26px/32px var(--font-mono)}
+.se{margin:0 18px 6px;height:6px;border-radius:3px;background:var(--c-bg-sunk);position:relative}
+.se i{position:absolute;left:0;top:0;bottom:0;width:62%;border-radius:3px;background:var(--c-accent)}
+.se u{position:absolute;left:79%;top:-3px;bottom:-3px;width:2px;background:var(--c-text);opacity:.7}
+.sel2{display:flex;justify-content:space-between;margin:0 18px 6px;font-size:11px;color:var(--c-muted)}
+.chart{padding:0 14px} .ax{font:10px var(--font-mono);fill:var(--c-muted)}
+.leg{display:flex;gap:12px;padding:0 18px 6px;font-size:11px;color:var(--c-muted);align-items:center}
+.leg i{display:inline-block;vertical-align:middle;margin-right:4px}
+ol{list-style:none;margin:0;padding:0 18px;overflow:hidden;flex:1;min-height:0;border-top:1px solid var(--c-border)}
+li{padding:9px 0;border-bottom:1px solid var(--c-border)} li:first-child{background:linear-gradient(90deg,var(--c-accent-soft),transparent);margin:0 -18px;padding:9px 18px}
+.r1{display:flex;gap:8px;align-items:center} .r1 .mono:last-child{margin-left:auto}
+.dom{font-size:11px;font-weight:600;background:var(--c-bg-sunk);border-radius:99px;padding:1px 8px}
+li p{margin:3px 0;font-size:12px;color:var(--c-muted);line-height:17px}
+.r3{font-size:12px;display:flex;gap:6px;align-items:center;font-weight:600} .rd{width:8px;height:8px;border-radius:50%}
+.sim{border-top:1px solid var(--c-border);padding:12px 18px 16px;background:var(--c-surface-2)}
+.sim h3{margin:0 0 8px;font:700 11px var(--font-sans);letter-spacing:.07em;text-transform:uppercase;color:var(--c-muted);display:flex;justify-content:space-between}
+.slider{position:relative;height:22px;margin:2px 0 8px}
+.slider .tr{position:absolute;top:9px;left:0;right:0;height:4px;border-radius:2px;background:var(--c-border-strong)}
+.slider .fl{position:absolute;top:9px;left:50%;width:8.3%;height:4px;background:var(--c-accent)}
+.slider .th{position:absolute;top:2px;left:calc(58.3% - 9px);width:18px;height:18px;border-radius:50%;background:var(--c-accent);border:3px solid var(--c-surface);box-shadow:0 0 0 1.5px var(--c-accent)}
+.row{display:flex;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--c-border-strong);border-radius:9px;overflow:hidden;margin-left:auto}
+.seg span{padding:6px 9px;font:600 12px var(--font-sans);color:var(--c-muted)} .seg span.a{background:var(--c-accent);color:var(--c-on-accent)}
+.btn.p{background:var(--c-accent);color:var(--c-on-accent);border-color:var(--c-accent)}
+</style></head><body class="">
+<div class="app">
+<main class="main">
+ <div class="top"><div class="brand"><span class="s"><i style="width:10px;height:6px"></i><i style="width:16px;height:7px"></i><i style="width:24px;height:9px"></i></span>Cairn<span class="who">Maya R. &middot; Grade 3 screening</span></div>
+  <div class="prog" role="img" aria-label="Question 9"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="cur"></i><span>Question 9</span></div>
+  <div class="tb"><span class="btn on">Ability trace <kbd>T</kbd></span><span class="btn">Pause <kbd>P</kbd></span></div></div>
+ <section class="stage">
+  <h1 class="stem">Which fraction is equal to the shaded part?</h1>
+  <svg width="328" height="46" viewBox="0 0 328 46" aria-label="Bar split in 6 parts, 3 shaded"><rect x="2" y="2" width="50" height="40" rx="8" fill="var(--c-accent)" stroke="var(--c-accent)" stroke-width="2"/><rect x="56" y="2" width="50" height="40" rx="8" fill="var(--c-accent)" stroke="var(--c-accent)" stroke-width="2"/><rect x="110" y="2" width="50" height="40" rx="8" fill="var(--c-accent)" stroke="var(--c-accent)" stroke-width="2"/><rect x="164" y="2" width="50" height="40" rx="8" fill="var(--c-accent-soft)" stroke="var(--c-accent)" stroke-width="2"/><rect x="218" y="2" width="50" height="40" rx="8" fill="var(--c-accent-soft)" stroke="var(--c-accent)" stroke-width="2"/><rect x="272" y="2" width="50" height="40" rx="8" fill="var(--c-accent-soft)" stroke="var(--c-accent)" stroke-width="2"/></svg>
+  <div class="choices" role="radiogroup">
+   <div class="ch sel"><span class="k">1</span>1/2<span class="tick">&#10003;</span></div>
+   <div class="ch"><span class="k">2</span>1/3</div>
+   <div class="ch"><span class="k">3</span>2/3</div>
+   <div class="ch"><span class="k">4</span>3/4</div>
+  </div>
+  <button class="next">Next <kbd>Enter</kbd></button>
+ </section>
+</main>
+<aside class="panel" aria-label="Ability trace">
+ <div class="ph"><div><h2>Ability trace</h2><p>Rasch 1PL &middot; EAP &middot; prior N(0.20, 1)</p></div><span class="x">&times;</span></div>
+ <div class="read"><div><small>Ability &theta;</small><b>0.31</b></div><div><small>Cairn Scale</small><b>531</b></div><div><small>SE</small><b>0.42</b></div></div>
+ <div class="se"><i></i><u></u></div><div class="sel2"><span>SE 1.00 at start</span><span>stop below 0.30</span></div>
+ <div class="chart"><svg viewBox="0 0 336 196" width="100%" role="img" aria-label="Ability trace: theta 0.31 after 9 items, SE 0.42"><line x1="34" x2="326" y1="172.0" y2="172.0" stroke="var(--c-ch-grid)"/><text x="28" y="175.5" text-anchor="end" class="ax">-1</text><line x1="34" x2="326" y1="118.0" y2="118.0" stroke="var(--c-ch-grid)"/><text x="28" y="121.5" text-anchor="end" class="ax">0</text><line x1="34" x2="326" y1="64.0" y2="64.0" stroke="var(--c-ch-grid)"/><text x="28" y="67.5" text-anchor="end" class="ax">1</text><line x1="34" x2="326" y1="10.0" y2="10.0" stroke="var(--c-ch-grid)"/><text x="28" y="13.5" text-anchor="end" class="ax">2</text><text x="34.0" y="188" text-anchor="middle" class="ax">0</text><text x="107.0" y="188" text-anchor="middle" class="ax">3</text><text x="180.0" y="188" text-anchor="middle" class="ax">6</text><text x="253.0" y="188" text-anchor="middle" class="ax">9</text><text x="326.0" y="188" text-anchor="middle" class="ax">12</text>
+<polygon points="34.0,64.0 58.3,37.5 82.7,65.1 107.0,47.3 131.3,64.0 155.7,50.0 180.0,65.6 204.3,77.0 228.7,74.8 253.0,78.6 253.0,123.9 228.7,123.4 204.3,128.8 180.0,121.8 155.7,110.4 131.3,131.0 107.0,121.8 82.7,149.3 58.3,139.1 34.0,172.0" fill="var(--c-ch-se)"/>
+<polyline points="34.0,118.0 58.3,88.3 82.7,107.2 107.0,84.5 131.3,97.5 155.7,80.2 180.0,93.7 204.3,102.9 228.7,99.1 253.0,101.3" fill="none" stroke="var(--c-ch-screen)" stroke-width="2.25" stroke-linejoin="round"/><line x1="54.3" x2="62.3" y1="118.0" y2="118.0" stroke="var(--c-muted)" stroke-width="1.5"/><circle cx="58.3" cy="88.3" r="3.6" fill="var(--c-correct)" stroke="var(--c-surface)" stroke-width="1.5"/><line x1="78.7" x2="86.7" y1="88.3" y2="88.3" stroke="var(--c-muted)" stroke-width="1.5"/><circle cx="82.7" cy="107.2" r="3.6" fill="var(--c-incorrect)" stroke="var(--c-surface)" stroke-width="1.5"/><line x1="103.0" x2="111.0" y1="107.2" y2="107.2" stroke="var(--c-muted)" stroke-width="1.5"/><circle cx="107.0" cy="84.5" r="3.6" fill="var(--c-correct)" stroke="var(--c-surface)" stroke-width="1.5"/><line x1="127.3" x2="135.3" y1="85.6" y2="85.6" stroke="var(--c-muted)" stroke-width="1.5"/><circle cx="131.3" cy="97.5" r="3.6" fill="var(--c-incorrect)" stroke="var(--c-surface)" stroke-width="1.5"/><line x1="151.7" x2="159.7" y1="96.4" y2="96.4" stroke="var(--c-muted)" stroke-width="1.5"/><circle cx="155.7" cy="80.2" r="3.6" fill="var(--c-correct)" stroke="var(--c-surface)" stroke-width="1.5"/><line x1="176.0" x2="184.0" y1="80.2" y2="80.2" stroke="var(--c-muted)" stroke-width="1.5"/><circle cx="180.0" cy="93.7" r="3.6" fill="var(--c-incorrect)" stroke="var(--c-surface)" stroke-width="1.5"/><line x1="200.3" x2="208.3" y1="93.7" y2="93.7" stroke="var(--c-muted)" stroke-width="1.5"/><circle cx="204.3" cy="102.9" r="3.6" fill="var(--c-incorrect)" stroke="var(--c-surface)" stroke-width="1.5"/><line x1="224.7" x2="232.7" y1="101.8" y2="101.8" stroke="var(--c-muted)" stroke-width="1.5"/><circle cx="228.7" cy="99.1" r="3.6" fill="var(--c-correct)" stroke="var(--c-surface)" stroke-width="1.5"/><line x1="249.0" x2="257.0" y1="99.1" y2="99.1" stroke="var(--c-muted)" stroke-width="1.5"/><circle cx="253.0" cy="101.3" r="3.6" fill="var(--c-incorrect)" stroke="var(--c-surface)" stroke-width="1.5"/><circle cx="253.0" cy="101.3" r="8" fill="none" stroke="var(--c-ch-screen)" stroke-width="2" opacity=".55"/></svg></div>
+ <div class="leg"><span><svg width="16" height="8"><rect width="16" height="8" fill="var(--c-ch-se)"/><line x1="0" x2="16" y1="4" y2="4" stroke="var(--c-ch-screen)" stroke-width="2"/></svg> &theta; &plusmn; SE</span><span><i style="width:8px;height:2px;background:var(--c-muted)"></i>item b</span><span><i style="width:8px;height:8px;border-radius:50%;background:var(--c-correct)"></i>right</span><span><i style="width:8px;height:8px;border-radius:50%;background:var(--c-incorrect)"></i>wrong</span></div>
+ <ol aria-live="polite"><li><div class="r1"><b class="mono">#9</b><span class="dom">Fractions</span><span class="mono mu">b 0.35 &middot; info 0.24</span></div><p>Max information at θ 0.35 (picked #2 of top 5). Balances Fractions after Operations.</p><div class="r3"><span class="rd" style="background:var(--c-incorrect)"></span>Incorrect <span class="mono mu">&rarr; &theta; 0.31, SE 0.42</span></div></li><li><div class="r1"><b class="mono">#8</b><span class="dom">Operations</span><span class="mono mu">b 0.30 &middot; info 0.24</span></div><p>Max information at θ 0.28 (picked #1 of top 5). Next domain in round-robin.</p><div class="r3"><span class="rd" style="background:var(--c-correct)"></span>Correct <span class="mono mu">&rarr; &theta; 0.35, SE 0.45</span></div></li><li><div class="r1"><b class="mono">#7</b><span class="dom">Measurement</span><span class="mono mu">b 0.45 &middot; info 0.24</span></div><p>Max information at θ 0.45 (picked #3 of top 5). Balances Measurement.</p><div class="r3"><span class="rd" style="background:var(--c-incorrect)"></span>Incorrect <span class="mono mu">&rarr; &theta; 0.28, SE 0.48</span></div></li><li><div class="r1"><b class="mono">#6</b><span class="dom">Number sense</span><span class="mono mu">b 0.70 &middot; info 0.23</span></div><p>Max information at θ 0.70 (picked #1 of top 5). Balances Number sense.</p><div class="r3"><span class="rd" style="background:var(--c-incorrect)"></span>Incorrect <span class="mono mu">&rarr; &theta; 0.45, SE 0.52</span></div></li><li><div class="r1"><b class="mono">#5</b><span class="dom">Fractions</span><span class="mono mu">b 0.40 &middot; info 0.24</span></div><p>Max information at θ 0.38 (picked #4 of top 5). Fractions after Operations.</p><div class="r3"><span class="rd" style="background:var(--c-correct)"></span>Correct <span class="mono mu">&rarr; &theta; 0.70, SE 0.56</span></div></li></ol>
+ <div class="sim"><h3><span>Simulate student</span><span class="mono" style="text-transform:none;letter-spacing:0">true &theta; 0.50 &middot; CS 550</span></h3>
+  <div class="slider"><div class="tr"></div><div class="fl"></div><div class="th"></div></div>
+  <div class="row"><span class="btn">Step <kbd>S</kbd></span><span class="btn p">Run <kbd>R</kbd></span><div class="seg"><span>1x</span><span class="a">2x</span><span>5x</span><span>Instant</span></div></div></div>
+</aside>
+</div></body></html>

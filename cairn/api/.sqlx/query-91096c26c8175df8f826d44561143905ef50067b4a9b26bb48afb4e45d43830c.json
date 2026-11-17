@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.name, c.grade, s.name AS school_name,\n                  (SELECT count(*) FROM students st WHERE st.class_id = c.id AND st.active) AS \"student_count!\"\n           FROM classes c JOIN schools s ON s.id = c.school_id\n           WHERE $1 OR c.teacher_id = $2\n           ORDER BY s.name, c.name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "grade",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "school_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "student_count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "91096c26c8175df8f826d44561143905ef50067b4a9b26bb48afb4e45d43830c"
+}

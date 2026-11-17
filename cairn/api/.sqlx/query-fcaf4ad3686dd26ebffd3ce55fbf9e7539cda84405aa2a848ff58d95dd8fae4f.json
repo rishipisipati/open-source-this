@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE test_sessions SET answer_mode = 'live' WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fcaf4ad3686dd26ebffd3ce55fbf9e7539cda84405aa2a848ff58d95dd8fae4f"
+}

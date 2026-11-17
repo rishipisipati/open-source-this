@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.prior_source, t.start_theta, t.created_at, t.completed_at, t.stop_reason, t.theta, t.se, t.cs, t.cs_se,\n                  w.name AS \"window_name?\", st.first_name, st.last_name\n           FROM test_sessions t JOIN students st ON st.id = t.student_id LEFT JOIN windows w ON w.id = t.window_id\n           WHERE t.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "prior_source",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "start_theta",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 2,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "completed_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "stop_reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "theta",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 6,
+        "name": "se",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "cs",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "cs_se",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "window_name?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "first_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "last_name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "eab1e59fbb7f78f5e1871a4ad01bbd911ea27cd05141b85b9c26820d996c07ff"
+}

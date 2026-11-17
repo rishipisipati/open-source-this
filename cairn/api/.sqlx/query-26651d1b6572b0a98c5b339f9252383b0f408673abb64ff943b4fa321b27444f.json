@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE test_sessions SET next_seq = $2, current_item_id = $3, current_selection = $4, last_activity_at = now()\n                   WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int2",
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "26651d1b6572b0a98c5b339f9252383b0f408673abb64ff943b4fa321b27444f"
+}

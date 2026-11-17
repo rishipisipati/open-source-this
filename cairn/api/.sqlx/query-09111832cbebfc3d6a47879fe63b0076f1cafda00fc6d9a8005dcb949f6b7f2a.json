@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO goals (student_id, baseline_session_id, baseline_cs, baseline_date, target_cs, end_date, created_by, created_at)\n           SELECT u.s, u.b, u.cs, u.d, u.t, u.e, u.by, u.d + time '16:00'\n           FROM UNNEST($1::uuid[], $2::uuid[], $3::int4[], $4::date[], $5::int4[], $6::date[], $7::uuid[]) AS u(s, b, cs, d, t, e, by)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray",
+        "Int4Array",
+        "DateArray",
+        "Int4Array",
+        "DateArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "09111832cbebfc3d6a47879fe63b0076f1cafda00fc6d9a8005dcb949f6b7f2a"
+}

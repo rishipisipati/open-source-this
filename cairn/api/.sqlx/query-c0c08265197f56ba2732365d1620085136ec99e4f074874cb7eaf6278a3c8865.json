@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE settings SET district_name = 'Cedar Valley Unified' WHERE id = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "c0c08265197f56ba2732365d1620085136ec99e4f074874cb7eaf6278a3c8865"
+}

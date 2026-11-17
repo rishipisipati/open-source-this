@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT grade, season, on_track_min, watch_min, support_min FROM tier_cuts",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "grade",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 1,
+        "name": "season",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "on_track_min",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "watch_min",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 4,
+        "name": "support_min",
+        "type_info": "Int2"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "beb855903727d5a107778571b113408ebaf4bbcd00ff8bca5f9ab7d4b40adc7b"
+}

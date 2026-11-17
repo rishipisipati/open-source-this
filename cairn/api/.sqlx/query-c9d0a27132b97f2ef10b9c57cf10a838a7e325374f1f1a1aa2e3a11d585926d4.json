@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (student_id) student_id, id FROM test_sessions\n           WHERE student_id = ANY($1) AND status = 'in_progress' AND last_activity_at > now() - interval '24 hours'\n           ORDER BY student_id, (kind = 'screening') DESC, created_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "student_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "c9d0a27132b97f2ef10b9c57cf10a838a7e325374f1f1a1aa2e3a11d585926d4"
+}

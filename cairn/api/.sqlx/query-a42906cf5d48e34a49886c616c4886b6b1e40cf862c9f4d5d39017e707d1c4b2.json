@@ -1,0 +1,120 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.student_id, t.kind, t.window_id, t.grade, t.status, t.answer_mode, t.prior_mean, t.prior_sd,\n                     t.se_target, t.min_items, t.max_items, t.selection_seed, t.sim_seed, t.next_seq, t.current_item_id,\n                     t.current_selection\n              FROM test_sessions t JOIN students s ON s.id = t.student_id JOIN classes c ON c.id = s.class_id\n              WHERE t.id = $1 AND ($2 OR c.teacher_id = $3) FOR UPDATE OF t",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "student_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "window_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "grade",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 5,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "answer_mode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "prior_mean",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 8,
+        "name": "prior_sd",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 9,
+        "name": "se_target",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 10,
+        "name": "min_items",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 11,
+        "name": "max_items",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 12,
+        "name": "selection_seed",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 13,
+        "name": "sim_seed",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 14,
+        "name": "next_seq",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 15,
+        "name": "current_item_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 16,
+        "name": "current_selection",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "a42906cf5d48e34a49886c616c4886b6b1e40cf862c9f4d5d39017e707d1c4b2"
+}
