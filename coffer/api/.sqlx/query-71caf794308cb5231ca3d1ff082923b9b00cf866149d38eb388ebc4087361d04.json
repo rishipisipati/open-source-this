@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO scans (source_id, triggered_by) VALUES ($1, $2)\n           RETURNING id, status AS \"status: ScanStatus\", started_at, finished_at, added, changed, removed, error",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "status: ScanStatus",
+        "type_info": {
+          "Custom": {
+            "name": "scan_status",
+            "kind": {
+              "Enum": [
+                "running",
+                "succeeded",
+                "failed"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "finished_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "added",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "changed",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "removed",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "error",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "71caf794308cb5231ca3d1ff082923b9b00cf866149d38eb388ebc4087361d04"
+}

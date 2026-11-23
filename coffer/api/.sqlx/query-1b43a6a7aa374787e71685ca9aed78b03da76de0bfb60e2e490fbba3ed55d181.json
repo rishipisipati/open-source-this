@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO items (id, source_id, parent_id, kind, name, key, size_bytes, mime, etag, content_hash,\n                              text_content, text_truncated, modified_at, indexed_at)\n           SELECT u.id, $1, u.parent_id, 'file', u.name, u.key, u.size, u.mime, u.etag, u.hash, u.txt, u.trunc, u.modified, now()\n           FROM unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::int8[], $7::text[], $8::text[], $9::bytea[],\n                       $10::text[], $11::bool[], $12::timestamptz[])\n                AS u(id, parent_id, name, key, size, mime, etag, hash, txt, trunc, modified)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "Int8Array",
+        "TextArray",
+        "TextArray",
+        "ByteaArray",
+        "TextArray",
+        "BoolArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1b43a6a7aa374787e71685ca9aed78b03da76de0bfb60e2e490fbba3ed55d181"
+}

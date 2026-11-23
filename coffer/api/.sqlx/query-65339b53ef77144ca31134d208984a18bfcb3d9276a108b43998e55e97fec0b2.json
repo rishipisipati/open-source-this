@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO grants (principal_id, item_id, role, principal_kind, created_by)\n         SELECT u.p, u.i, u.r::grant_role, u.k::principal_kind, $5 FROM unnest($1::uuid[], $2::uuid[], $3::text[], $4::text[]) AS u(p, i, r, k)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "65339b53ef77144ca31134d208984a18bfcb3d9276a108b43998e55e97fec0b2"
+}

@@ -1,0 +1,79 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (source_id) source_id, id, status AS \"status: ScanStatus\", started_at, finished_at, added, changed, removed, error\n           FROM scans ORDER BY source_id, started_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "source_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "status: ScanStatus",
+        "type_info": {
+          "Custom": {
+            "name": "scan_status",
+            "kind": {
+              "Enum": [
+                "running",
+                "succeeded",
+                "failed"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "finished_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "added",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "changed",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "removed",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "error",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "c47329ce62dc84c15d591133605a48ebcf88f921fc7b8e9d57210f46a3730d6e"
+}

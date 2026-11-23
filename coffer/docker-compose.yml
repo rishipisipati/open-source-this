@@ -1,0 +1,57 @@
+# Coffer demo stack: Postgres 16 + API (seeded "Fernhill Labs") + web (nginx serving the SPA, proxying /api).
+# Open http://localhost:8080 and sign in as admin@fernhill.example / fernhill-demo-2026 (demo only).
+name: coffer
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: coffer
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-coffer-dev-only}
+      POSTGRES_DB: coffer
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U coffer -d coffer"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./api
+    environment:
+      DATABASE_URL: postgres://coffer:${POSTGRES_PASSWORD:-coffer-dev-only}@db:5432/coffer
+      COFFER_PUBLIC_ORIGIN: ${COFFER_PUBLIC_ORIGIN:-http://localhost:8080}
+      COFFER_SOURCES: "Fernhill bucket=local:/var/lib/coffer/bucket"
+      COFFER_SEED: ${COFFER_SEED:-fernhill}
+      COFFER_TRUSTED_PROXY_HOPS: "1"
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - bucket:/var/lib/coffer/bucket
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/coffer-api", "--healthcheck"]
+      interval: 10s
+      timeout: 4s
+      start_period: 60s
+      retries: 5
+    expose:
+      - "8080"
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  bucket:

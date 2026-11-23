@@ -37,6 +37,7 @@ Each project is built in a single automated run:
 | [**Muster**](muster/) | Remote monitoring & management (RMM) for MSP/IT fleets | A live fleet health grid driven by a built-in 240-device simulator, alerts that show the samples and hysteresis behind them, and patch rings with an automatic circuit breaker; Rust + Svelte 5 + Postgres |
 | [Lintel](lintel/) | Workforce identity & sign-on policy consoles | Draft policies preview their impact on the whole directory × every app before publish; every decision (simulator, heatmap, real OIDC sign-in) carries an explainable trace; versioned policy-as-data, self-hosted |
 | [**Cairn**](cairn/) | K–12 adaptive assessment & progress monitoring | An explainable Rasch adaptive math screener with a live, replayable ability trace and a built-in simulated student, an open item bank generated from templates, local norms with editable tier cuts (live impact preview), and growth charts whose decision rule says which rule fired; Rust + Svelte 5 + Postgres |
+| [**Coffer**](coffer/) | Enterprise content clouds / secure file sharing & governance | Governs files in place in a bucket you own (nothing migrates); a Reach map shows what any person, guest, group or AI agent can reach and why, with drag-to-grant blast-radius previews; agents are scoped principals whose every query leaves a receipt of what was returned and withheld; Rust + Svelte 5 + Postgres |
 
 Every project runs the same way:
 

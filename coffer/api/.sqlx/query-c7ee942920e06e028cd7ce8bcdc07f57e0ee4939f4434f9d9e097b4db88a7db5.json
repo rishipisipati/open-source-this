@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\n             (SELECT count(*) FROM login_attempts WHERE email_lower = $1 AND NOT succeeded\n                AND attempted_at > now() - make_interval(secs => $3)) AS \"email_fails!\",\n             (SELECT min(attempted_at) FROM (SELECT attempted_at FROM login_attempts WHERE email_lower = $1 AND NOT succeeded\n                AND attempted_at > now() - make_interval(secs => $3) ORDER BY attempted_at DESC LIMIT $4) e) AS email_oldest,\n             (SELECT count(*) FROM login_attempts WHERE $2::text IS NOT NULL AND ip = $2::text::inet AND NOT succeeded\n                AND attempted_at > now() - make_interval(secs => $3)) AS \"ip_fails!\",\n             (SELECT min(attempted_at) FROM (SELECT attempted_at FROM login_attempts WHERE $2::text IS NOT NULL AND ip = $2::text::inet\n                AND NOT succeeded AND attempted_at > now() - make_interval(secs => $3) ORDER BY attempted_at DESC LIMIT $5) i) AS ip_oldest,\n             now() AS \"now!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email_fails!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "email_oldest",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "ip_fails!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "ip_oldest",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "now!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Float8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "c7ee942920e06e028cd7ce8bcdc07f57e0ee4939f4434f9d9e097b4db88a7db5"
+}

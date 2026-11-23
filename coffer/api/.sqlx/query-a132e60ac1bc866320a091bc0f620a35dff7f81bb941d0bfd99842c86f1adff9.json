@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE items SET label = 'confidential' WHERE id = (SELECT id FROM items WHERE parent_id = $1 AND kind = 'file' AND deleted_at IS NULL ORDER BY name LIMIT 1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a132e60ac1bc866320a091bc0f620a35dff7f81bb941d0bfd99842c86f1adff9"
+}

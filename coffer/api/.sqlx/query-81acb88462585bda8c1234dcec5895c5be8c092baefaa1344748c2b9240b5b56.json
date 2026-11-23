@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM items WHERE parent_id = $1 AND kind = 'file' AND deleted_at IS NULL ORDER BY name LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "81acb88462585bda8c1234dcec5895c5be8c092baefaa1344748c2b9240b5b56"
+}

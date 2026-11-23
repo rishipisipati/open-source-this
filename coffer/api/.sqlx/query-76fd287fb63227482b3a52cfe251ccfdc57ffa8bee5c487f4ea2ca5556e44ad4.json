@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM agents a JOIN principals p ON p.id = a.principal_id\n                          WHERE a.owner_id = $1 AND lower(p.name) = lower($2)) AS \"e!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "e!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "76fd287fb63227482b3a52cfe251ccfdc57ffa8bee5c487f4ea2ca5556e44ad4"
+}

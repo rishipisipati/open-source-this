@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE items i SET etag = u.etag FROM unnest($1::uuid[], $2::text[]) AS u(id, etag) WHERE i.id = u.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6d93a04f59d0fbb8c1323ea5565589934c2c4a88a322e99d40a9572737371eab"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE scans SET status = 'failed', finished_at = now(), error = 'Interrupted by an API restart' WHERE status = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "048cd128a5e4974638862170daa8a67fc8c6ecb6b615fc02270fdcfab2db535a"
+}

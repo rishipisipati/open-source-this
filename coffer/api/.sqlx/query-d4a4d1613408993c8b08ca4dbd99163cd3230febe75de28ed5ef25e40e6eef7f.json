@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE receipts SET created_at = now() - $2::interval WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Interval"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d4a4d1613408993c8b08ca4dbd99163cd3230febe75de28ed5ef25e40e6eef7f"
+}

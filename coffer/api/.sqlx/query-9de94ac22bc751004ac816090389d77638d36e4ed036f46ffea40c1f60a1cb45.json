@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.id, ts_headline('english', i.name, websearch_to_tsquery('english', $1),\n                      'StartSel=' || chr(1) || ', StopSel=' || chr(2)) AS \"headline!\"\n           FROM items i\n           WHERE i.deleted_at IS NULL AND i.kind = 'folder' AND i.id = ANY($2)\n             AND i.search @@ websearch_to_tsquery('english', $1)\n           ORDER BY ts_rank_cd(i.search, websearch_to_tsquery('english', $1)) DESC, i.id LIMIT 8",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "headline!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "9de94ac22bc751004ac816090389d77638d36e4ed036f46ffea40c1f60a1cb45"
+}

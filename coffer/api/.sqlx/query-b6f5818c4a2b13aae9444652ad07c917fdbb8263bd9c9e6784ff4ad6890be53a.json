@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.ord AS \"ord!\", x.name AS \"name?\"\n           FROM unnest($1::uuid[], $2::text[], $3::int4[]) AS c(fid, own, ord)\n           LEFT JOIN LATERAL (\n               SELECT name FROM items\n               WHERE parent_id = c.fid AND kind = 'file' AND deleted_at IS NULL AND coalesce(label::text, '') = c.own\n               ORDER BY lower(name) LIMIT 1) x ON true",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ord!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "name?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": [
+      null,
+      true
+    ]
+  },
+  "hash": "b6f5818c4a2b13aae9444652ad07c917fdbb8263bd9c9e6784ff4ad6890be53a"
+}

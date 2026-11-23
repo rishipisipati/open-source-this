@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sources SET kind = $2::text::source_kind, root = $3 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a987bf357a2e72a6dc5675fb02a93f4fab75e5087ae3e6e77ddba839767a9c24"
+}

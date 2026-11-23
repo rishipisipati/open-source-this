@@ -1,0 +1,72 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.id, l.item_id, l.access AS \"access: LinkAccess\", l.expires_at, l.revoked_at, i.kind AS \"kind: ItemKind\"\n           FROM share_links l JOIN items i ON i.id = l.item_id AND i.deleted_at IS NULL\n           WHERE l.token_hash = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "item_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "access: LinkAccess",
+        "type_info": {
+          "Custom": {
+            "name": "link_access",
+            "kind": {
+              "Enum": [
+                "org",
+                "anyone"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "revoked_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "kind: ItemKind",
+        "type_info": {
+          "Custom": {
+            "name": "item_kind",
+            "kind": {
+              "Enum": [
+                "folder",
+                "file"
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "6e417dfb75ddd4f51529db1841fd31b513a67263a343f4f3dac6f70cdae6dff3"
+}

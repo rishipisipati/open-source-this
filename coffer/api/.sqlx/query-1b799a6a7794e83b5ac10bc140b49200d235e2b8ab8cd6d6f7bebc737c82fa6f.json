@@ -1,0 +1,122 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.agent_id, p.name, a.owner_id, r.query, r.via AS \"via: ReceiptVia\", r.returned, r.returned_count AS \"returned_count!\",\n                  r.withheld_label_blocks_agents, r.withheld_outside_agent_scope, r.withheld_owner_lacks_access, r.created_at,\n                  r.policy_version, r.invoked_by, ip.name AS \"invoker_name?\", u.is_external AS \"invoker_external?\"\n           FROM receipts r JOIN agents a ON a.principal_id = r.agent_id JOIN principals p ON p.id = r.agent_id\n           LEFT JOIN principals ip ON ip.id = r.invoked_by LEFT JOIN users u ON u.principal_id = r.invoked_by\n           WHERE r.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "agent_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "owner_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "query",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "via: ReceiptVia",
+        "type_info": {
+          "Custom": {
+            "name": "receipt_via",
+            "kind": {
+              "Enum": [
+                "api",
+                "console"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "returned",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
+        "name": "returned_count!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "withheld_label_blocks_agents",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "withheld_outside_agent_scope",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "withheld_owner_lacks_access",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 12,
+        "name": "policy_version",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 13,
+        "name": "invoked_by",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 14,
+        "name": "invoker_name?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 15,
+        "name": "invoker_external?",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "1b799a6a7794e83b5ac10bc140b49200d235e2b8ab8cd6d6f7bebc737c82fa6f"
+}

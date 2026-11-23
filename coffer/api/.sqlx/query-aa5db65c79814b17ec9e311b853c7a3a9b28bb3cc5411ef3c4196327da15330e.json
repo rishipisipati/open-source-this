@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO principals (id, kind, name) SELECT u.id, 'user', u.n FROM unnest($1::uuid[], $2::text[]) AS u(id, n)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aa5db65c79814b17ec9e311b853c7a3a9b28bb3cc5411ef3c4196327da15330e"
+}

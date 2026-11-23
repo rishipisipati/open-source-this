@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, key FROM items WHERE source_id = $1 AND kind = 'file' AND deleted_at IS NULL AND (id = $2 OR ($3::text IS NOT NULL AND starts_with(key, $3)))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "key",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "38754bab6745bababcd0b786715c01748fd1f757d2fe540f532d4b26bb04cea3"
+}

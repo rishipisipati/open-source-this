@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id, s.user_id, (s.last_seen_at < now() - interval '60 seconds') AS \"stale!\",\n                      p.name, u.email, u.is_admin, u.is_external\n               FROM sessions s\n               JOIN users u ON u.principal_id = s.user_id\n               JOIN principals p ON p.id = s.user_id\n               WHERE s.token_hash = $1 AND s.expires_at > now()\n                 AND s.last_seen_at > now() - make_interval(secs => $2) AND u.disabled_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "stale!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "is_admin",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "is_external",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "f25bf90452dc46489531fc76f21b37f18b45309399cbadb02bb9d7cd78c3ca06"
+}

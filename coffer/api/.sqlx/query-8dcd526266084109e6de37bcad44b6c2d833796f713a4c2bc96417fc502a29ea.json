@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.principal_id, a.owner_id, a.token_prefix,\n                  (SELECT count(*) FROM receipts r WHERE r.agent_id = a.principal_id AND r.created_at > now() - interval '7 days') AS \"q7!\"\n           FROM agents a JOIN principals p ON p.id = a.principal_id\n           WHERE ($1::uuid IS NULL OR a.owner_id = $1)\n           ORDER BY lower(p.name), a.principal_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "principal_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "owner_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "token_prefix",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "q7!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "8dcd526266084109e6de37bcad44b6c2d833796f713a4c2bc96417fc502a29ea"
+}

@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO grants (principal_id, principal_kind, item_id, role, created_by)\n           VALUES ($1, $2::text::principal_kind, $3, $4::text::grant_role, $5)\n           ON CONFLICT (principal_id, item_id) DO UPDATE SET role = EXCLUDED.role, updated_at = now()\n           RETURNING id, (xmax = 0) AS \"inserted!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "inserted!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "19493ebe88333b29ce6cbb207715774f7d02895e5ecab2b4eea6265bc4731e79"
+}

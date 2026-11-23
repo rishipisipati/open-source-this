@@ -1,0 +1,90 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.agent_id, p.name, r.query, r.via AS \"via: ReceiptVia\", r.returned_count AS \"returned_count!\",\n                  r.withheld_label_blocks_agents, r.withheld_outside_agent_scope, r.withheld_owner_lacks_access, r.created_at\n           FROM receipts r JOIN agents a ON a.principal_id = r.agent_id JOIN principals p ON p.id = r.agent_id\n           WHERE ($1::uuid IS NULL OR r.agent_id = $1) AND ($2::uuid IS NULL OR a.owner_id = $2)\n             AND ($3::timestamptz IS NULL OR (r.created_at, r.id) < ($3, $4))\n           ORDER BY r.created_at DESC, r.id DESC LIMIT $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "agent_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "query",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "via: ReceiptVia",
+        "type_info": {
+          "Custom": {
+            "name": "receipt_via",
+            "kind": {
+              "Enum": [
+                "api",
+                "console"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "returned_count!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "withheld_label_blocks_agents",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "withheld_outside_agent_scope",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "withheld_owner_lacks_access",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "304a86a4e341d2af4aa569c5b6741585cde7af35d62d8ae857e9a48bd199c941"
+}

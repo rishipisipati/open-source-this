@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.principal_id FROM agents a JOIN users u ON u.principal_id = a.owner_id\n         WHERE a.token_hash = $1 AND u.disabled_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "principal_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "534f85a2a501706b0e59cb74a31a48a2bb544db4c3eb82933bcdf62160054343"
+}

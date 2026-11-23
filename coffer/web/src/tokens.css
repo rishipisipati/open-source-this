@@ -1,0 +1,263 @@
+/*
+ * Coffer design tokens (Tailwind 4).
+ *
+ * LOAD ORDER: app.css does `@import "tailwindcss";` FIRST, then `@import "./tokens.css";`.
+ * This file does not import tailwindcss itself.
+ *
+ * FONT PACKAGES (npm i), import the CSS in main.ts:
+ *   @fontsource-variable/bricolage-grotesque   display: wordmark, screen titles, big numbers
+ *   @fontsource-variable/hanken-grotesk        UI text
+ *   @fontsource-variable/jetbrains-mono        ids, paths, tokens, counts, curl
+ *   main.ts: import "@fontsource-variable/bricolage-grotesque"; (same for the other two)
+ *
+ * THEMING: raw values live in CSS variables (--c-*). Light is the default on :root.
+ * Dark applies when <html class="dark"> is set, OR when the OS prefers dark and
+ * <html> carries neither .dark nor .light (the "system" setting). The app toggles
+ * the class and stores the choice (light | dark | system). Utilities (bg-surface,
+ * text-muted, border-line, ...) come from @theme inline and follow the variables,
+ * so components never write dark: variants for colors. The `dark:` variant exists
+ * for the rare non-color case.
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- raw palette: light ---------- */
+:root {
+  color-scheme: light;
+
+  /* neutrals: cool stone with a green bias, never pure grey */
+  --c-canvas: #eef1ef;        /* app background behind panels */
+  --c-surface: #f8faf9;       /* panels, tables */
+  --c-surface-raised: #ffffff;/* drawers, modals, popovers, inputs */
+  --c-surface-sunken: #e6ebe8;/* wells, table header, rail */
+  --c-line: #d3dbd7;          /* default border */
+  --c-line-strong: #b4c0ba;
+  --c-text: #14201c;
+  --c-text-muted: #55655f;    /* 5.6:1 on surface */
+  --c-text-faint: #7d8c86;    /* decoration/placeholder only */
+  --c-text-on-accent: #ffffff;
+
+  /* accent: verdigris */
+  --c-accent: #12705f;
+  --c-accent-hover: #0d5c4e;
+  --c-accent-soft: #d5ebe5;
+  --c-accent-text: #0d5c4e;
+  --c-focus: #1f8fff;         /* focus ring is blue so it never blends with accent fills */
+
+  /* status */
+  --c-success: #1c7a45; --c-success-soft: #d8efe1;
+  --c-warn:    #9a5b00; --c-warn-soft:    #f8e8c6;
+  --c-danger:  #b42a2a; --c-danger-soft:  #f7dcd8;
+  --c-info:    #2057b0; --c-info-soft:    #dce7f8;
+
+  /* classification labels: fg, soft bg, dot */
+  --c-label-public: #277049;       --c-label-public-bg: #d9eee2;
+  --c-label-internal: #2f5fae;     --c-label-internal-bg: #dde8f8;
+  --c-label-confidential: #925608; --c-label-confidential-bg: #f8e8c8;
+  --c-label-restricted: #a8263a;   --c-label-restricted-bg: #f6dadd;
+
+  /* reach scale: single-hue ramp (none -> full), lightness carries the value */
+  --c-reach-none: #e3e9e6;
+  --c-reach-1: #c4e0d8;   /* 1-25% */
+  --c-reach-2: #8fc7b9;   /* 26-60% */
+  --c-reach-3: #4fa593;   /* 61-99% */
+  --c-reach-full: #12705f;
+  --c-reach-ink-light: #ffffff;  /* tile text on reach-3/full */
+  --c-reach-ink-dark: #14201c;   /* tile text on none/1/2 */
+  --c-blocked: #b4472f;          /* hatch stroke for label-rule blocks */
+  --c-blocked-bg: #f3dcd4;       /* hatch background */
+  --c-preview: #1f8fff;          /* drag-preview delta outline */
+
+  --shadow-color: 20 32 28;
+}
+
+/* ---------- raw palette: dark ---------- */
+/* Duplicated intentionally: CSS cannot share a block between a media query and a class. */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+    --c-canvas: #0c1210;
+    --c-surface: #121a17;
+    --c-surface-raised: #19231f;
+    --c-surface-sunken: #0f1613;
+    --c-line: #25332d;
+    --c-line-strong: #38493f;
+    --c-text: #e6eeea;
+    --c-text-muted: #9bada5;
+    --c-text-faint: #667770;
+    --c-text-on-accent: #07140f;
+    --c-accent: #3fb59d;
+    --c-accent-hover: #5cc8b1;
+    --c-accent-soft: #14352d;
+    --c-accent-text: #6fd3bd;
+    --c-focus: #5aaeff;
+    --c-success: #4cc684; --c-success-soft: #13301f;
+    --c-warn: #e5a13a;    --c-warn-soft: #382a0e;
+    --c-danger: #f0766b;  --c-danger-soft: #3b1a18;
+    --c-info: #6ea3ee;    --c-info-soft: #172a47;
+    --c-label-public: #5cc98c;       --c-label-public-bg: #153122;
+    --c-label-internal: #7aa7ee;     --c-label-internal-bg: #172a47;
+    --c-label-confidential: #e5a13a; --c-label-confidential-bg: #382a0e;
+    --c-label-restricted: #f07a8c;   --c-label-restricted-bg: #3d1a21;
+    --c-reach-none: #18221e;
+    --c-reach-1: #1b3d35;
+    --c-reach-2: #24664f;
+    --c-reach-3: #2f9079;
+    --c-reach-full: #46bba1;
+    --c-reach-ink-light: #06130f;
+    --c-reach-ink-dark: #e6eeea;
+    --c-blocked: #e0805f;
+    --c-blocked-bg: #3a1f18;
+    --c-preview: #5aaeff;
+    --shadow-color: 0 0 0;
+  }
+}
+:root.dark {
+  color-scheme: dark;
+  --c-canvas: #0c1210;
+  --c-surface: #121a17;
+  --c-surface-raised: #19231f;
+  --c-surface-sunken: #0f1613;
+  --c-line: #25332d;
+  --c-line-strong: #38493f;
+  --c-text: #e6eeea;
+  --c-text-muted: #9bada5;
+  --c-text-faint: #667770;
+  --c-text-on-accent: #07140f;
+  --c-accent: #3fb59d;
+  --c-accent-hover: #5cc8b1;
+  --c-accent-soft: #14352d;
+  --c-accent-text: #6fd3bd;
+  --c-focus: #5aaeff;
+  --c-success: #4cc684; --c-success-soft: #13301f;
+  --c-warn: #e5a13a;    --c-warn-soft: #382a0e;
+  --c-danger: #f0766b;  --c-danger-soft: #3b1a18;
+  --c-info: #6ea3ee;    --c-info-soft: #172a47;
+  --c-label-public: #5cc98c;       --c-label-public-bg: #153122;
+  --c-label-internal: #7aa7ee;     --c-label-internal-bg: #172a47;
+  --c-label-confidential: #e5a13a; --c-label-confidential-bg: #382a0e;
+  --c-label-restricted: #f07a8c;   --c-label-restricted-bg: #3d1a21;
+  --c-reach-none: #18221e;
+  --c-reach-1: #1b3d35;
+  --c-reach-2: #24664f;
+  --c-reach-3: #2f9079;
+  --c-reach-full: #46bba1;
+  --c-reach-ink-light: #06130f;
+  --c-reach-ink-dark: #e6eeea;
+  --c-blocked: #e0805f;
+  --c-blocked-bg: #3a1f18;
+  --c-preview: #5aaeff;
+  --shadow-color: 0 0 0;
+}
+
+/* ---------- Tailwind theme: utilities map onto the variables ---------- */
+@theme inline {
+  --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-raised: var(--c-surface-raised);
+  --color-sunken: var(--c-surface-sunken);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-ink: var(--c-text);
+  --color-muted: var(--c-text-muted);
+  --color-faint: var(--c-text-faint);
+  --color-on-accent: var(--c-text-on-accent);
+  --color-accent: var(--c-accent);
+  --color-accent-hover: var(--c-accent-hover);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-accent-ink: var(--c-accent-text);
+  --color-focus: var(--c-focus);
+  --color-success: var(--c-success);  --color-success-soft: var(--c-success-soft);
+  --color-warn: var(--c-warn);        --color-warn-soft: var(--c-warn-soft);
+  --color-danger: var(--c-danger);    --color-danger-soft: var(--c-danger-soft);
+  --color-info: var(--c-info);        --color-info-soft: var(--c-info-soft);
+  --color-label-public: var(--c-label-public);
+  --color-label-public-bg: var(--c-label-public-bg);
+  --color-label-internal: var(--c-label-internal);
+  --color-label-internal-bg: var(--c-label-internal-bg);
+  --color-label-confidential: var(--c-label-confidential);
+  --color-label-confidential-bg: var(--c-label-confidential-bg);
+  --color-label-restricted: var(--c-label-restricted);
+  --color-label-restricted-bg: var(--c-label-restricted-bg);
+  --color-reach-none: var(--c-reach-none);
+  --color-reach-1: var(--c-reach-1);
+  --color-reach-2: var(--c-reach-2);
+  --color-reach-3: var(--c-reach-3);
+  --color-reach-full: var(--c-reach-full);
+  --color-blocked: var(--c-blocked);
+  --color-blocked-bg: var(--c-blocked-bg);
+  --color-preview: var(--c-preview);
+}
+
+/* ---------- Tailwind theme: static scales ---------- */
+@theme {
+  /* fonts */
+  --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* type scale (dense admin: 13px base) */
+  --text-2xs: 0.6875rem;  --text-2xs--line-height: 1rem;      /* 11 labels, caps */
+  --text-xs: 0.75rem;     --text-xs--line-height: 1.125rem;   /* 12 meta */
+  --text-sm: 0.8125rem;   --text-sm--line-height: 1.25rem;    /* 13 base UI */
+  --text-base: 0.9375rem; --text-base--line-height: 1.5rem;   /* 15 prose, previews */
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.5rem;     /* 18 panel titles */
+  --text-xl: 1.5rem;      --text-xl--line-height: 1.75rem;    /* 24 screen titles (display) */
+  --text-3xl: 2.25rem;    --text-3xl--line-height: 2.5rem;    /* 36 big numbers (display) */
+
+  /* spacing: 4px grid */
+  --spacing: 0.25rem;
+
+  /* radius: small and precise, panels slightly rounder */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+
+  /* shadows: only floating layers carry one */
+  --shadow-pop: 0 4px 16px rgb(var(--shadow-color) / 0.14), 0 0 0 1px rgb(var(--shadow-color) / 0.06);
+  --shadow-drawer: -12px 0 32px rgb(var(--shadow-color) / 0.16);
+  --shadow-drag: 0 8px 24px rgb(var(--shadow-color) / 0.28);
+
+  /* motion */
+  --duration-instant: 80ms;
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.6, 0, 0.3, 1);
+}
+
+/* ---------- non-utility tokens and helpers ---------- */
+:root {
+  --size-nav-rail: 56px;
+  --size-topbar: 48px;
+  --size-row: 32px;          /* table row; 28px in compact mode */
+  --size-control: 32px;      /* buttons, inputs */
+  --size-drawer: 440px;
+  --size-side-panel: 320px;
+  --focus-ring: 0 0 0 2px var(--c-surface-raised), 0 0 0 4px var(--c-focus);
+}
+
+/* Blocked-by-rule hatch: apply to any tile or bar. Stripe angle 45deg, 6px period. */
+.hatch-blocked {
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--c-blocked) 0 1.5px,
+    transparent 1.5px 6px
+  );
+  background-color: var(--c-blocked-bg);
+}
+
+:where(:focus-visible) {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-instant: 0ms; --duration-fast: 0ms;
+    --duration-base: 0ms; --duration-slow: 0ms;
+  }
+}

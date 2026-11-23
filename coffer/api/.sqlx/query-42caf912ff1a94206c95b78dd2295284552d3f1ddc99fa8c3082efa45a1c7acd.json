@@ -1,0 +1,98 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, source_id, parent_id, kind AS \"kind: ItemKind\", name, key, label AS \"label: Label\",\n                  size_bytes, etag, modified_at\n           FROM items WHERE id = ANY($1) AND deleted_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "source_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "parent_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "kind: ItemKind",
+        "type_info": {
+          "Custom": {
+            "name": "item_kind",
+            "kind": {
+              "Enum": [
+                "folder",
+                "file"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "key",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "label: Label",
+        "type_info": {
+          "Custom": {
+            "name": "label_name",
+            "kind": {
+              "Enum": [
+                "public",
+                "internal",
+                "confidential",
+                "restricted"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "size_bytes",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "etag",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "modified_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "42caf912ff1a94206c95b78dd2295284552d3f1ddc99fa8c3082efa45a1c7acd"
+}

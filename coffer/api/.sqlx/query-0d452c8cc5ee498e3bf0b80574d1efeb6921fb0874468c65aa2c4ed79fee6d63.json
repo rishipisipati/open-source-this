@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE audit_events SET occurred_at = now() - $2::interval WHERE action = 'agent.query' AND detail->>'receipt_id' = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Interval"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0d452c8cc5ee498e3bf0b80574d1efeb6921fb0874468c65aa2c4ed79fee6d63"
+}

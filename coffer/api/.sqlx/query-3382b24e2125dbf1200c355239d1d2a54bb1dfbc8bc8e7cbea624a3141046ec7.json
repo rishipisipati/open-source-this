@@ -1,0 +1,105 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.id, e.occurred_at, e.actor_id, coalesce(e.actor_display, p.name) AS actor_name,\n                  p.kind AS \"actor_kind?: PrincipalKind\", coalesce(u.is_external, false) AS \"actor_external!\",\n                  e.action, e.target_kind, e.target_id, e.target_display, e.summary, e.detail\n           FROM audit_events e\n           LEFT JOIN principals p ON p.id = e.actor_id\n           LEFT JOIN users u ON u.principal_id = e.actor_id\n           WHERE (cardinality($1::text[]) = 0 OR e.action = ANY($1)) AND ($2::uuid IS NULL OR e.actor_id = $2)\n             AND ($3::timestamptz IS NULL OR e.occurred_at >= $3) AND ($4::timestamptz IS NULL OR e.occurred_at < $4)\n             AND ($5::timestamptz IS NULL OR (e.occurred_at, e.id) < ($5, $6))\n           ORDER BY e.occurred_at DESC, e.id DESC\n           LIMIT $7",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "occurred_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "actor_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "actor_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "actor_kind?: PrincipalKind",
+        "type_info": {
+          "Custom": {
+            "name": "principal_kind",
+            "kind": {
+              "Enum": [
+                "user",
+                "group",
+                "agent"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "actor_external!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "action",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "target_kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "target_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 9,
+        "name": "target_display",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "summary",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "detail",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null,
+      false,
+      null,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3382b24e2125dbf1200c355239d1d2a54bb1dfbc8bc8e7cbea624a3141046ec7"
+}

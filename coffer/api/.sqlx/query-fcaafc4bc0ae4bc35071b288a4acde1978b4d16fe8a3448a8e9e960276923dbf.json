@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM (\n             SELECT 1 FROM audit_events\n             WHERE (cardinality($1::text[]) = 0 OR action = ANY($1)) AND ($2::uuid IS NULL OR actor_id = $2)\n               AND ($3::timestamptz IS NULL OR occurred_at >= $3) AND ($4::timestamptz IS NULL OR occurred_at < $4)\n             LIMIT $5) t",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "fcaafc4bc0ae4bc35071b288a4acde1978b4d16fe8a3448a8e9e960276923dbf"
+}

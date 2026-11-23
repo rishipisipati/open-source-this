@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT parent_id AS \"parent_id!\", label AS \"label: Label\", count(*) AS \"n!\"\n               FROM items WHERE kind = 'file' AND deleted_at IS NULL\n               GROUP BY 1, 2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "parent_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "label: Label",
+        "type_info": {
+          "Custom": {
+            "name": "label_name",
+            "kind": {
+              "Enum": [
+                "public",
+                "internal",
+                "confidential",
+                "restricted"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "abf745e115aae45a2976ce17796c67417551a9a7af137f80c80e64003edff6b3"
+}

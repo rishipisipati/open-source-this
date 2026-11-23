@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO items (id, source_id, parent_id, kind, name, key)\n               SELECT u.id, $1, u.parent_id, 'folder', u.name, u.key\n               FROM unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[]) AS u(id, parent_id, name, key)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "UuidArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "43671718d9dce8b5c25ea275f8726619e2afcfd9dbe3b907a05de3c039d0bea4"
+}

@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE items i SET size_bytes = u.size, mime = u.mime, etag = u.etag, content_hash = u.hash,\n                  text_content = u.txt, text_truncated = u.trunc, modified_at = u.modified, indexed_at = now()\n           FROM unnest($1::uuid[], $2::int8[], $3::text[], $4::text[], $5::bytea[], $6::text[], $7::bool[], $8::timestamptz[])\n                AS u(id, size, mime, etag, hash, txt, trunc, modified)\n           WHERE i.id = u.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Int8Array",
+        "TextArray",
+        "TextArray",
+        "ByteaArray",
+        "TextArray",
+        "BoolArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "76a5b10b96e3b55814887e03558c21fa9b4a93abc865547da091b770dc8650a1"
+}

@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH q AS (SELECT websearch_to_tsquery('english', $1) AS q),\n           m AS (\n             SELECT i.id, i.name, i.parent_id, i.label, i.text_content, ts_rank_cd(i.search, q.q) AS rank\n             FROM items i CROSS JOIN q\n             LEFT JOIN unnest($2::uuid[], $3::int4[]) AS fo(id, cls) ON fo.id = i.id\n             LEFT JOIN unnest($4::uuid[], $5::text[], $6::int4[]) AS b(fid, own, cls)\n                    ON b.fid = i.parent_id AND b.own = coalesce(i.label::text, '')\n             WHERE i.deleted_at IS NULL AND i.kind = 'file' AND i.search @@ q.q AND coalesce(fo.cls, b.cls, 1) = 0\n             ORDER BY rank DESC, i.id\n             LIMIT $7)\n           SELECT m.id AS \"id!\", m.name AS \"name!\", m.parent_id, m.label AS \"label: Label\", m.rank AS \"rank!\",\n                  ts_headline('english', translate(coalesce(m.text_content, m.name), chr(1) || chr(2), ''), q.q,\n                              'StartSel=' || chr(1) || ', StopSel=' || chr(2) || ', MaxWords=24, MinWords=8, MaxFragments=1') AS \"headline!\"\n           FROM m CROSS JOIN q\n           ORDER BY m.rank DESC, m.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "parent_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "label: Label",
+        "type_info": {
+          "Custom": {
+            "name": "label_name",
+            "kind": {
+              "Enum": [
+                "public",
+                "internal",
+                "confidential",
+                "restricted"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "rank!",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 5,
+        "name": "headline!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "UuidArray",
+        "Int4Array",
+        "UuidArray",
+        "TextArray",
+        "Int4Array",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "bdd7793272648cc3ffc8048392f813cfb1ed7af68e24814eb10d01c853e4e87f"
+}

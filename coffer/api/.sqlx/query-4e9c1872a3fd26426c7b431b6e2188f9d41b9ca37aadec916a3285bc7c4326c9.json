@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO items (source_id, kind, name, key) VALUES ($1, 'folder', $2, '')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4e9c1872a3fd26426c7b431b6e2188f9d41b9ca37aadec916a3285bc7c4326c9"
+}

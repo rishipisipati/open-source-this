@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO receipts (agent_id, query, via, invoked_by, returned, withheld_label_blocks_agents,\n                               withheld_outside_agent_scope, withheld_owner_lacks_access, policy_version)\n         VALUES ($1, $2, $3::text::receipt_via, $4, $5, $6, $7, $8, $9) RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid",
+        "Jsonb",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "185381e06fae57d9947b7260f1e0316577423107ef88e2d93b24f110a531e1a3"
+}

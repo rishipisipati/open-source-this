@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.id, i.parent_id AS \"parent_id!\", i.name, i.label AS \"label: Label\"\n               FROM items i\n               WHERE i.kind = 'file' AND i.deleted_at IS NULL AND i.id IN (\n                   SELECT item_id FROM grants\n                   UNION SELECT item_id FROM share_links WHERE revoked_at IS NULL\n                   UNION SELECT unnest($1::uuid[]))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "parent_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "label: Label",
+        "type_info": {
+          "Custom": {
+            "name": "label_name",
+            "kind": {
+              "Enum": [
+                "public",
+                "internal",
+                "confidential",
+                "restricted"
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "7233aa846261764c2000f30b657b88bea9765e53c18e442ecd9b3b49f2861d60"
+}

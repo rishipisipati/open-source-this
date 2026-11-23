@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE items SET key = $2 || substr(key, length($1) + 1)\n                     WHERE source_id = $3 AND deleted_at IS NULL AND id <> $4 AND starts_with(key, $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "305a962ed044ca92f7a9bc7c71c5665bff2502ba51e90688fbae97012e976387"
+}

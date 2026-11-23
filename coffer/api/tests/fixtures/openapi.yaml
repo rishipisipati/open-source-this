@@ -1,0 +1,2541 @@
+openapi: 3.1.0
+info:
+  title: Coffer API
+  version: 1.0.0
+  summary: Governance plane over storage you own.
+  description: |
+    Frozen contract for the Coffer UI and the agent token API. Read handoff/arch/endpoints.md first.
+
+    Conventions:
+    - Ids are UUIDs; timestamps RFC 3339 UTC; sizes and counts are int64 integers (safe in JS below 2^53).
+    - `reach_pct` = floor(reached * 100 / total), raised to 1 when reached > 0, 100 only when reached == total.
+      Computed by the API; the client never counts files or evaluates access.
+    - Errors are `application/problem+json` (RFC 9457) with a stable `code`. Operations list only the errors a
+      client branches on (401 on login, 409, 413, 429); every other failure is the generic `4XX` problem.
+    - Cookie auth (`coffer_session`) for the UI. Non-GET cookie requests must send `Origin` equal to the public
+      origin, else 403 `csrf_origin_mismatch`. The agent API uses a bearer token and ignores cookies.
+    - View as: every GET accepts `X-View-As: <principal id>` from an admin and is authorized and computed as that
+      principal. Any other method with the header gets 403 `view_as_read_only` (except POST /auth/logout).
+    - Absent optional fields mean "not applicable" (e.g. `size_bytes` on folders). Large lists use opaque
+      cursors: `cursor` in, `next_cursor` out (null = last page).
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+servers:
+  - url: /api
+    description: Same origin as the web app.
+security:
+  - cookieAuth: []
+paths:
+  /meta:
+    get:
+      operationId: getMeta
+      summary: Public instance metadata (version, public origin, demo hint)
+      security: []
+      responses:
+        '200':
+          description: Instance metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meta'
+              example:
+                version: 1.0.0
+                public_origin: http://localhost:8080
+                demo_email: admin@fernhill.example
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /auth/login:
+    post:
+      operationId: login
+      summary: Sign in with email and password; sets the session cookie
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: admin@fernhill.example
+              password: fernhill-demo-2026
+      responses:
+        '200':
+          description: Signed in. `Set-Cookie` carries `coffer_session` (HttpOnly, SameSite=Lax, Secure on HTTPS).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+              example:
+                user:
+                  id: 0b6f2a8e-1c3d-4e5f-8a9b-0c1d2e3f4a01
+                  kind: user
+                  name: Fernhill Admin
+                  email: admin@fernhill.example
+                is_admin: true
+                viewing_as: null
+                read_only: false
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: End the current session and clear the cookie
+      responses:
+        '204':
+          description: Signed out.
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /auth/session:
+    get:
+      operationId: getSession
+      summary: Current user and resolved view-as principal; slides the session expiry
+      responses:
+        '200':
+          description: Active session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+              example:
+                user:
+                  id: 0b6f2a8e-1c3d-4e5f-8a9b-0c1d2e3f4a01
+                  kind: user
+                  name: Fernhill Admin
+                  email: admin@fernhill.example
+                is_admin: true
+                viewing_as:
+                  id: 5d1e9c40-7a2b-4c3d-9e8f-1a2b3c4d5e02
+                  kind: user
+                  name: Maya Okafor
+                  external: true
+                  organization: Brightwater Consulting
+                  group_names: [Contractors]
+                read_only: true
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /principals:
+    get:
+      operationId: listPrincipals
+      summary: Principals for pickers, the Reach rail and the audit actor filter
+      parameters:
+        - name: kind
+          in: query
+          description: person = internal users, guest = external users.
+          schema:
+            type: string
+            enum: [person, guest, group, agent]
+        - name: q
+          in: query
+          description: Case-insensitive prefix match on name or email.
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: Ordered by kind, then name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrincipalList'
+              example:
+                principals:
+                  - id: 7c2d4e6f-8a9b-4c1d-8e2f-3a4b5c6d7e03
+                    kind: group
+                    name: Contractors
+                    member_count: 7
+                    guest_member_count: 2
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /sources:
+    get:
+      operationId: listSources
+      summary: Storage sources with root folder, index counts and last scan (poll every 2 s while running)
+      responses:
+        '200':
+          description: Sources. `root` is admin only.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceList'
+              example:
+                sources:
+                  - id: 1f2e3d4c-5b6a-4978-8a1b-2c3d4e5f6a04
+                    name: Fernhill bucket
+                    kind: local
+                    root: /var/lib/coffer/bucket
+                    root_item_id: 2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c05
+                    files_indexed: 2412
+                    last_scan:
+                      id: 3b4c5d6e-7f8a-4b9c-8d0e-1f2a3b4c5d06
+                      status: succeeded
+                      started_at: '2026-11-20T08:52:10Z'
+                      finished_at: '2026-11-20T08:52:13Z'
+                      added: 12
+                      changed: 3
+                      removed: 1
+                      error: null
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /sources/{source_id}/scan:
+    post:
+      operationId: scanSource
+      summary: Start an index-in-place scan (admin); runs in the background
+      parameters:
+        - name: source_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '202':
+          description: Scan started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scan'
+              example:
+                id: 4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e07
+                status: running
+                started_at: '2026-11-20T09:01:00Z'
+                finished_at: null
+                added: 0
+                changed: 0
+                removed: 0
+                error: null
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /items/{item_id}:
+    parameters:
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      operationId: getItem
+      summary: Item detail for the drawer and breadcrumb, with caller permissions and share links
+      responses:
+        '200':
+          description: Item detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemDetail'
+              example:
+                id: 6e7f8a9b-0c1d-4e2f-8a3b-4c5d6e7f8a08
+                kind: file
+                name: q3-close.csv
+                path: /Finance/Close/q3-close.csv
+                parent_id: 5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f09
+                size_bytes: 18233
+                modified_at: '2026-10-04T14:12:00Z'
+                label:
+                  effective: confidential
+                  own: null
+                  inherited_from:
+                    id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+                    path: /Finance
+                access_count: 9
+                breadcrumb:
+                  - id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+                    name: Finance
+                  - id: 5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f09
+                    name: Close
+                my_role: manager
+                can: [preview, download, upload, rename, trash, share, set_label, manage_links]
+                read_only_reason: null
+                links: []
+        '4XX':
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: renameItem
+      summary: Rename a file or folder (editor); renames the object(s) in storage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NameRequest'
+            example:
+              name: Q3 close
+      responses:
+        '200':
+          $ref: '#/components/responses/FolderItem'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /items/{item_id}/children:
+    get:
+      operationId: listChildren
+      summary: Children of a folder the caller reaches (tree rail kind=folder, table kind=all); folders first
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+        - name: kind
+          in: query
+          schema:
+            type: string
+            enum: [all, folder, file]
+            default: all
+        - name: q
+          in: query
+          description: Case-insensitive substring filter on name (search in folder).
+          schema:
+            type: string
+            maxLength: 100
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [name, -name, size, -size, modified, -modified, label, -label]
+            default: name
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of children.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemPage'
+              example:
+                items:
+                  - id: 9b0c1d2e-3f4a-4b5c-8d6e-7f8a9b0c1d13
+                    kind: file
+                    name: vendor-list.csv
+                    path: /Finance/Close/vendor-list.csv
+                    parent_id: 5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f09
+                    size_bytes: 2048
+                    modified_at: '2026-11-20T09:10:00Z'
+                    label:
+                      effective: confidential
+                      own: null
+                      inherited_from:
+                        id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+                        path: /Finance
+                    access_count: 9
+                next_cursor: null
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /items/{item_id}/preview:
+    get:
+      operationId: previewItem
+      summary: Text preview from the index (first 256 KiB of text, markdown, csv, json); never reads storage
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+      responses:
+        '200':
+          description: Preview; kind none = no preview for this file type.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preview'
+              example:
+                item_id: 8a9b0c1d-2e3f-4a4b-8c5d-6e7f8a9b0c12
+                kind: markdown
+                text: "# Onboarding checklist\n\n- Laptop from IT\n"
+                truncated: false
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /items/{item_id}/content:
+    get:
+      operationId: downloadItem
+      summary: Stream file bytes as an attachment (viewer+, label rules apply); audits item.download or access.blocked
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+      responses:
+        '200':
+          description: Bytes streamed from the source.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /items/{item_id}/files:
+    post:
+      operationId: uploadFiles
+      summary: Upload files into a folder (editor); at most 25 MiB per file, 100 MiB per request
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+        - name: on_conflict
+          in: query
+          description: rename appends " (1)", " (2)" (items carry final names); fail returns 409 name_taken, writes nothing.
+          schema:
+            type: string
+            enum: [rename, fail]
+            default: rename
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadRequest'
+      responses:
+        '201':
+          description: Written to storage and indexed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResult'
+              example:
+                items:
+                  - id: 9b0c1d2e-3f4a-4b5c-8d6e-7f8a9b0c1d13
+                    kind: file
+                    name: vendor-list.csv
+                    path: /Finance/Close/vendor-list.csv
+                    parent_id: 5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f09
+                    size_bytes: 2048
+                    modified_at: '2026-11-20T09:10:00Z'
+                    label:
+                      effective: confidential
+                      own: null
+                      inherited_from:
+                        id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+                        path: /Finance
+                    access_count: 9
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /items/{item_id}/folders:
+    post:
+      operationId: createFolder
+      summary: Create a subfolder (editor); creates the directory or prefix marker in storage
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NameRequest'
+            example:
+              name: Q4 close
+      responses:
+        '201':
+          $ref: '#/components/responses/FolderItem'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /items/trash:
+    post:
+      operationId: trashItems
+      summary: Soft delete items (editor on each, all or nothing); hidden in Coffer, bytes stay in the bucket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrashRequest'
+            example:
+              item_ids: [6e7f8a9b-0c1d-4e2f-8a3b-4c5d6e7f8a08]
+      responses:
+        '204':
+          description: Moved to trash.
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /items/{item_id}/access:
+    get:
+      operationId: getItemAccess
+      summary: Who reaches this item and why, one row per principal (grant holders, their members, agents)
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+      responses:
+        '200':
+          description: Strongest role first; blocked rows last.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessList'
+              example:
+                item_id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+                entries:
+                  - principal:
+                      id: 5d1e9c40-7a2b-4c3d-9e8f-1a2b3c4d5e02
+                      kind: user
+                      name: Maya Okafor
+                      external: true
+                    role: null
+                    source: group
+                    why: Viewer via group Contractors, granted on /Finance
+                    granted_on:
+                      id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+                      path: /Finance
+                    grant_id: null
+                    blocked:
+                      reason: label_blocks_external
+                      label: confidential
+                      detail: Confidential blocks external guests
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /items/{item_id}/label:
+    put:
+      operationId: setItemLabel
+      summary: Set or clear the item's own label (manager); preview first with op item_label
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetLabelRequest'
+            example:
+              label: confidential
+              if_policy_version: 412
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetLabelResult'
+              example:
+                policy_version: 413
+                item:
+                  id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+                  kind: folder
+                  name: Finance
+                  path: /Finance
+                  parent_id: 2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c05
+                  modified_at: '2026-11-20T09:15:00Z'
+                  label:
+                    effective: confidential
+                    own: confidential
+                    inherited_from: null
+                  access_count: 9
+                  file_count: 840
+                  has_children: true
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /items/{item_id}/links:
+    post:
+      operationId: createLink
+      summary: Create a share link (manager); full URL returned once, Coffer stores only a hash
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLinkRequest'
+            example:
+              access: org
+              expires_at: '2026-12-31T23:59:59Z'
+      responses:
+        '201':
+          description: Created; `url` appears only here.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareLink'
+              example:
+                id: 1d2e3f4a-5b6c-4d7e-8f8a-9b0c1d2e3f15
+                access: org
+                token_prefix: Qm7x
+                url: http://localhost:8080/api/s/Qm7xT2pLw9vN4cR8sK1dF6hJ3bY5zA0e
+                status: active
+                blocked_by: null
+                expires_at: '2026-12-31T23:59:59Z'
+                created_at: '2026-11-20T09:20:00Z'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /links/{link_id}:
+    delete:
+      operationId: revokeLink
+      summary: Revoke a share link (manager on its item); idempotent, row kept for audit
+      parameters:
+        - name: link_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '204':
+          description: Revoked.
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /grants:
+    post:
+      operationId: createGrant
+      summary: Grant a role on an item to a user or group (manager); upserts the role for an existing pair
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGrantRequest'
+            example:
+              principal_id: 7c2d4e6f-8a9b-4c1d-8e2f-3a4b5c6d7e03
+              item_id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+              role: viewer
+              if_policy_version: 412
+      responses:
+        '201':
+          description: Grant created, or its role changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Grant'
+              example:
+                id: 2e3f4a5b-6c7d-4e8f-9a0b-1c2d3e4f5a16
+                principal:
+                  id: 7c2d4e6f-8a9b-4c1d-8e2f-3a4b5c6d7e03
+                  kind: group
+                  name: Contractors
+                item:
+                  id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+                  path: /Finance
+                role: viewer
+                policy_version: 413
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /grants/{grant_id}:
+    delete:
+      operationId: deleteGrant
+      summary: Remove a direct grant (manager on its item); toast Undo and Access-tab Remove
+      parameters:
+        - name: grant_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '204':
+          description: Removed.
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /reach/summary:
+    get:
+      operationId: getReachSummary
+      summary: Reach of a principal at one folder level - totals by label, blocked counts, tiles, exposures
+      description: |
+        Admins may query any principal; others only themselves. Tiles are the child folders of `folder_id`
+        (omitted = top-level folders of every source) with recursive counts, largest first, plus one `files_here`
+        tile when the folder holds files directly. Group subject: a file is reached when at least one member
+        reaches it through the group's grants, and blocked when a rule blocks it for at least one member.
+        Exposure: a Confidential/Restricted item the subject reaches via a guest, agent or active link path,
+        aggregated at the highest such item (max 50 listed).
+      parameters:
+        - $ref: '#/components/parameters/PrincipalIdQuery'
+        - name: folder_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Reach summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReachSummary'
+              example:
+                principal:
+                  id: 7c2d4e6f-8a9b-4c1d-8e2f-3a4b5c6d7e03
+                  kind: group
+                  name: Contractors
+                folder: null
+                breadcrumb: []
+                totals:
+                  total_files: 2412
+                  reached_files: 615
+                  reach_pct: 25
+                  reached_by_label:
+                    public: 96
+                    internal: 519
+                    confidential: 0
+                    restricted: 0
+                  blocked_files: 123
+                  blocked:
+                    - reason: label_blocks_external
+                      label: confidential
+                      count: 123
+                tiles:
+                  - folder_id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+                    kind: folder
+                    name: Finance
+                    path: /Finance
+                    label: confidential
+                    has_children: true
+                    file_count: 840
+                    reached_files: 0
+                    reach_pct: 0
+                    blocked_files: 120
+                    blocked:
+                      - reason: label_blocks_external
+                        label: confidential
+                        count: 120
+                exposures_count: 0
+                exposures: []
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /reach/trace:
+    get:
+      operationId: getReachTrace
+      summary: Ordered trace of how a principal reaches, or is blocked from, an item
+      parameters:
+        - $ref: '#/components/parameters/PrincipalIdQuery'
+        - name: item_id
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: files
+          in: query
+          description: For a folder, also return up to N of its files (direct children first, by name) with their own reach.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 50
+            default: 0
+      responses:
+        '200':
+          description: Trace; the last step is always kind result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trace'
+              example:
+                principal:
+                  id: 5d1e9c40-7a2b-4c3d-9e8f-1a2b3c4d5e02
+                  kind: user
+                  name: Maya Okafor
+                  external: true
+                item:
+                  id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+                  path: /Finance
+                  kind: folder
+                  label: confidential
+                counts:
+                  reached_files: 0
+                  total_files: 840
+                steps:
+                  - kind: grant
+                    title: Grant
+                    detail: Contractors has Viewer on /Finance (Maya Okafor is a member)
+                    role: viewer
+                    blocked: false
+                  - kind: label_rule
+                    title: Label rule
+                    detail: Confidential blocks external guests
+                    label: confidential
+                    blocked: true
+                  - kind: result
+                    title: No access
+                    detail: Blocked by Confidential rule
+                    blocked: true
+                result:
+                  reached: false
+                  role: null
+                  blocked:
+                    reason: label_blocks_external
+                    label: confidential
+                    detail: Confidential blocks external guests
+                files: []
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /reach/preview:
+    post:
+      operationId: previewReachChange
+      summary: Blast radius of proposed changes (grant add/remove, item label, label rules), computed without writing
+      description: |
+        Changes apply in order to an in-memory copy of current policy. `files_gained` / `files_lost` count
+        distinct files whose reach changes for at least one affected principal; `per_change` measures each change alone.
+        Send `map` to get tile deltas for the Reach map on screen. Requires the role the commit needs
+        (manager on the item; admin for label rules).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewRequest'
+            example:
+              changes:
+                - op: grant_add
+                  principal_id: 7c2d4e6f-8a9b-4c1d-8e2f-3a4b5c6d7e03
+                  item_id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+                  role: viewer
+              map:
+                principal_id: 7c2d4e6f-8a9b-4c1d-8e2f-3a4b5c6d7e03
+                folder_id: null
+      responses:
+        '200':
+          description: Preview diff.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReachPreview'
+              example:
+                policy_version: 412
+                files_gained:
+                  total: 412
+                  by_label:
+                    public: 0
+                    internal: 409
+                    confidential: 3
+                    restricted: 0
+                files_lost:
+                  total: 0
+                  by_label:
+                    public: 0
+                    internal: 0
+                    confidential: 0
+                    restricted: 0
+                already_reachable: 18
+                blocked:
+                  - reason: label_blocks_external
+                    label: confidential
+                    count: 3
+                    detail: Confidential blocks external guests
+                    sample_paths: [/Finance/Close/q3-close.csv]
+                principals_affected:
+                  total: 7
+                  users: 7
+                  guests: 2
+                  groups: 1
+                  agents: 0
+                per_change:
+                  - index: 0
+                    files_gained: 412
+                    files_lost: 0
+                    principals_affected: 7
+                links_newly_blocked: 0
+                links_newly_unblocked: 0
+                sample_gained: [/Finance/Budgets/fy27-plan.md]
+                sample_lost: []
+                tile_deltas:
+                  - folder_id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+                    reached_before: 0
+                    reached_after: 412
+                    reach_pct_after: 49
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /label-rules:
+    get:
+      operationId: getLabelRules
+      summary: Label rule matrix (any signed-in user; also feeds the Label tab rule summary)
+      responses:
+        '200':
+          description: Four rules in order public, internal, confidential, restricted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabelRules'
+              example:
+                policy_version: 412
+                rules:
+                  - label: confidential
+                    external_access: block
+                    agent_access: allow
+                    share_links: block
+                    file_count: 512
+        '4XX':
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateLabelRules
+      summary: Save pending rule changes atomically (admin); preview first with op label_rule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLabelRulesRequest'
+            example:
+              if_policy_version: 412
+              rules:
+                - label: confidential
+                  agent_access: block
+      responses:
+        '200':
+          description: Saved; full matrix returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabelRules'
+              example:
+                policy_version: 413
+                rules:
+                  - label: confidential
+                    external_access: block
+                    agent_access: block
+                    share_links: block
+                    file_count: 512
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /search:
+    get:
+      operationId: search
+      summary: Global search over names and extracted text, filtered by the caller's reach; top 8 per group
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+      responses:
+        '200':
+          description: Grouped Files / Folders. Never reports withheld counts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+              example:
+                query: onboarding
+                files:
+                  - id: 8a9b0c1d-2e3f-4a4b-8c5d-6e7f8a9b0c12
+                    kind: file
+                    name: onboarding-checklist.md
+                    path: /HR/Onboarding/onboarding-checklist.md
+                    label: internal
+                    snippet: Onboarding checklist - Laptop from IT
+                    snippet_parts:
+                      - text: Onboarding
+                        match: true
+                      - text: ' checklist - Laptop from IT'
+                        match: false
+                folders: []
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /agents:
+    get:
+      operationId: listAgents
+      summary: Agents (admin sees all, others their own) with scope and 7-day query count
+      responses:
+        '200':
+          description: Ordered by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentList'
+              example:
+                agents:
+                  - id: 3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b18
+                    name: Support assistant
+                    owner:
+                      id: 4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c19
+                      kind: user
+                      name: Priya Raman
+                    scope:
+                      - id: 5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d20
+                        path: /Public
+                    token_prefix: cfr_7Hq2
+                    queries_7d: 14
+        '4XX':
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createAgent
+      summary: Create an agent (admin for any owner; internal users for themselves); token returned once
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAgentRequest'
+            example:
+              name: Board prep
+              owner_id: 4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c19
+              scope_folder_ids: [7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f22]
+      responses:
+        '201':
+          description: Created. `token` appears only here; Coffer stores its SHA-256.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentCreated'
+              example:
+                token: cfr_Vb81_9fK2mQ7xT4pLw8vN3cR6sK0dF5hJ2bY
+                agent:
+                  id: 8e9f0a1b-2c3d-4e4f-9a5b-6c7d8e9f0a23
+                  name: Board prep
+                  owner:
+                    id: 4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c19
+                    kind: user
+                    name: Priya Raman
+                  scope:
+                    - id: 7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f22
+                      path: /Board
+                  token_prefix: cfr_Vb81
+                  queries_7d: 0
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /agents/{agent_id}/query:
+    post:
+      operationId: queryAsAgent
+      summary: Console - search as the agent (admin or owner, session auth); same pipeline as the token API, writes a receipt
+      parameters:
+        - name: agent_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentSearchRequest'
+            example:
+              query: refund policy
+      responses:
+        '200':
+          description: Results the agent may see, withheld counts, receipt id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentSearchResponse'
+              example:
+                receipt_id: 9f0a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b24
+                receipt_display_id: r_9f0a
+                query: refund policy
+                results:
+                  - id: 0a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c25
+                    kind: file
+                    name: refunds.md
+                    path: /Public/Support/refunds.md
+                    label: public
+                    rank: 0.61
+                    snippet: Our refund policy covers annual plans
+                    snippet_parts:
+                      - text: 'Our '
+                        match: false
+                      - text: refund policy
+                        match: true
+                      - text: ' covers annual plans'
+                        match: false
+                returned: 1
+                withheld:
+                  label_blocks_agents: 5
+                  outside_agent_scope: 12
+                  owner_lacks_access: 2
+                  total: 19
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /agent-api/search:
+    post:
+      operationId: agentSearch
+      summary: Token API - search as the agent that owns the bearer token; writes a receipt
+      description: |
+        For LLM / MCP clients. Reach = owner's reach intersected with the agent scope, minus labels whose rule
+        blocks agents. Each withheld match is counted once, under the first failing check in the order
+        owner_lacks_access, outside_agent_scope, label_blocks_agents. Withheld items are never identified.
+        60 requests per minute per token.
+      security:
+        - agentToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentSearchRequest'
+            example:
+              query: refund policy
+              limit: 10
+      responses:
+        '200':
+          description: Same shape as the console query.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentSearchResponse'
+              example:
+                receipt_id: 1b2c3d4e-5f6a-4b7c-8d8e-9f0a1b2c3d26
+                receipt_display_id: r_1b2c
+                query: board minutes
+                results: []
+                returned: 0
+                withheld:
+                  label_blocks_agents: 0
+                  outside_agent_scope: 3
+                  owner_lacks_access: 0
+                  total: 3
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /receipts:
+    get:
+      operationId: listReceipts
+      summary: Receipts newest first (admin sees all, owners their agents')
+      parameters:
+        - name: agent_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of receipts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptPage'
+              example:
+                receipts:
+                  - id: 9f0a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b24
+                    display_id: r_9f0a
+                    agent:
+                      id: 3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b18
+                      kind: agent
+                      name: Support assistant
+                    query: refund policy
+                    via: console
+                    returned: 1
+                    withheld:
+                      label_blocks_agents: 5
+                      outside_agent_scope: 12
+                      owner_lacks_access: 2
+                      total: 19
+                    created_at: '2026-11-20T09:45:00Z'
+                next_cursor: null
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /receipts/{receipt_id}:
+    get:
+      operationId: getReceipt
+      summary: Receipt detail - returned files (snapshot at query time) and withheld counts by reason
+      parameters:
+        - name: receipt_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Receipt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptDetail'
+              example:
+                id: 1b2c3d4e-5f6a-4b7c-8d8e-9f0a1b2c3d26
+                display_id: r_1b2c
+                agent:
+                  id: 3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b18
+                  kind: agent
+                  name: Support assistant
+                query: refund policy
+                via: api
+                returned: 1
+                withheld:
+                  label_blocks_agents: 0
+                  outside_agent_scope: 3
+                  owner_lacks_access: 0
+                  total: 3
+                created_at: '2026-11-20T09:45:00Z'
+                invoked_by: null
+                policy_version: 412
+                returned_items:
+                  - id: 0a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c25
+                    path: /Public/Support/refunds.md
+                    kind: file
+                    label: public
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /s/{token}:
+    get:
+      operationId: openShareLink
+      summary: Open a share link (C1, endpoint 35) - streams the file as an attachment
+      description: |
+        `anyone` links need no session; `org` links need a valid session of an internal user (401 without one,
+        403 `forbidden` for a guest session). 404 `link_not_found` for unknown, revoked or expired links; 403
+        `blocked_by_label_rule` when the item's label rule blocks share links; 409 `folder_link_unsupported` for a
+        folder link (v1). Audits `link.open` or `access.blocked`. ShareLink `url` is `${public_origin}/api/s/{token}`.
+      security:
+        - {}
+        - cookieAuth: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 32
+            maxLength: 32
+      responses:
+        '200':
+          description: File bytes (Content-Disposition attachment, nosniff).
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+        '404':
+          description: '`link_not_found`: unknown, revoked or expired link.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: '`folder_link_unsupported`: folder links cannot be opened in v1.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+  /audit:
+    get:
+      operationId: listAuditEvents
+      summary: Filterable audit log, newest first (admin)
+      parameters:
+        - name: action
+          in: query
+          description: Repeat to select several (action=grant.create&action=label.set).
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 30
+            items:
+              $ref: '#/components/schemas/AuditAction'
+        - name: actor_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: from
+          in: query
+          description: Inclusive.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Exclusive.
+          schema:
+            type: string
+            format: date-time
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of events and the total matching the filters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+              example:
+                events:
+                  - id: 2c3d4e5f-6a7b-4c8d-9e9f-0a1b2c3d4e27
+                    occurred_at: '2026-11-20T09:25:00Z'
+                    actor:
+                      id: 0b6f2a8e-1c3d-4e5f-8a9b-0c1d2e3f4a01
+                      kind: user
+                      name: Fernhill Admin
+                    action: grant.create
+                    severity: normal
+                    target_kind: item
+                    target_id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+                    target_display: /Finance
+                    summary: Granted Viewer on /Finance to Contractors
+                    detail:
+                      principal: Contractors
+                      role: viewer
+                      files_gained: 412
+                next_cursor: eyJ0IjoiMjAyNi0xMS0yMFQwOToyNTowMFoifQ
+                total: 312
+                total_is_lower_bound: false
+        '4XX':
+          $ref: '#/components/responses/Problem'
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: coffer_session
+      description: Opaque server-side session token (HttpOnly, SameSite=Lax). Sliding 24 h idle, 30 d absolute.
+    agentToken:
+      type: http
+      scheme: bearer
+      description: Agent token `cfr_<prefix>_<secret>`, shown once at creation, stored as SHA-256.
+
+  parameters:
+    ItemId:
+      name: item_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    PrincipalIdQuery:
+      name: principal_id
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+        maxLength: 512
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 100
+
+  responses:
+    FolderItem:
+      description: The created or renamed item.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ItemSummary'
+          example:
+            id: 0c1d2e3f-4a5b-4c6d-9e7f-8a9b0c1d2e14
+            kind: folder
+            name: Q4 close
+            path: /Finance/Q4 close
+            parent_id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+            modified_at: '2026-11-20T09:12:00Z'
+            label:
+              effective: confidential
+              own: null
+              inherited_from:
+                id: 4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f10
+                path: /Finance
+            access_count: 9
+            file_count: 0
+            has_children: false
+    Problem:
+      description: |
+        Generic failure, shown in the error panel with `detail` and `request_id`. Codes: `validation_failed` (400),
+        `unsupported_media_type` (415), `forbidden` (403, role too low), `view_as_read_only` (403),
+        `blocked_by_label_rule` (403, e.g. a guest downloading a Confidential file), `csrf_origin_mismatch` (403),
+        `not_found` (404, also when the item exists but is not visible to the caller), `unauthenticated` (401).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://coffer.dev/problems/view_as_read_only
+            title: Read-only while viewing as someone else
+            status: 403
+            detail: Exit view as to make changes.
+            code: view_as_read_only
+            request_id: req_01JD3K7T
+    InvalidCredentials:
+      description: Email or password wrong (never says which).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://coffer.dev/problems/invalid_credentials
+            title: Email or password is incorrect
+            status: 401
+            detail: Email or password is incorrect. Check both and try again.
+            code: invalid_credentials
+            request_id: req_01JD3K7S
+    Conflict:
+      description: |
+        `name_taken`, `stale_policy` (if_policy_version is behind: re-run the preview), `scan_in_progress`,
+        `rename_too_large` (S3 folder over 1,000 objects), `storage_changed` (object changed since the last scan),
+        `blocked_by_label_rule` (new link on a label whose rule blocks links).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://coffer.dev/problems/stale_policy
+            title: Access changed since the preview
+            status: 409
+            detail: Access changed since this preview (version 412, now 414). Review the new preview.
+            code: stale_policy
+            request_id: req_01JD3K7V
+    PayloadTooLarge:
+      description: A file over 25 MiB or a request over 100 MiB.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://coffer.dev/problems/payload_too_large
+            title: File is too large
+            status: 413
+            detail: board-export.csv is 31.2 MB. The limit is 25 MB per file.
+            code: payload_too_large
+            request_id: req_01JD3K7W
+    RateLimited:
+      description: Too many attempts; `Retry-After` gives seconds to wait.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://coffer.dev/problems/rate_limited
+            title: Too many attempts
+            status: 429
+            detail: Too many sign-in attempts. Try again in 9 minutes.
+            code: rate_limited
+            request_id: req_01JD3K7X
+
+  schemas:
+    Id:
+      type: string
+      format: uuid
+    NullableId:
+      type: [string, 'null']
+      format: uuid
+    Timestamp:
+      type: string
+      format: date-time
+    NullableTimestamp:
+      type: [string, 'null']
+      format: date-time
+    Count:
+      type: integer
+      format: int64
+      minimum: 0
+    Pct:
+      type: integer
+      minimum: 0
+      maximum: 100
+    PolicyVersion:
+      type: integer
+      format: int64
+      description: Monotonic counter bumped by every change to grants, labels, rules, memberships or the tree.
+    Role:
+      type: string
+      description: Ordered previewer < viewer < editor < manager.
+      enum: [previewer, viewer, editor, manager]
+    NullableRole:
+      oneOf:
+        - type: 'null'
+        - $ref: '#/components/schemas/Role'
+    Label:
+      type: string
+      enum: [public, internal, confidential, restricted]
+    NullableLabel:
+      oneOf:
+        - type: 'null'
+        - $ref: '#/components/schemas/Label'
+    RuleEffect:
+      type: string
+      enum: [allow, block]
+    BlockReason:
+      type: string
+      enum: [label_blocks_external, label_blocks_agents, label_blocks_links, outside_agent_scope, owner_lacks_access]
+    LabelCounts:
+      type: object
+      required: [public, internal, confidential, restricted]
+      properties:
+        public:
+          $ref: '#/components/schemas/Count'
+        internal:
+          $ref: '#/components/schemas/Count'
+        confidential:
+          $ref: '#/components/schemas/Count'
+        restricted:
+          $ref: '#/components/schemas/Count'
+    LabelTotals:
+      type: object
+      required: [total, by_label]
+      properties:
+        total:
+          $ref: '#/components/schemas/Count'
+        by_label:
+          $ref: '#/components/schemas/LabelCounts'
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+          enum: [validation_failed, unsupported_media_type, unauthenticated, invalid_credentials, forbidden, view_as_read_only, blocked_by_label_rule, csrf_origin_mismatch, not_found, name_taken, stale_policy, scan_in_progress, rename_too_large, storage_changed, payload_too_large, rate_limited, link_not_found, folder_link_unsupported, internal]
+        request_id:
+          type: string
+    Meta:
+      type: object
+      required: [version, public_origin, demo_email]
+      properties:
+        version:
+          type: string
+        public_origin:
+          type: string
+          description: Builds the curl snippet and share-link URLs.
+        demo_email:
+          type: [string, 'null']
+          description: Sign-in demo hint; only when the seed flag is on.
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+    Session:
+      type: object
+      required: [user, is_admin, viewing_as, read_only]
+      properties:
+        user:
+          $ref: '#/components/schemas/Principal'
+        is_admin:
+          type: boolean
+        viewing_as:
+          description: Resolved X-View-As principal, or null.
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Principal'
+        read_only:
+          type: boolean
+    PrincipalRef:
+      type: object
+      required: [id, kind, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        kind:
+          type: string
+          enum: [user, group, agent]
+        name:
+          type: string
+        external:
+          type: boolean
+          default: false
+          description: True for guest users only.
+    NullablePrincipalRef:
+      oneOf:
+        - type: 'null'
+        - $ref: '#/components/schemas/PrincipalRef'
+    Principal:
+      allOf:
+        - $ref: '#/components/schemas/PrincipalRef'
+        - type: object
+          properties:
+            email:
+              type: string
+            organization:
+              type: string
+            group_names:
+              type: array
+              description: Users; up to 3 group names.
+              items:
+                type: string
+            member_count:
+              type: integer
+            guest_member_count:
+              type: integer
+            owner:
+              $ref: '#/components/schemas/PrincipalRef'
+    PrincipalList:
+      type: object
+      required: [principals]
+      properties:
+        principals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Principal'
+    Scan:
+      type: object
+      required: [id, status, started_at, finished_at, added, changed, removed, error]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        status:
+          type: string
+          enum: [running, succeeded, failed]
+        started_at:
+          $ref: '#/components/schemas/Timestamp'
+        finished_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        added:
+          $ref: '#/components/schemas/Count'
+        changed:
+          $ref: '#/components/schemas/Count'
+        removed:
+          $ref: '#/components/schemas/Count'
+        error:
+          type: [string, 'null']
+    Source:
+      type: object
+      required: [id, name, kind, root_item_id, files_indexed, last_scan]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [local, s3]
+        root:
+          type: string
+          description: Admin only. Directory path or s3://bucket/prefix.
+        root_item_id:
+          $ref: '#/components/schemas/Id'
+        files_indexed:
+          $ref: '#/components/schemas/Count'
+        last_scan:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Scan'
+    SourceList:
+      type: object
+      required: [sources]
+      properties:
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/Source'
+    ItemRef:
+      type: object
+      required: [id, path]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        path:
+          type: string
+    ItemRefKind:
+      type: object
+      required: [id, path, kind]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        path:
+          type: string
+        kind:
+          type: string
+          enum: [folder, file]
+        label:
+          $ref: '#/components/schemas/NullableLabel'
+    NamedRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+    LabelState:
+      type: object
+      required: [effective, own, inherited_from]
+      properties:
+        effective:
+          $ref: '#/components/schemas/NullableLabel'
+        own:
+          $ref: '#/components/schemas/NullableLabel'
+        inherited_from:
+          description: Nearest ancestor carrying the effective label; null when own or unlabeled.
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ItemRef'
+    ItemSummary:
+      type: object
+      required: [id, kind, name, path, parent_id, modified_at, label, access_count]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        kind:
+          type: string
+          enum: [folder, file]
+        name:
+          type: string
+        path:
+          type: string
+          description: Display path from the source root, starting with "/".
+        parent_id:
+          $ref: '#/components/schemas/NullableId'
+        size_bytes:
+          $ref: '#/components/schemas/Count'
+        modified_at:
+          $ref: '#/components/schemas/Timestamp'
+        label:
+          $ref: '#/components/schemas/LabelState'
+        access_count:
+          type: integer
+          description: Distinct principals (users, groups, agents) that reach the item.
+        file_count:
+          $ref: '#/components/schemas/Count'
+        has_children:
+          type: boolean
+          description: Folders only; true when it has subfolders (tree expander).
+    ItemPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemSummary'
+        next_cursor:
+          type: [string, 'null']
+    ItemDetail:
+      allOf:
+        - $ref: '#/components/schemas/ItemSummary'
+        - type: object
+          required: [breadcrumb, my_role, can, read_only_reason, links]
+          properties:
+            breadcrumb:
+              type: array
+              description: Ancestors below the source root, top first, ending at the parent.
+              items:
+                $ref: '#/components/schemas/NamedRef'
+            my_role:
+              $ref: '#/components/schemas/NullableRole'
+            can:
+              type: array
+              description: Actions the caller may take, computed by the API (no writes while viewing as).
+              items:
+                type: string
+                enum: [preview, download, upload, rename, trash, share, set_label, manage_links]
+            read_only_reason:
+              type: [string, 'null']
+              description: Tooltip for disabled writes, e.g. "Read-only while viewing as someone else".
+            links:
+              type: array
+              description: Share links on the item; empty unless the caller can manage links.
+              items:
+                $ref: '#/components/schemas/ShareLink'
+    Preview:
+      type: object
+      required: [item_id, kind, text, truncated]
+      properties:
+        item_id:
+          $ref: '#/components/schemas/Id'
+        kind:
+          type: string
+          enum: [text, markdown, csv, json, none]
+        text:
+          type: [string, 'null']
+        truncated:
+          type: boolean
+    UploadRequest:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            contentMediaType: application/octet-stream
+    UploadResult:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemSummary'
+    NameRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '^[^/\\]+$'
+          description: No slashes or control characters, not "." or "..", unique among live siblings (case-insensitive).
+    TrashRequest:
+      type: object
+      required: [item_ids]
+      properties:
+        item_ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/Id'
+    SetLabelRequest:
+      type: object
+      required: [label]
+      properties:
+        label:
+          description: null clears the own label (inherit).
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Label'
+        if_policy_version:
+          $ref: '#/components/schemas/PolicyVersion'
+    SetLabelResult:
+      type: object
+      required: [policy_version, item]
+      properties:
+        policy_version:
+          $ref: '#/components/schemas/PolicyVersion'
+        item:
+          $ref: '#/components/schemas/ItemSummary'
+    Block:
+      type: object
+      required: [reason, label, detail]
+      properties:
+        reason:
+          $ref: '#/components/schemas/BlockReason'
+        label:
+          $ref: '#/components/schemas/NullableLabel'
+        detail:
+          type: string
+          description: Plain sentence, e.g. "Confidential blocks external guests".
+    NullableBlock:
+      oneOf:
+        - type: 'null'
+        - $ref: '#/components/schemas/Block'
+    BlockCount:
+      type: object
+      required: [reason, label, count]
+      properties:
+        reason:
+          $ref: '#/components/schemas/BlockReason'
+        label:
+          $ref: '#/components/schemas/NullableLabel'
+        count:
+          $ref: '#/components/schemas/Count'
+    AccessEntry:
+      type: object
+      required: [principal, role, source, why, granted_on, grant_id, blocked]
+      properties:
+        principal:
+          $ref: '#/components/schemas/PrincipalRef'
+        role:
+          description: Effective role after rules; null when blocked.
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Role'
+        source:
+          type: string
+          enum: [direct, inherited, group, agent_owner]
+        why:
+          type: string
+        granted_on:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ItemRef'
+        grant_id:
+          description: Set when a direct grant on this item exists (removable).
+          $ref: '#/components/schemas/NullableId'
+        blocked:
+          $ref: '#/components/schemas/NullableBlock'
+    AccessList:
+      type: object
+      required: [item_id, entries]
+      properties:
+        item_id:
+          $ref: '#/components/schemas/Id'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessEntry'
+    ShareLink:
+      type: object
+      required: [id, access, token_prefix, status, blocked_by, expires_at, created_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        access:
+          type: string
+          enum: [org, anyone]
+        token_prefix:
+          type: string
+        url:
+          type: string
+          description: Full URL `${public_origin}/api/s/{token}`; only in the create response.
+        status:
+          type: string
+          description: Computed at read time from revocation, expiry and the item's effective label rule.
+          enum: [active, blocked, expired, revoked]
+        blocked_by:
+          $ref: '#/components/schemas/NullableBlock'
+        expires_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    CreateLinkRequest:
+      type: object
+      required: [access]
+      properties:
+        access:
+          type: string
+          enum: [org, anyone]
+        expires_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+    CreateGrantRequest:
+      type: object
+      required: [principal_id, item_id, role]
+      properties:
+        principal_id:
+          description: A user or group (agents get reach through owner and scope, never grants).
+          $ref: '#/components/schemas/Id'
+        item_id:
+          $ref: '#/components/schemas/Id'
+        role:
+          $ref: '#/components/schemas/Role'
+        if_policy_version:
+          description: The preview's policy_version; 409 stale_policy if access changed since.
+          $ref: '#/components/schemas/PolicyVersion'
+    Grant:
+      type: object
+      required: [id, principal, item, role, policy_version]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        principal:
+          $ref: '#/components/schemas/PrincipalRef'
+        item:
+          $ref: '#/components/schemas/ItemRef'
+        role:
+          $ref: '#/components/schemas/Role'
+        policy_version:
+          $ref: '#/components/schemas/PolicyVersion'
+    ReachCounts:
+      type: object
+      required: [reached_files, reach_pct, blocked_files, blocked]
+      properties:
+        reached_files:
+          $ref: '#/components/schemas/Count'
+        reach_pct:
+          $ref: '#/components/schemas/Pct'
+        blocked_files:
+          description: Files a grant covers but a label rule blocks.
+          $ref: '#/components/schemas/Count'
+        blocked:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlockCount'
+    ReachTile:
+      allOf:
+        - $ref: '#/components/schemas/ReachCounts'
+        - type: object
+          required: [folder_id, kind, name, path, label, has_children, file_count]
+          properties:
+            folder_id:
+              $ref: '#/components/schemas/Id'
+            kind:
+              type: string
+              enum: [folder, files_here]
+              description: files_here = files directly in the current folder (folder_id is the current folder).
+            name:
+              type: string
+            path:
+              type: string
+            label:
+              $ref: '#/components/schemas/NullableLabel'
+            has_children:
+              type: boolean
+            file_count:
+              $ref: '#/components/schemas/Count'
+    Exposure:
+      type: object
+      required: [item, label, file_count, path_kind, detail]
+      properties:
+        item:
+          $ref: '#/components/schemas/ItemRefKind'
+        label:
+          $ref: '#/components/schemas/Label'
+        file_count:
+          $ref: '#/components/schemas/Count'
+        path_kind:
+          type: string
+          enum: [guest, link, agent]
+        detail:
+          type: string
+    ReachSummary:
+      type: object
+      required: [principal, folder, breadcrumb, totals, tiles, exposures_count, exposures]
+      properties:
+        principal:
+          $ref: '#/components/schemas/PrincipalRef'
+        folder:
+          description: Current map level; null at the top.
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ItemRef'
+        breadcrumb:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamedRef'
+        totals:
+          allOf:
+            - $ref: '#/components/schemas/ReachCounts'
+            - type: object
+              required: [total_files, reached_by_label]
+              properties:
+                total_files:
+                  $ref: '#/components/schemas/Count'
+                reached_by_label:
+                  $ref: '#/components/schemas/LabelCounts'
+        tiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReachTile'
+        exposures_count:
+          type: integer
+        exposures:
+          type: array
+          items:
+            $ref: '#/components/schemas/Exposure'
+    TraceStep:
+      type: object
+      required: [kind, title, detail, blocked]
+      properties:
+        kind:
+          type: string
+          enum: [membership, owner, grant, inherited, label_rule, agent_scope, result]
+        title:
+          type: string
+        detail:
+          type: string
+        item:
+          $ref: '#/components/schemas/ItemRef'
+        role:
+          $ref: '#/components/schemas/Role'
+        label:
+          $ref: '#/components/schemas/Label'
+        blocked:
+          type: boolean
+    Trace:
+      type: object
+      required: [principal, item, steps, result, files]
+      properties:
+        principal:
+          $ref: '#/components/schemas/PrincipalRef'
+        item:
+          $ref: '#/components/schemas/ItemRefKind'
+        counts:
+          description: Folders only.
+          type: object
+          required: [reached_files, total_files]
+          properties:
+            reached_files:
+              $ref: '#/components/schemas/Count'
+            total_files:
+              $ref: '#/components/schemas/Count'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/TraceStep'
+        result:
+          $ref: '#/components/schemas/Decision'
+        files:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Decision'
+              - $ref: '#/components/schemas/NamedRef'
+    Decision:
+      type: object
+      required: [reached, role, blocked]
+      properties:
+        reached:
+          type: boolean
+        role:
+          $ref: '#/components/schemas/NullableRole'
+        blocked:
+          $ref: '#/components/schemas/NullableBlock'
+    ChangeGrantAdd:
+      type: object
+      required: [op, principal_id, item_id, role]
+      properties:
+        op:
+          type: string
+          const: grant_add
+        principal_id:
+          $ref: '#/components/schemas/Id'
+        item_id:
+          $ref: '#/components/schemas/Id'
+        role:
+          $ref: '#/components/schemas/Role'
+    ChangeGrantRemove:
+      type: object
+      required: [op, grant_id]
+      properties:
+        op:
+          type: string
+          const: grant_remove
+        grant_id:
+          $ref: '#/components/schemas/Id'
+    ChangeItemLabel:
+      type: object
+      required: [op, item_id, label]
+      properties:
+        op:
+          type: string
+          const: item_label
+        item_id:
+          $ref: '#/components/schemas/Id'
+        label:
+          $ref: '#/components/schemas/NullableLabel'
+    ChangeLabelRule:
+      allOf:
+        - $ref: '#/components/schemas/RulePatch'
+        - type: object
+          required: [op]
+          properties:
+            op:
+              type: string
+              const: label_rule
+    Change:
+      oneOf:
+        - $ref: '#/components/schemas/ChangeGrantAdd'
+        - $ref: '#/components/schemas/ChangeGrantRemove'
+        - $ref: '#/components/schemas/ChangeItemLabel'
+        - $ref: '#/components/schemas/ChangeLabelRule'
+      discriminator:
+        propertyName: op
+        mapping:
+          grant_add: '#/components/schemas/ChangeGrantAdd'
+          grant_remove: '#/components/schemas/ChangeGrantRemove'
+          item_label: '#/components/schemas/ChangeItemLabel'
+          label_rule: '#/components/schemas/ChangeLabelRule'
+    PreviewRequest:
+      type: object
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items:
+            $ref: '#/components/schemas/Change'
+        map:
+          description: The Reach map on screen; adds tile_deltas for that subject and level.
+          type: object
+          required: [principal_id, folder_id]
+          properties:
+            principal_id:
+              $ref: '#/components/schemas/Id'
+            folder_id:
+              $ref: '#/components/schemas/NullableId'
+    ReachPreview:
+      type: object
+      required: [policy_version, files_gained, files_lost, already_reachable, blocked, principals_affected, per_change, links_newly_blocked, links_newly_unblocked, sample_gained, sample_lost, tile_deltas]
+      properties:
+        policy_version:
+          description: Version computed at; send as if_policy_version on commit.
+          $ref: '#/components/schemas/PolicyVersion'
+        files_gained:
+          $ref: '#/components/schemas/LabelTotals'
+        files_lost:
+          $ref: '#/components/schemas/LabelTotals'
+        already_reachable:
+          description: Files under the target already reached at this role or higher.
+          $ref: '#/components/schemas/Count'
+        blocked:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/BlockCount'
+              - type: object
+                required: [detail, sample_paths]
+                properties:
+                  detail:
+                    type: string
+                  sample_paths:
+                    type: array
+                    items:
+                      type: string
+        principals_affected:
+          type: object
+          required: [total, users, guests, groups, agents]
+          properties:
+            total:
+              type: integer
+            users:
+              type: integer
+            guests:
+              type: integer
+            groups:
+              type: integer
+            agents:
+              type: integer
+        per_change:
+          type: array
+          description: One row per submitted change, in order, each measured alone (Policy pending list).
+          items:
+            type: object
+            required: [index, files_gained, files_lost, principals_affected]
+            properties:
+              index:
+                type: integer
+              files_gained:
+                $ref: '#/components/schemas/Count'
+              files_lost:
+                $ref: '#/components/schemas/Count'
+              principals_affected:
+                type: integer
+        links_newly_blocked:
+          type: integer
+        links_newly_unblocked:
+          type: integer
+        sample_gained:
+          type: array
+          items:
+            type: string
+        sample_lost:
+          type: array
+          items:
+            type: string
+        tile_deltas:
+          type: array
+          items:
+            type: object
+            required: [folder_id, reached_before, reached_after, reach_pct_after]
+            properties:
+              folder_id:
+                $ref: '#/components/schemas/Id'
+              reached_before:
+                $ref: '#/components/schemas/Count'
+              reached_after:
+                $ref: '#/components/schemas/Count'
+              reach_pct_after:
+                $ref: '#/components/schemas/Pct'
+    RulePatch:
+      type: object
+      required: [label]
+      properties:
+        label:
+          $ref: '#/components/schemas/Label'
+        external_access:
+          $ref: '#/components/schemas/RuleEffect'
+        agent_access:
+          $ref: '#/components/schemas/RuleEffect'
+        share_links:
+          $ref: '#/components/schemas/RuleEffect'
+    LabelRule:
+      allOf:
+        - $ref: '#/components/schemas/RulePatch'
+        - type: object
+          required: [external_access, agent_access, share_links, file_count]
+          properties:
+            file_count:
+              description: Files whose effective label is this label.
+              $ref: '#/components/schemas/Count'
+    LabelRules:
+      type: object
+      required: [policy_version, rules]
+      properties:
+        policy_version:
+          $ref: '#/components/schemas/PolicyVersion'
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabelRule'
+    UpdateLabelRulesRequest:
+      type: object
+      required: [rules]
+      properties:
+        if_policy_version:
+          $ref: '#/components/schemas/PolicyVersion'
+        rules:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/RulePatch'
+    Snippet:
+      type: object
+      required: [snippet, snippet_parts]
+      properties:
+        snippet:
+          type: string
+          description: Plain-text excerpt (for LLM clients).
+        snippet_parts:
+          type: array
+          description: The same text split into runs; render as text, highlight match runs, never as HTML.
+          items:
+            type: object
+            required: [text, match]
+            properties:
+              text:
+                type: string
+              match:
+                type: boolean
+    SearchHit:
+      allOf:
+        - $ref: '#/components/schemas/Snippet'
+        - type: object
+          required: [id, kind, name, path, label]
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            kind:
+              type: string
+              enum: [folder, file]
+            name:
+              type: string
+            path:
+              type: string
+            label:
+              $ref: '#/components/schemas/NullableLabel'
+            rank:
+              type: number
+              description: Agent search only; ts_rank_cd of the match.
+    SearchResponse:
+      type: object
+      required: [query, files, folders]
+      properties:
+        query:
+          type: string
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchHit'
+        folders:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchHit'
+    Agent:
+      type: object
+      required: [id, name, owner, scope, token_prefix, queries_7d]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        owner:
+          $ref: '#/components/schemas/PrincipalRef'
+        scope:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemRef'
+        token_prefix:
+          type: string
+        queries_7d:
+          type: integer
+    AgentList:
+      type: object
+      required: [agents]
+      properties:
+        agents:
+          type: array
+          items:
+            $ref: '#/components/schemas/Agent'
+    CreateAgentRequest:
+      type: object
+      required: [name, owner_id, scope_folder_ids]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        owner_id:
+          $ref: '#/components/schemas/Id'
+        scope_folder_ids:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/Id'
+    AgentCreated:
+      type: object
+      required: [agent, token]
+      properties:
+        agent:
+          $ref: '#/components/schemas/Agent'
+        token:
+          type: string
+    AgentSearchRequest:
+      type: object
+      required: [query]
+      properties:
+        query:
+          type: string
+          minLength: 1
+          maxLength: 500
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 10
+    WithheldCounts:
+      type: object
+      required: [label_blocks_agents, outside_agent_scope, owner_lacks_access, total]
+      properties:
+        label_blocks_agents:
+          type: integer
+        outside_agent_scope:
+          type: integer
+        owner_lacks_access:
+          type: integer
+        total:
+          type: integer
+    AgentSearchResponse:
+      type: object
+      required: [receipt_id, receipt_display_id, query, results, returned, withheld]
+      properties:
+        receipt_id:
+          $ref: '#/components/schemas/Id'
+        receipt_display_id:
+          type: string
+        query:
+          type: string
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchHit'
+        returned:
+          type: integer
+        withheld:
+          $ref: '#/components/schemas/WithheldCounts'
+    Receipt:
+      type: object
+      required: [id, display_id, agent, query, via, returned, withheld, created_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        display_id:
+          type: string
+          description: r_ + first 4 hex chars of id (display only, not unique).
+        agent:
+          $ref: '#/components/schemas/PrincipalRef'
+        query:
+          type: string
+        via:
+          type: string
+          enum: [api, console]
+        returned:
+          type: integer
+        withheld:
+          $ref: '#/components/schemas/WithheldCounts'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    ReceiptDetail:
+      allOf:
+        - $ref: '#/components/schemas/Receipt'
+        - type: object
+          required: [invoked_by, policy_version, returned_items]
+          properties:
+            invoked_by:
+              description: User who ran a console query; null for api.
+              $ref: '#/components/schemas/NullablePrincipalRef'
+            policy_version:
+              $ref: '#/components/schemas/PolicyVersion'
+            returned_items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ItemRefKind'
+    ReceiptPage:
+      type: object
+      required: [receipts, next_cursor]
+      properties:
+        receipts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Receipt'
+        next_cursor:
+          type: [string, 'null']
+    AuditAction:
+      type: string
+      enum: [auth.login, auth.login_failed, auth.logout, item.upload, item.create_folder, item.rename, item.trash, item.download, grant.create, grant.update, grant.delete, label.set, label.clear, label_rule.update, link.create, link.revoke, link.open, access.blocked, agent.create, agent.query, source.scan]
+    AuditEvent:
+      type: object
+      required: [id, occurred_at, actor, action, severity, target_kind, target_id, target_display, summary, detail]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        occurred_at:
+          $ref: '#/components/schemas/Timestamp'
+        actor:
+          description: null for system actions (scan scheduler, seed).
+          $ref: '#/components/schemas/NullablePrincipalRef'
+        action:
+          $ref: '#/components/schemas/AuditAction'
+        severity:
+          type: string
+          description: warn = label and rule changes; danger = access.blocked and auth.login_failed.
+          enum: [normal, warn, danger]
+        target_kind:
+          type: string
+          enum: [item, principal, label, link, agent, source, session]
+        target_id:
+          type: [string, 'null']
+        target_display:
+          type: string
+          description: Snapshot at event time (path, name or label).
+        summary:
+          type: string
+        detail:
+          type: object
+          additionalProperties: true
+    AuditPage:
+      type: object
+      required: [events, next_cursor, total, total_is_lower_bound]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        next_cursor:
+          type: [string, 'null']
+        total:
+          $ref: '#/components/schemas/Count'
+        total_is_lower_bound:
+          type: boolean
+          description: True when the count was capped at 10,000.
