@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, truck_id AS \"truck_id!\" FROM loads\n           WHERE truck_id IS NOT NULL AND start_at < $2 AND end_at > $1 ORDER BY start_at, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "truck_id!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "c99f11b9db60f5b1122872c30b00d7f9092ddabdcdafef21b5c0be724ba86588"
+}

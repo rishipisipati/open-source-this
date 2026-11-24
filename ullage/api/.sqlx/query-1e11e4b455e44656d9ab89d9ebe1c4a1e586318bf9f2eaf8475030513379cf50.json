@@ -1,0 +1,45 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO loads (number, status, product_id, terminal_id, supplier_id, contract_id, truck_id,\n                              start_at, end_at, gallons, rack_micros, freight_micros, tax_micros, landed_micros,\n                              total_cents, check_status, created_by, created_at)\n           SELECT * FROM UNNEST($1::int4[], $2::text[], $3::int8[], $4::int8[], $5::int8[], $6::int8[], $7::int8[],\n                                $8::timestamptz[], $9::timestamptz[], $10::int4[], $11::int8[], $12::int8[],\n                                $13::int8[], $14::int8[], $15::int8[], $16::text[], $17::int8[], $18::timestamptz[])\n           RETURNING id, number",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "number",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4Array",
+        "TextArray",
+        "Int8Array",
+        "Int8Array",
+        "Int8Array",
+        "Int8Array",
+        "Int8Array",
+        "TimestamptzArray",
+        "TimestamptzArray",
+        "Int4Array",
+        "Int8Array",
+        "Int8Array",
+        "Int8Array",
+        "Int8Array",
+        "Int8Array",
+        "TextArray",
+        "Int8Array",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "1e11e4b455e44656d9ab89d9ebe1c4a1e586318bf9f2eaf8475030513379cf50"
+}

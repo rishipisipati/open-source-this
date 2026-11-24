@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sim_clock SET now_at = $1, step_count = step_count + $2, last_step = $3, updated_at = now() WHERE id = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int4",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b56a52f18dd1b071c45415b9a287d0f5525523410d7e1bcb5279975ba66bbfdf"
+}

@@ -1,0 +1,2208 @@
+openapi: 3.1.0
+info:
+  title: Ullage API
+  version: 0.1.0
+  summary: Fuel supply and dispatch planner.
+  description: |
+    REST API for Ullage. All domain logic (runout projection, landed cost,
+    best-buy ranking, load evaluation, simulator) lives here; clients only render.
+
+    Conventions:
+    - Gallons are integers. Prices are integer micro-dollars per gallon
+      (`*_micros`, 2.3417 $/gal = 2341700). Totals are integer cents (`*_cents`).
+    - Timestamps are RFC3339 UTC. Domain "now" is the simulated clock (`GET /api/sim/clock`).
+    - Durations are integer minutes (`*_minutes`). Distances are integer metres (`*_m`).
+    - Errors are `application/problem+json` (RFC 9457) with an optional `errors` map
+      (field -> messages) on 422.
+    - Every non-GET request must carry an `Origin` header matching the app origin (CSRF).
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+servers:
+  - url: http://localhost:8080
+    description: Local docker compose
+security:
+  - session: []
+tags:
+  - name: auth
+    description: Sign-in and session.
+  - name: sim
+    description: Simulated clock.
+  - name: inventory
+    description: Tank levels and runout projection.
+  - name: buying
+    description: Rack prices and best-buy ranking.
+  - name: dispatch
+    description: Dispatch board and load evaluation.
+  - name: loads
+    description: Load lifecycle.
+  - name: reference
+    description: Read-mostly setup data.
+
+x-fixtures:
+  description: YAML anchors reused by response examples below.
+  load: &load
+    id: 1042
+    code: L-1042
+    status: planned
+    version: 3
+    product:
+      id: 1
+      code: regular
+      name: Regular
+    terminal:
+      id: 2
+      code: BRK
+      name: Terminal Brook
+      city: Brookfield
+    supplier:
+      id: 1
+      name: Eastline Supply
+    truck_id: 4
+    start_at: '2026-11-23T06:45:00Z'
+    end_at: '2026-11-23T11:15:00Z'
+    gallons: 3600
+    drops:
+      - seq: 1
+        site:
+          id: 12
+          code: '#12'
+          name: Northgate #12
+          city: Northgate
+        tank_id: 31
+        gallons: 3600
+    compartments:
+      - position: 1
+        site_id: 12
+        gallons: 1800
+      - position: 2
+        site_id: 12
+        gallons: 1800
+    landed_micros: 2586900
+    total_cents: 931284
+    check_status: green
+    earliest_runout_at: '2026-11-23T15:45:00Z'
+  evaluation: &evaluation
+    overall: amber
+    evaluated_at: '2026-11-23T06:00:00Z'
+    trip:
+      start_at: '2026-11-23T06:45:00Z'
+      end_at: '2026-11-23T11:15:00Z'
+      duration_minutes: 270
+      legs:
+        - kind: load
+          minutes: 30
+          road_m: 0
+        - kind: drive
+          to_site_id: 12
+          road_m: 84000
+          minutes: 84
+        - kind: unload
+          to_site_id: 12
+          minutes: 45
+        - kind: return
+          road_m: 84000
+          minutes: 84
+    drops:
+      - site_id: 12
+        tank_id: 31
+        arrival_at: '2026-11-23T08:39:00Z'
+        runout_at: '2026-11-23T09:10:00Z'
+        margin_minutes: 31
+        runout_severity: amber
+        projected_gallons_at_arrival: 2360
+        capacity_gal: 12000
+        ullage_at_arrival_gal: 9640
+        delivered_gal: 3600
+        fits: true
+        fit_severity: green
+    compartments:
+      - position: 1
+        capacity_gal: 1800
+        site_id: 12
+        gallons: 1800
+        over_by_gal: 0
+      - position: 2
+        capacity_gal: 1800
+        site_id: 12
+        gallons: 1800
+        over_by_gal: 0
+    shift:
+      shift_id: 40
+      used_minutes: 570
+      limit_minutes: 720
+      legal_max_minutes: 840
+      severity: green
+    landed:
+      contract_id: 4
+      rack_micros: 2341700
+      freight_micros: 61200
+      tax_micros: 184000
+      landed_micros: 2586900
+      best_landed_micros: 2586900
+      delta_vs_best_micros: 0
+      total_cents: 931284
+      allocation_remaining_gal: 118000
+      severity: green
+      why:
+        straight_m: 67200
+        road_factor_milli: 1250
+        road_m: 84000
+        freight_rate_micros_per_gal_km: 729
+    issues: []
+  load_detail: &load_detail
+    load:
+      id: 1042
+      code: L-1042
+      status: dispatched
+      version: 4
+      product:
+        id: 1
+        code: regular
+        name: Regular
+      terminal:
+        id: 2
+        code: BRK
+        name: Terminal Brook
+        city: Brookfield
+      supplier:
+        id: 1
+        name: Eastline Supply
+      truck_id: 4
+      start_at: '2026-11-23T06:45:00Z'
+      end_at: '2026-11-23T11:15:00Z'
+      gallons: 3600
+      drops: []
+      compartments: []
+      landed_micros: 2586900
+      total_cents: 931284
+      check_status: green
+      earliest_runout_at: '2026-11-23T15:45:00Z'
+    cost:
+      rack_micros: 2341700
+      freight_micros: 61200
+      tax_micros: 184000
+      landed_micros: 2586900
+      rack_cents: 843012
+      freight_cents: 22032
+      tax_cents: 66240
+      total_cents: 931284
+    events:
+      - id: 7001
+        from_status: null
+        to_status: planned
+        at: '2026-11-23T05:10:00Z'
+        user_name: Demo Admin
+      - id: 7002
+        from_status: planned
+        to_status: dispatched
+        at: '2026-11-23T06:05:00Z'
+        user_name: Demo Admin
+    evaluation: null
+
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password; sets the session cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: admin@ullage.test
+              password: correct-horse-battery
+      responses:
+        '200':
+          description: Signed in.
+          headers:
+            Set-Cookie:
+              description: '`ullage_session=<token>; HttpOnly; SameSite=Lax; Path=/; Secure` (Secure outside localhost).'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@ullage.test
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Delete the server-side session and clear the cookie.
+      responses:
+        '204':
+          description: Signed out.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current user (used on app load to decide sign-in vs app).
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@ullage.test
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/sim/clock:
+    get:
+      tags: [sim]
+      operationId: getSimClock
+      summary: Simulated now, seed, and the last step log (top-bar clock chip, Setup).
+      responses:
+        '200':
+          description: Clock state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimClock'
+              example:
+                now: '2026-11-23T06:00:00Z'
+                seed: 42
+                step_count: 0
+                plan_window:
+                  from: '2026-11-23T04:00:00Z'
+                  to: '2026-11-24T04:00:00Z'
+                last_step: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/sim/step:
+    post:
+      tags: [sim]
+      operationId: stepSim
+      summary: Advance the simulated clock (tanks draw down, prices move, deliveries land).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimStepRequest'
+            example:
+              hours: 6
+      responses:
+        '200':
+          description: New clock state with the step log.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimClock'
+              example:
+                now: '2026-11-23T12:00:00Z'
+                seed: 42
+                step_count: 6
+                plan_window:
+                  from: '2026-11-23T04:00:00Z'
+                  to: '2026-11-24T04:00:00Z'
+                last_step:
+                  from: '2026-11-23T06:00:00Z'
+                  to: '2026-11-23T12:00:00Z'
+                  deliveries_landed: 3
+                  tanks_below_safety: 2
+                  tanks_run_dry: 0
+                  rack_prices_changed: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/sim/reset:
+    post:
+      tags: [sim]
+      operationId: resetSim
+      summary: Replace loads, readings and prices with the deterministic seed data.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimResetRequest'
+            example:
+              seed: 42
+      responses:
+        '200':
+          description: Clock state after reset.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimClock'
+              example:
+                now: '2026-11-23T06:00:00Z'
+                seed: 42
+                step_count: 0
+                plan_window:
+                  from: '2026-11-23T04:00:00Z'
+                  to: '2026-11-24T04:00:00Z'
+                last_step: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/inventory:
+    get:
+      tags: [inventory]
+      operationId: listInventory
+      summary: One row per tank with level, runout, reorder window and 48 h sparkline.
+      parameters:
+        - name: product
+          in: query
+          schema:
+            $ref: '#/components/schemas/ProductCode'
+        - name: reorder_only
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: q
+          in: query
+          description: Case-insensitive match on site name, code or city.
+          schema:
+            type: string
+            maxLength: 80
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [urgency, site, product, gallons, fill]
+            default: urgency
+      responses:
+        '200':
+          description: Inventory grid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryResponse'
+              example:
+                as_of: '2026-11-23T06:00:00Z'
+                summary:
+                  runout_lt_12h: 4
+                  in_reorder_window: 9
+                  healthy: 41
+                rows:
+                  - tank_id: 31
+                    site:
+                      id: 12
+                      code: '#12'
+                      name: Northgate #12
+                      city: Northgate
+                    product:
+                      id: 1
+                      code: regular
+                      name: Regular
+                    capacity_gal: 12000
+                    safety_gal: 2400
+                    gallons: 3150
+                    fill_pct: 26
+                    runout_at: '2026-11-23T09:10:00Z'
+                    minutes_to_runout: 190
+                    severity: red
+                    reorder_window:
+                      opens_at: '2026-11-23T06:00:00Z'
+                      closes_at: '2026-11-23T08:20:00Z'
+                      open_now: true
+                    sparkline:
+                      step_minutes: 60
+                      history: [5400, 5120, 4800, 3150]
+                      forecast: [2900, 2640, 2380]
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/sites/{siteId}/inventory:
+    get:
+      tags: [inventory]
+      operationId: getSiteInventory
+      summary: Site drawer - per-tank 48 h history, 24 h projection and runout arithmetic.
+      parameters:
+        - $ref: '#/components/parameters/SiteId'
+      responses:
+        '200':
+          description: Site with tank detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteInventory'
+              example:
+                site:
+                  id: 12
+                  code: '#12'
+                  name: Northgate #12
+                  city: Northgate
+                as_of: '2026-11-23T06:00:00Z'
+                tanks:
+                  - tank_id: 31
+                    product:
+                      id: 1
+                      code: regular
+                      name: Regular
+                    capacity_gal: 12000
+                    safety_gal: 2400
+                    target_drop_gal: 9000
+                    gallons: 3150
+                    runout_at: '2026-11-23T09:10:00Z'
+                    severity: red
+                    reorder_window:
+                      opens_at: '2026-11-23T06:00:00Z'
+                      closes_at: '2026-11-23T08:20:00Z'
+                      open_now: true
+                    history:
+                      - at: '2026-11-23T05:00:00Z'
+                        gallons: 4800
+                      - at: '2026-11-23T06:00:00Z'
+                        gallons: 3150
+                    projection:
+                      - at: '2026-11-23T07:00:00Z'
+                        gallons: 2900
+                    why:
+                      reading_gallons: 3150
+                      reading_at: '2026-11-23T06:00:00Z'
+                      avg_rate_gal_per_hour: 995
+                      safety_gal: 2400
+                      minutes_to_safety: 140
+                      minutes_to_runout: 190
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/best-buy:
+    get:
+      tags: [buying]
+      operationId: rankBestBuy
+      summary: Rank terminal/supplier options by landed cost for a product, site and volume.
+      parameters:
+        - name: product_id
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: site_id
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: gallons
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20000
+            default: 9000
+      responses:
+        '200':
+          description: Ranked options; unrankable options (no allocation) are last with rank null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BestBuyResponse'
+              example:
+                as_of: '2026-11-23T06:00:00Z'
+                product_id: 1
+                site_id: 12
+                gallons: 9000
+                options:
+                  - rank: 1
+                    terminal:
+                      id: 2
+                      code: BRK
+                      name: Terminal Brook
+                      city: Brookfield
+                    supplier:
+                      id: 1
+                      name: Eastline Supply
+                    contract_id: 4
+                    rack_price_id: 801
+                    rack_micros: 2341700
+                    freight_micros: 61200
+                    tax_micros: 184000
+                    landed_micros: 2586900
+                    total_cents: 2328210
+                    allocation_gal: 400000
+                    allocation_remaining_gal: 118000
+                    rankable: true
+                    excluded_reason: null
+                    why:
+                      straight_m: 67200
+                      road_factor_milli: 1250
+                      road_m: 84000
+                      freight_rate_micros_per_gal_km: 729
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/rack-prices:
+    get:
+      tags: [buying]
+      operationId: listRackPrices
+      summary: Rack prices for one day (default sim today) - Setup tab.
+      parameters:
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: product_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Prices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [date, items]
+                properties:
+                  date:
+                    type: string
+                    format: date
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RackPrice'
+              example:
+                date: '2026-11-23'
+                items:
+                  - id: 801
+                    date: '2026-11-23'
+                    terminal_id: 2
+                    supplier_id: 1
+                    product_id: 1
+                    price_micros: 2341700
+                    updated_at: '2026-11-23T04:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/rack-prices/{priceId}:
+    patch:
+      tags: [buying]
+      operationId: updateRackPrice
+      summary: Edit one rack price inline (Setup).
+      parameters:
+        - name: priceId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RackPricePatch'
+            example:
+              price_micros: 2341700
+      responses:
+        '200':
+          description: Updated price.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RackPrice'
+              example:
+                id: 801
+                date: '2026-11-23'
+                terminal_id: 2
+                supplier_id: 1
+                product_id: 1
+                price_micros: 2341700
+                updated_at: '2026-11-23T06:02:11Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/rack-prices/history:
+    get:
+      tags: [buying]
+      operationId: getRackPriceHistory
+      summary: Daily rack price series per terminal and supplier (Best Buy sparklines).
+      parameters:
+        - name: product_id
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: days
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 30
+            default: 7
+      responses:
+        '200':
+          description: Series, oldest point first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceHistoryResponse'
+              example:
+                product_id: 1
+                from: '2026-11-17'
+                to: '2026-11-23'
+                series:
+                  - terminal_id: 2
+                    supplier_id: 1
+                    points:
+                      - date: '2026-11-22'
+                        price_micros: 2329900
+                      - date: '2026-11-23'
+                        price_micros: 2341700
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/dispatch/board:
+    get:
+      tags: [dispatch]
+      operationId: getDispatchBoard
+      summary: Lanes (trucks, shifts, placed loads) and the unassigned tray for the plan window.
+      responses:
+        '200':
+          description: Board state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchBoard'
+              example:
+                now: '2026-11-23T06:00:00Z'
+                window:
+                  from: '2026-11-23T04:00:00Z'
+                  to: '2026-11-24T04:00:00Z'
+                snap_minutes: 15
+                lanes:
+                  - truck:
+                      id: 4
+                      code: T-04
+                      compartments:
+                        - position: 1
+                          capacity_gal: 1800
+                    shift:
+                      id: 40
+                      driver_name: R. Okafor
+                      starts_at: '2026-11-23T05:00:00Z'
+                      ends_at: '2026-11-23T17:00:00Z'
+                      limit_minutes: 720
+                      legal_max_minutes: 840
+                    used_minutes: 0
+                    shift_severity: green
+                    loads: []
+                unassigned:
+                  - *load
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/plan/evaluate:
+    post:
+      tags: [dispatch]
+      operationId: evaluatePlan
+      summary: Stateless check of a candidate load placement (called during drag, debounced 150 ms).
+      description: |
+        Pure function of the request plus current DB state at sim "now". Writes nothing.
+        Pass `load_id` when evaluating an existing load so it is excluded from overlap,
+        shift-hours and allocation totals. A well-formed request always returns 200;
+        problems with the placement are reported in `issues` and severities.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluateRequest'
+            example:
+              load_id: 1042
+              product_id: 1
+              truck_id: 4
+              start_at: '2026-11-23T06:45:00Z'
+              terminal_id: 2
+              supplier_id: 1
+              drops:
+                - site_id: 12
+                  compartments:
+                    - position: 1
+                      gallons: 1800
+                    - position: 2
+                      gallons: 1800
+      responses:
+        '200':
+          description: Evaluation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evaluation'
+              example: *evaluation
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/loads:
+    get:
+      tags: [loads]
+      operationId: listLoads
+      summary: Loads list with status counts (Loads screen), newest start first.
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/LoadStatus'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 100
+        - name: cursor
+          in: query
+          description: Opaque `next_cursor` from the previous page.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A page of loads.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoadPage'
+              example:
+                counts:
+                  all: 14
+                  planned: 6
+                  dispatched: 3
+                  loaded: 1
+                  delivered: 4
+                items:
+                  - *load
+                next_cursor: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    post:
+      tags: [loads]
+      operationId: createLoad
+      summary: Create an unassigned planned load (Inventory "Create load", Best Buy "c").
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoadCreate'
+            example:
+              product_id: 1
+              terminal_id: 2
+              supplier_id: 1
+              drops:
+                - site_id: 12
+                  compartments:
+                    - position: 1
+                      gallons: 1800
+      responses:
+        '201':
+          description: Created.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Load'
+              example: *load
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/loads/suggest:
+    post:
+      tags: [dispatch]
+      operationId: suggestLoads
+      summary: Create planned loads for tanks in their reorder window not covered by a load.
+      description: Uses best buy per tank and groups up to two sites per load. Idempotent for the same sim time.
+      responses:
+        '200':
+          description: Loads created (may be empty).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [created, tanks_uncovered]
+                properties:
+                  created:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Load'
+                  tanks_uncovered:
+                    type: integer
+                    minimum: 0
+                    description: Tanks in a window that could not get a load (no allocation).
+              example:
+                created:
+                  - *load
+                tanks_uncovered: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/loads/{loadId}:
+    get:
+      tags: [loads]
+      operationId: getLoad
+      summary: Load detail drawer / Why drawer - cost breakdown, events, fresh evaluation.
+      parameters:
+        - $ref: '#/components/parameters/LoadId'
+      responses:
+        '200':
+          description: Load detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoadDetail'
+              example: *load_detail
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [loads]
+      operationId: updateLoad
+      summary: Place, move or unassign a planned load (drop on board, Delete, Undo); optionally change source or split.
+      description: |
+        Only `planned` loads can be changed. `truck_id` and `start_at` are set together, or both
+        null to unassign. Rejected with 409 on stale `version`, lane overlap, or start before
+        sim now. Red evaluations are allowed (planner judgment); the server re-evaluates and
+        stores `check_status`.
+      parameters:
+        - $ref: '#/components/parameters/LoadId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoadPatch'
+            example:
+              version: 3
+              truck_id: 4
+              start_at: '2026-11-23T06:45:00Z'
+      responses:
+        '200':
+          description: Updated load.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Load'
+              example: *load
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/loads/{loadId}/advance:
+    post:
+      tags: [loads]
+      operationId: advanceLoad
+      summary: Move a load one status forward; delivered adds gallons to tank inventory.
+      parameters:
+        - $ref: '#/components/parameters/LoadId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdvanceRequest'
+            example:
+              to: dispatched
+              version: 4
+      responses:
+        '200':
+          description: Load detail after the transition.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoadDetail'
+              example: *load_detail
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/products:
+    get:
+      tags: [reference]
+      operationId: listProducts
+      summary: Products with flat tax (filters, segmented controls).
+      responses:
+        '200':
+          description: Products.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Product'
+              example:
+                - id: 1
+                  code: regular
+                  name: Regular
+                  tax_micros_per_gal: 184000
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/sites:
+    get:
+      tags: [reference]
+      operationId: listSites
+      summary: Sites with tanks (Setup tab, Best Buy destination combobox).
+      responses:
+        '200':
+          description: Sites ordered by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Site'
+              example:
+                - id: 12
+                  code: '#12'
+                  name: Northgate #12
+                  city: Northgate
+                  lat: 41.8123
+                  lon: -87.6412
+                  tanks:
+                    - id: 31
+                      product_id: 1
+                      capacity_gal: 12000
+                      safety_gal: 2400
+                      target_drop_gal: 9000
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/terminals:
+    get:
+      tags: [reference]
+      operationId: listTerminals
+      summary: Terminals with supplier contracts and allocation left (Setup tab).
+      responses:
+        '200':
+          description: Terminals.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Terminal'
+              example:
+                - id: 2
+                  code: BRK
+                  name: Terminal Brook
+                  city: Brookfield
+                  lat: 41.9001
+                  lon: -87.3302
+                  contracts:
+                    - id: 4
+                      supplier:
+                        id: 1
+                        name: Eastline Supply
+                      product_id: 1
+                      period_start: '2026-11-01'
+                      period_end: '2026-11-30'
+                      allocation_gal: 400000
+                      allocation_remaining_gal: 118000
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/trucks:
+    get:
+      tags: [reference]
+      operationId: listTrucks
+      summary: Trucks with compartments and today's shift (Setup tab).
+      responses:
+        '200':
+          description: Trucks ordered by code.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Truck'
+              example:
+                - id: 4
+                  code: T-04
+                  capacity_gal: 9000
+                  compartments:
+                    - position: 1
+                      capacity_gal: 1800
+                  shift: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: ullage_session
+      description: Opaque server-side session token; HttpOnly, SameSite=Lax, sliding 12 h expiry.
+
+  parameters:
+    SiteId:
+      name: siteId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    LoadId:
+      name: loadId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+
+  responses:
+    Unauthorized:
+      description: No valid session, or bad credentials on login.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://ullage.dev/problems/unauthorized
+            title: Not signed in
+            status: 401
+            detail: Email or password is incorrect.
+    NotFound:
+      description: Resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://ullage.dev/problems/not-found
+            title: Not found
+            status: 404
+            detail: Load 9999 does not exist.
+    Conflict:
+      description: State conflict (stale version, invalid transition, lane overlap, before now).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://ullage.dev/problems/invalid-transition
+            title: Invalid status transition
+            status: 409
+            detail: L-1042 can't move to Delivered before it is Loaded.
+    ValidationFailed:
+      description: Request is well-formed JSON but fails validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://ullage.dev/problems/validation
+            title: Validation failed
+            status: 422
+            detail: One or more fields are invalid.
+            errors:
+              price_micros:
+                - Enter a price like 2.3417
+    TooManyRequests:
+      description: Too many sign-in attempts.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://ullage.dev/problems/rate-limited
+            title: Too many attempts
+            status: 429
+            detail: Try again in 60 seconds.
+
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC3339 UTC, e.g. 2026-11-23T06:00:00Z.
+    Gallons:
+      type: integer
+      format: int32
+      minimum: 0
+    Micros:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Micro-dollars per gallon (1 $/gal = 1000000).
+    SignedMicros:
+      type: integer
+      format: int64
+      description: Signed micro-dollars per gallon (deltas).
+    Cents:
+      type: integer
+      format: int64
+      minimum: 0
+    Minutes:
+      type: integer
+      format: int32
+    Severity:
+      type: string
+      enum: [green, amber, red]
+      description: green = OK, amber = watch, red = runout / does not fit / over limit.
+    ProductCode:
+      type: string
+      enum: [regular, premium, diesel]
+    LoadStatus:
+      type: string
+      enum: [planned, dispatched, loaded, delivered]
+
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: object
+          description: Field path -> human-readable messages (422 only).
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+    User:
+      type: object
+      required: [id, email, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+
+    TimeWindow:
+      type: object
+      required: [from, to]
+      properties:
+        from:
+          $ref: '#/components/schemas/Timestamp'
+        to:
+          $ref: '#/components/schemas/Timestamp'
+    SimClock:
+      type: object
+      required: [now, seed, step_count, plan_window, last_step]
+      properties:
+        now:
+          $ref: '#/components/schemas/Timestamp'
+        seed:
+          type: integer
+          format: int64
+        step_count:
+          type: integer
+          minimum: 0
+          description: Hours stepped since reset.
+        plan_window:
+          $ref: '#/components/schemas/TimeWindow'
+        last_step:
+          oneOf:
+            - $ref: '#/components/schemas/StepLog'
+            - type: 'null'
+    StepLog:
+      type: object
+      required: [from, to, deliveries_landed, tanks_below_safety, tanks_run_dry, rack_prices_changed]
+      properties:
+        from:
+          $ref: '#/components/schemas/Timestamp'
+        to:
+          $ref: '#/components/schemas/Timestamp'
+        deliveries_landed:
+          type: integer
+          minimum: 0
+        tanks_below_safety:
+          type: integer
+          minimum: 0
+        tanks_run_dry:
+          type: integer
+          minimum: 0
+        rack_prices_changed:
+          type: integer
+          minimum: 0
+    SimStepRequest:
+      type: object
+      required: [hours]
+      properties:
+        hours:
+          type: integer
+          minimum: 1
+          maximum: 24
+    SimResetRequest:
+      type: object
+      properties:
+        seed:
+          type: integer
+          format: int64
+          description: Defaults to the configured seed.
+
+    ProductRef:
+      type: object
+      required: [id, code, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        code:
+          $ref: '#/components/schemas/ProductCode'
+        name:
+          type: string
+    Product:
+      allOf:
+        - $ref: '#/components/schemas/ProductRef'
+        - type: object
+          required: [tax_micros_per_gal]
+          properties:
+            tax_micros_per_gal:
+              $ref: '#/components/schemas/Micros'
+    SiteRef:
+      type: object
+      required: [id, code, name, city]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        code:
+          type: string
+        name:
+          type: string
+        city:
+          type: string
+    Site:
+      allOf:
+        - $ref: '#/components/schemas/SiteRef'
+        - type: object
+          required: [lat, lon, tanks]
+          properties:
+            lat:
+              type: number
+            lon:
+              type: number
+            tanks:
+              type: array
+              items:
+                $ref: '#/components/schemas/Tank'
+    Tank:
+      type: object
+      required: [id, product_id, capacity_gal, safety_gal, target_drop_gal]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        product_id:
+          $ref: '#/components/schemas/Id'
+        capacity_gal:
+          $ref: '#/components/schemas/Gallons'
+        safety_gal:
+          $ref: '#/components/schemas/Gallons'
+        target_drop_gal:
+          $ref: '#/components/schemas/Gallons'
+    TerminalRef:
+      type: object
+      required: [id, code, name, city]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        code:
+          type: string
+        name:
+          type: string
+        city:
+          type: string
+    SupplierRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+    Terminal:
+      allOf:
+        - $ref: '#/components/schemas/TerminalRef'
+        - type: object
+          required: [lat, lon, contracts]
+          properties:
+            lat:
+              type: number
+            lon:
+              type: number
+            contracts:
+              type: array
+              items:
+                $ref: '#/components/schemas/Contract'
+    Contract:
+      type: object
+      required: [id, supplier, product_id, period_start, period_end, allocation_gal, allocation_remaining_gal]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        supplier:
+          $ref: '#/components/schemas/SupplierRef'
+        product_id:
+          $ref: '#/components/schemas/Id'
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        allocation_gal:
+          $ref: '#/components/schemas/Gallons'
+        allocation_remaining_gal:
+          type: integer
+          description: Allocation minus gallons on all loads referencing the contract (planned loads reserve); negative if over-lifted.
+    Compartment:
+      type: object
+      required: [position, capacity_gal]
+      properties:
+        position:
+          type: integer
+          minimum: 1
+          maximum: 8
+        capacity_gal:
+          $ref: '#/components/schemas/Gallons'
+    Shift:
+      type: object
+      required: [id, driver_name, starts_at, ends_at, limit_minutes, legal_max_minutes]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        driver_name:
+          type: string
+        starts_at:
+          $ref: '#/components/schemas/Timestamp'
+        ends_at:
+          $ref: '#/components/schemas/Timestamp'
+        limit_minutes:
+          $ref: '#/components/schemas/Minutes'
+        legal_max_minutes:
+          $ref: '#/components/schemas/Minutes'
+    TruckRef:
+      type: object
+      required: [id, code, compartments]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        code:
+          type: string
+        compartments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Compartment'
+    Truck:
+      allOf:
+        - $ref: '#/components/schemas/TruckRef'
+        - type: object
+          required: [capacity_gal, shift]
+          properties:
+            capacity_gal:
+              $ref: '#/components/schemas/Gallons'
+            shift:
+              oneOf:
+                - $ref: '#/components/schemas/Shift'
+                - type: 'null'
+
+    ReorderWindow:
+      type: object
+      required: [opens_at, closes_at, open_now]
+      description: Opens when ullage >= target_drop_gal; closes when projected stock reaches safety_gal. Null bounds = outside the 24 h horizon.
+      properties:
+        opens_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        closes_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        open_now:
+          type: boolean
+    TankStatus:
+      type: object
+      required: [tank_id, product, capacity_gal, safety_gal, gallons, runout_at, severity, reorder_window]
+      properties:
+        tank_id:
+          $ref: '#/components/schemas/Id'
+        product:
+          $ref: '#/components/schemas/ProductRef'
+        capacity_gal:
+          $ref: '#/components/schemas/Gallons'
+        safety_gal:
+          $ref: '#/components/schemas/Gallons'
+        gallons:
+          oneOf:
+            - $ref: '#/components/schemas/Gallons'
+            - type: 'null'
+          description: Null when the tank has no reading yet (render "n/a").
+        runout_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+          description: Projected time stock reaches 0 gal; null if beyond the horizon or no reading.
+        severity:
+          $ref: '#/components/schemas/Severity'
+        reorder_window:
+          $ref: '#/components/schemas/ReorderWindow'
+    InventoryRow:
+      allOf:
+        - $ref: '#/components/schemas/TankStatus'
+        - type: object
+          required: [site, fill_pct, minutes_to_runout, sparkline]
+          properties:
+            site:
+              $ref: '#/components/schemas/SiteRef'
+            fill_pct:
+              type: integer
+              minimum: 0
+              maximum: 100
+            minutes_to_runout:
+              oneOf:
+                - $ref: '#/components/schemas/Minutes'
+                - type: 'null'
+            sparkline:
+              type: object
+              required: [step_minutes, history, forecast]
+              properties:
+                step_minutes:
+                  type: integer
+                history:
+                  type: array
+                  description: Hourly gallons, last 48 h, oldest first.
+                  items:
+                    $ref: '#/components/schemas/Gallons'
+                forecast:
+                  type: array
+                  description: Hourly projected gallons, next 24 h.
+                  items:
+                    $ref: '#/components/schemas/Gallons'
+    InventoryResponse:
+      type: object
+      required: [as_of, summary, rows]
+      properties:
+        as_of:
+          $ref: '#/components/schemas/Timestamp'
+        summary:
+          type: object
+          required: [runout_lt_12h, in_reorder_window, healthy]
+          description: Counts over all tanks (ignores filters).
+          properties:
+            runout_lt_12h:
+              type: integer
+            in_reorder_window:
+              type: integer
+            healthy:
+              type: integer
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryRow'
+    LevelPoint:
+      type: object
+      required: [at, gallons]
+      properties:
+        at:
+          $ref: '#/components/schemas/Timestamp'
+        gallons:
+          $ref: '#/components/schemas/Gallons'
+    RunoutWhy:
+      type: object
+      required: [reading_gallons, reading_at, avg_rate_gal_per_hour, safety_gal, minutes_to_safety, minutes_to_runout]
+      description: 'Inputs to the equation shown in the UI: reading - rate x hours = projected.'
+      properties:
+        reading_gallons:
+          $ref: '#/components/schemas/Gallons'
+        reading_at:
+          $ref: '#/components/schemas/Timestamp'
+        avg_rate_gal_per_hour:
+          $ref: '#/components/schemas/Gallons'
+        safety_gal:
+          $ref: '#/components/schemas/Gallons'
+        minutes_to_safety:
+          oneOf:
+            - $ref: '#/components/schemas/Minutes'
+            - type: 'null'
+        minutes_to_runout:
+          oneOf:
+            - $ref: '#/components/schemas/Minutes'
+            - type: 'null'
+    TankDetail:
+      allOf:
+        - $ref: '#/components/schemas/TankStatus'
+        - type: object
+          required: [target_drop_gal, history, projection, why]
+          properties:
+            target_drop_gal:
+              $ref: '#/components/schemas/Gallons'
+            history:
+              type: array
+              items:
+                $ref: '#/components/schemas/LevelPoint'
+            projection:
+              type: array
+              items:
+                $ref: '#/components/schemas/LevelPoint'
+            why:
+              oneOf:
+                - $ref: '#/components/schemas/RunoutWhy'
+                - type: 'null'
+    SiteInventory:
+      type: object
+      required: [site, as_of, tanks]
+      properties:
+        site:
+          $ref: '#/components/schemas/SiteRef'
+        as_of:
+          $ref: '#/components/schemas/Timestamp'
+        tanks:
+          type: array
+          items:
+            $ref: '#/components/schemas/TankDetail'
+
+    FreightWhy:
+      type: object
+      required: [straight_m, road_factor_milli, road_m, freight_rate_micros_per_gal_km]
+      description: freight_micros = road_m / 1000 x rate; road_m = haversine x road_factor_milli / 1000.
+      properties:
+        straight_m:
+          type: integer
+        road_factor_milli:
+          type: integer
+        road_m:
+          type: integer
+        freight_rate_micros_per_gal_km:
+          $ref: '#/components/schemas/Micros'
+    BuyOption:
+      type: object
+      required: [rank, terminal, supplier, contract_id, rack_price_id, rack_micros, freight_micros, tax_micros, landed_micros, total_cents, allocation_gal, allocation_remaining_gal, rankable, excluded_reason, why]
+      properties:
+        rank:
+          type: [integer, 'null']
+        terminal:
+          $ref: '#/components/schemas/TerminalRef'
+        supplier:
+          $ref: '#/components/schemas/SupplierRef'
+        contract_id:
+          $ref: '#/components/schemas/Id'
+        rack_price_id:
+          $ref: '#/components/schemas/Id'
+        rack_micros:
+          $ref: '#/components/schemas/Micros'
+        freight_micros:
+          $ref: '#/components/schemas/Micros'
+        tax_micros:
+          $ref: '#/components/schemas/Micros'
+        landed_micros:
+          $ref: '#/components/schemas/Micros'
+        total_cents:
+          $ref: '#/components/schemas/Cents'
+        allocation_gal:
+          $ref: '#/components/schemas/Gallons'
+        allocation_remaining_gal:
+          type: integer
+        rankable:
+          type: boolean
+        excluded_reason:
+          type: [string, 'null']
+          enum: [allocation_exhausted, no_price_today, null]
+        why:
+          $ref: '#/components/schemas/FreightWhy'
+    BestBuyResponse:
+      type: object
+      required: [as_of, product_id, site_id, gallons, options]
+      properties:
+        as_of:
+          $ref: '#/components/schemas/Timestamp'
+        product_id:
+          $ref: '#/components/schemas/Id'
+        site_id:
+          $ref: '#/components/schemas/Id'
+        gallons:
+          $ref: '#/components/schemas/Gallons'
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/BuyOption'
+    RackPrice:
+      type: object
+      required: [id, date, terminal_id, supplier_id, product_id, price_micros, updated_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        date:
+          type: string
+          format: date
+        terminal_id:
+          $ref: '#/components/schemas/Id'
+        supplier_id:
+          $ref: '#/components/schemas/Id'
+        product_id:
+          $ref: '#/components/schemas/Id'
+        price_micros:
+          $ref: '#/components/schemas/Micros'
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+    RackPricePatch:
+      type: object
+      required: [price_micros]
+      properties:
+        price_micros:
+          type: integer
+          format: int64
+          minimum: 100000
+          maximum: 20000000
+          multipleOf: 100
+          description: 4-decimal $/gal price in micros (last two digits zero).
+    PriceHistoryResponse:
+      type: object
+      required: [product_id, from, to, series]
+      properties:
+        product_id:
+          $ref: '#/components/schemas/Id'
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        series:
+          type: array
+          items:
+            type: object
+            required: [terminal_id, supplier_id, points]
+            properties:
+              terminal_id:
+                $ref: '#/components/schemas/Id'
+              supplier_id:
+                $ref: '#/components/schemas/Id'
+              points:
+                type: array
+                items:
+                  type: object
+                  required: [date, price_micros]
+                  properties:
+                    date:
+                      type: string
+                      format: date
+                    price_micros:
+                      $ref: '#/components/schemas/Micros'
+
+    CompartmentInput:
+      type: object
+      required: [position, gallons]
+      properties:
+        position:
+          type: integer
+          minimum: 1
+          maximum: 8
+        gallons:
+          type: integer
+          minimum: 1
+          maximum: 5000
+    DropInput:
+      type: object
+      required: [site_id, compartments]
+      properties:
+        site_id:
+          $ref: '#/components/schemas/Id'
+        compartments:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/CompartmentInput'
+    LoadCreate:
+      type: object
+      required: [product_id, drops]
+      description: Omit terminal_id + supplier_id to use the current best buy (rank 1) for the first drop. Omit a drop's compartments to let the server split the tank's target_drop_gal across standard compartments.
+      properties:
+        product_id:
+          $ref: '#/components/schemas/Id'
+        terminal_id:
+          $ref: '#/components/schemas/Id'
+        supplier_id:
+          $ref: '#/components/schemas/Id'
+        drops:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items:
+            type: object
+            required: [site_id]
+            properties:
+              site_id:
+                $ref: '#/components/schemas/Id'
+              compartments:
+                type: array
+                minItems: 1
+                maxItems: 8
+                items:
+                  $ref: '#/components/schemas/CompartmentInput'
+    LoadPatch:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        truck_id:
+          oneOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        start_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+          description: Must be on a 15-minute boundary.
+        terminal_id:
+          $ref: '#/components/schemas/Id'
+        supplier_id:
+          $ref: '#/components/schemas/Id'
+        drops:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/DropInput'
+    AdvanceRequest:
+      type: object
+      required: [to, version]
+      properties:
+        to:
+          type: string
+          enum: [dispatched, loaded, delivered]
+        version:
+          type: integer
+          minimum: 1
+    EvaluateRequest:
+      type: object
+      required: [product_id, truck_id, start_at, terminal_id, supplier_id, drops]
+      properties:
+        load_id:
+          $ref: '#/components/schemas/Id'
+        product_id:
+          $ref: '#/components/schemas/Id'
+        truck_id:
+          $ref: '#/components/schemas/Id'
+        start_at:
+          $ref: '#/components/schemas/Timestamp'
+        terminal_id:
+          $ref: '#/components/schemas/Id'
+        supplier_id:
+          $ref: '#/components/schemas/Id'
+        drops:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/DropInput'
+
+    Load:
+      type: object
+      required: [id, code, status, version, product, terminal, supplier, truck_id, start_at, end_at, gallons, drops, compartments, landed_micros, total_cents, check_status, earliest_runout_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        code:
+          type: string
+          description: Display code, e.g. L-1042.
+        status:
+          $ref: '#/components/schemas/LoadStatus'
+        version:
+          type: integer
+          minimum: 1
+          description: Optimistic concurrency token; send back on PATCH / advance.
+        product:
+          $ref: '#/components/schemas/ProductRef'
+        terminal:
+          $ref: '#/components/schemas/TerminalRef'
+        supplier:
+          $ref: '#/components/schemas/SupplierRef'
+        truck_id:
+          type: [integer, 'null']
+        start_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        end_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        gallons:
+          $ref: '#/components/schemas/Gallons'
+        drops:
+          type: array
+          items:
+            type: object
+            required: [seq, site, tank_id, gallons]
+            properties:
+              seq:
+                type: integer
+                minimum: 1
+                maximum: 2
+              site:
+                $ref: '#/components/schemas/SiteRef'
+              tank_id:
+                $ref: '#/components/schemas/Id'
+              gallons:
+                $ref: '#/components/schemas/Gallons'
+        compartments:
+          type: array
+          items:
+            type: object
+            required: [position, site_id, gallons]
+            properties:
+              position:
+                type: integer
+              site_id:
+                $ref: '#/components/schemas/Id'
+              gallons:
+                $ref: '#/components/schemas/Gallons'
+        landed_micros:
+          $ref: '#/components/schemas/Micros'
+        total_cents:
+          $ref: '#/components/schemas/Cents'
+        check_status:
+          description: Worst severity of the last server evaluation; null if never evaluated (unassigned).
+          oneOf:
+            - $ref: '#/components/schemas/Severity'
+            - type: 'null'
+        earliest_runout_at:
+          description: Earliest projected runout among the load's tanks (tray urgency sort).
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    LoadEvent:
+      type: object
+      required: [id, from_status, to_status, at, user_name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        from_status:
+          oneOf:
+            - $ref: '#/components/schemas/LoadStatus'
+            - type: 'null'
+        to_status:
+          $ref: '#/components/schemas/LoadStatus'
+        at:
+          $ref: '#/components/schemas/Timestamp'
+        user_name:
+          type: [string, 'null']
+          description: Null for simulator-driven transitions.
+    LoadDetail:
+      type: object
+      required: [load, cost, events, evaluation]
+      properties:
+        load:
+          $ref: '#/components/schemas/Load'
+        cost:
+          type: object
+          required: [rack_micros, freight_micros, tax_micros, landed_micros, rack_cents, freight_cents, tax_cents, total_cents]
+          properties:
+            rack_micros:
+              $ref: '#/components/schemas/Micros'
+            freight_micros:
+              $ref: '#/components/schemas/Micros'
+            tax_micros:
+              $ref: '#/components/schemas/Micros'
+            landed_micros:
+              $ref: '#/components/schemas/Micros'
+            rack_cents:
+              $ref: '#/components/schemas/Cents'
+            freight_cents:
+              $ref: '#/components/schemas/Cents'
+            tax_cents:
+              $ref: '#/components/schemas/Cents'
+            total_cents:
+              $ref: '#/components/schemas/Cents'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoadEvent'
+        evaluation:
+          description: Fresh evaluation for assigned planned loads; null when unassigned or no longer planned.
+          oneOf:
+            - $ref: '#/components/schemas/Evaluation'
+            - type: 'null'
+    LoadPage:
+      type: object
+      required: [counts, items, next_cursor]
+      properties:
+        counts:
+          type: object
+          required: [all, planned, dispatched, loaded, delivered]
+          properties:
+            all:
+              type: integer
+            planned:
+              type: integer
+            dispatched:
+              type: integer
+            loaded:
+              type: integer
+            delivered:
+              type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Load'
+        next_cursor:
+          type: [string, 'null']
+
+    Lane:
+      type: object
+      required: [truck, shift, used_minutes, shift_severity, loads]
+      properties:
+        truck:
+          $ref: '#/components/schemas/TruckRef'
+        shift:
+          oneOf:
+            - $ref: '#/components/schemas/Shift'
+            - type: 'null'
+        used_minutes:
+          $ref: '#/components/schemas/Minutes'
+        shift_severity:
+          $ref: '#/components/schemas/Severity'
+        loads:
+          type: array
+          description: Placed loads on this truck in the window, by start_at.
+          items:
+            $ref: '#/components/schemas/Load'
+    DispatchBoard:
+      type: object
+      required: [now, window, snap_minutes, lanes, unassigned]
+      properties:
+        now:
+          $ref: '#/components/schemas/Timestamp'
+        window:
+          $ref: '#/components/schemas/TimeWindow'
+        snap_minutes:
+          type: integer
+        lanes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Lane'
+        unassigned:
+          type: array
+          description: Planned loads without truck, by earliest_runout_at.
+          items:
+            $ref: '#/components/schemas/Load'
+
+    Issue:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [overlap, before_now, outside_window, no_shift, over_legal_max, compartment_missing, compartment_over_capacity, tank_overfill, allocation_exceeded, no_price_today, no_contract]
+        message:
+          type: string
+        blocking:
+          type: boolean
+          description: True if PATCH would be rejected with 409 (overlap, before_now, outside_window).
+    Evaluation:
+      type: object
+      required: [overall, evaluated_at, trip, drops, compartments, shift, landed, issues]
+      properties:
+        overall:
+          $ref: '#/components/schemas/Severity'
+        evaluated_at:
+          $ref: '#/components/schemas/Timestamp'
+        trip:
+          type: object
+          required: [start_at, end_at, duration_minutes, legs]
+          properties:
+            start_at:
+              $ref: '#/components/schemas/Timestamp'
+            end_at:
+              $ref: '#/components/schemas/Timestamp'
+            duration_minutes:
+              $ref: '#/components/schemas/Minutes'
+            legs:
+              type: array
+              items:
+                type: object
+                required: [kind, minutes]
+                properties:
+                  kind:
+                    type: string
+                    enum: [load, drive, unload, return]
+                  to_site_id:
+                    $ref: '#/components/schemas/Id'
+                  road_m:
+                    type: integer
+                  minutes:
+                    $ref: '#/components/schemas/Minutes'
+        drops:
+          type: array
+          items:
+            type: object
+            required: [site_id, tank_id, arrival_at, runout_at, margin_minutes, runout_severity, projected_gallons_at_arrival, capacity_gal, ullage_at_arrival_gal, delivered_gal, fits, fit_severity]
+            properties:
+              site_id:
+                $ref: '#/components/schemas/Id'
+              tank_id:
+                $ref: '#/components/schemas/Id'
+              arrival_at:
+                $ref: '#/components/schemas/Timestamp'
+              runout_at:
+                oneOf:
+                  - $ref: '#/components/schemas/Timestamp'
+                  - type: 'null'
+              margin_minutes:
+                type: [integer, 'null']
+                description: runout_at - arrival_at; negative = arrives after runout.
+              runout_severity:
+                $ref: '#/components/schemas/Severity'
+              projected_gallons_at_arrival:
+                $ref: '#/components/schemas/Gallons'
+              capacity_gal:
+                $ref: '#/components/schemas/Gallons'
+              ullage_at_arrival_gal:
+                $ref: '#/components/schemas/Gallons'
+              delivered_gal:
+                $ref: '#/components/schemas/Gallons'
+              fits:
+                type: boolean
+              fit_severity:
+                $ref: '#/components/schemas/Severity'
+        compartments:
+          type: array
+          description: In position order; over_by_gal > 0 marks the segment red (exceeds compartment capacity or the tank's ullage, filled in position order).
+          items:
+            type: object
+            required: [position, capacity_gal, site_id, gallons, over_by_gal]
+            properties:
+              position:
+                type: integer
+              capacity_gal:
+                type: [integer, 'null']
+                description: Null if the truck has no compartment at this position.
+              site_id:
+                $ref: '#/components/schemas/Id'
+              gallons:
+                $ref: '#/components/schemas/Gallons'
+              over_by_gal:
+                $ref: '#/components/schemas/Gallons'
+        shift:
+          type: object
+          required: [shift_id, used_minutes, limit_minutes, legal_max_minutes, severity]
+          properties:
+            shift_id:
+              type: [integer, 'null']
+            used_minutes:
+              $ref: '#/components/schemas/Minutes'
+            limit_minutes:
+              $ref: '#/components/schemas/Minutes'
+            legal_max_minutes:
+              $ref: '#/components/schemas/Minutes'
+            severity:
+              $ref: '#/components/schemas/Severity'
+        landed:
+          type: object
+          required: [contract_id, rack_micros, freight_micros, tax_micros, landed_micros, best_landed_micros, delta_vs_best_micros, total_cents, allocation_remaining_gal, severity, why]
+          properties:
+            contract_id:
+              type: [integer, 'null']
+            rack_micros:
+              $ref: '#/components/schemas/Micros'
+            freight_micros:
+              $ref: '#/components/schemas/Micros'
+            tax_micros:
+              $ref: '#/components/schemas/Micros'
+            landed_micros:
+              $ref: '#/components/schemas/Micros'
+            best_landed_micros:
+              $ref: '#/components/schemas/Micros'
+            delta_vs_best_micros:
+              $ref: '#/components/schemas/SignedMicros'
+            total_cents:
+              $ref: '#/components/schemas/Cents'
+            allocation_remaining_gal:
+              type: integer
+            severity:
+              $ref: '#/components/schemas/Severity'
+            why:
+              $ref: '#/components/schemas/FreightWhy'
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'

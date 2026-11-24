@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.tank_id, r.read_at, r.gallons FROM tank_readings r JOIN tanks t ON t.id = r.tank_id\n         WHERE r.read_at > $1 AND r.read_at <= $2 AND ($3::int8 IS NULL OR t.site_id = $3)\n         ORDER BY r.tank_id, r.read_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tank_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "read_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "gallons",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "9d04e34eb972a5228346e6ca343766e105c4bd5bc4bd4c81aca0539d8bf8c075"
+}

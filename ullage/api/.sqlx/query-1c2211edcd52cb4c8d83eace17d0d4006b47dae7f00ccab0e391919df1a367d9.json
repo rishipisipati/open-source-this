@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT nextval('load_number_seq')::int4 AS \"n!\" FROM generate_series(1, $1::int4)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1c2211edcd52cb4c8d83eace17d0d4006b47dae7f00ccab0e391919df1a367d9"
+}

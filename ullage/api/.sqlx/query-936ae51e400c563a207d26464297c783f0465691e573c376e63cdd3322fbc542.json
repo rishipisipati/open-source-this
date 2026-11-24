@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE loads SET truck_id = $3, start_at = $4, end_at = $5, terminal_id = $6, supplier_id = $7,\n                contract_id = $8, gallons = $9, rack_micros = $10, freight_micros = $11, tax_micros = $12,\n                landed_micros = $13, total_cents = $14, check_status = $15, version = version + 1, updated_at = now()\n         WHERE id = $1 AND version = $2 RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4",
+        "Int8",
+        "Timestamptz",
+        "Timestamptz",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int4",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "936ae51e400c563a207d26464297c783f0465691e573c376e63cdd3322fbc542"
+}

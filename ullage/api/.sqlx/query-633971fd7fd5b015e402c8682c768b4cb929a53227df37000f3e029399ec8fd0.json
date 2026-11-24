@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO tank_sales_rates (tank_id, hour_of_day, gal_per_hour)\n         SELECT * FROM UNNEST($1::int8[], $2::int2[], $3::int4[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int2Array",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "633971fd7fd5b015e402c8682c768b4cb929a53227df37000f3e029399ec8fd0"
+}

@@ -1,0 +1,92 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.site_id, s.code AS site_code, s.name AS site_name, s.city,\n                  s.lat::float8 AS \"lat!\", s.lon::float8 AS \"lon!\",\n                  t.product_id, p.code AS product_code, p.name AS product_name,\n                  t.capacity_gal, t.safety_gal, t.target_drop_gal\n           FROM tanks t JOIN sites s ON s.id = t.site_id JOIN products p ON p.id = t.product_id\n           ORDER BY s.name, t.product_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "site_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "site_code",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "site_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "city",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "lat!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 6,
+        "name": "lon!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "product_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "product_code",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "product_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "capacity_gal",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "safety_gal",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "target_drop_gal",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b55ce3fbcbf0119ba0fcd4271e6fd4675bbce032f2b9e31979ae865b862e3595"
+}

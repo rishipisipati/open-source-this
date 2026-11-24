@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (terminal_id, supplier_id, product_id) terminal_id, supplier_id, product_id, price_micros\n         FROM rack_prices WHERE price_date <= $1\n         ORDER BY terminal_id, supplier_id, product_id, price_date DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "terminal_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "supplier_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "product_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "price_micros",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "72e34d28952b24eb7857563556f73eeb53a3e579461ff5ccae40fbaf3a08bdd7"
+}

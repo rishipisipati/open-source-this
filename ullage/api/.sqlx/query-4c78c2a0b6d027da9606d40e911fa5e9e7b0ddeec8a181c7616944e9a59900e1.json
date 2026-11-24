@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.id, e.from_status, e.to_status, e.at, u.name AS \"user_name?\"\n         FROM load_events e LEFT JOIN users u ON u.id = e.user_id\n         WHERE e.load_id = $1 ORDER BY e.at, e.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "from_status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "to_status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "user_name?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "4c78c2a0b6d027da9606d40e911fa5e9e7b0ddeec8a181c7616944e9a59900e1"
+}

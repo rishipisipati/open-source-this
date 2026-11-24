@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "TRUNCATE load_events, load_compartments, load_drops, loads, tank_readings, rack_prices, shifts RESTART IDENTITY",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "b248c332e695dd0396001c0e4c2acd80ae6054777a70c9664f1dc7266196e66b"
+}

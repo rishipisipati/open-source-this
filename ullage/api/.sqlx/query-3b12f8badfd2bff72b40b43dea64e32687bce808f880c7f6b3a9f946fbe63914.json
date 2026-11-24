@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE loads SET status = u.s, version = loads.version + 1, updated_at = now()\n             FROM UNNEST($1::int8[], $2::text[]) AS u(id, s) WHERE loads.id = u.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3b12f8badfd2bff72b40b43dea64e32687bce808f880c7f6b3a9f946fbe63914"
+}

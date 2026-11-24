@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.load_id, d.seq, d.site_id, s.code, s.name, s.city, c.position, c.tank_id, c.gallons\n           FROM load_drops d\n           JOIN sites s ON s.id = d.site_id\n           JOIN load_compartments c ON c.drop_id = d.id\n           WHERE d.load_id = ANY($1)\n           ORDER BY d.load_id, d.seq, c.position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "load_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "seq",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "site_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "code",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "city",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "position",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 7,
+        "name": "tank_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "gallons",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "25f7b76ba4fae0ebc34ab45783e479ed4bee2e16c47af7b904b5663ca25fea7a"
+}

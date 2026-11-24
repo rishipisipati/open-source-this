@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO contracts (supplier_id, terminal_id, product_id, period_start, period_end, allocation_gal)\n         SELECT * FROM UNNEST($1::int8[], $2::int8[], $3::int8[], $4::date[], $5::date[], $6::int4[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8Array",
+        "Int8Array",
+        "DateArray",
+        "DateArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9a77a4a240c1cf7db3d83fd270d6f62f1e59d53ed6fb836270d686faf43be598"
+}

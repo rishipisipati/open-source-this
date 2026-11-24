@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, site_id, product_id, capacity_gal, safety_gal, target_drop_gal FROM tanks ORDER BY site_id, product_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "site_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "product_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "capacity_gal",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "safety_gal",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "target_drop_gal",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "66a831c0100408e528177ea6b39a2f6108d96fc2f6bb6e5acf0d13434ac3bfb2"
+}

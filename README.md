@@ -38,6 +38,7 @@ Each project is built in a single automated run:
 | [Lintel](lintel/) | Workforce identity & sign-on policy consoles | Draft policies preview their impact on the whole directory × every app before publish; every decision (simulator, heatmap, real OIDC sign-in) carries an explainable trace; versioned policy-as-data, self-hosted |
 | [**Cairn**](cairn/) | K–12 adaptive assessment & progress monitoring | An explainable Rasch adaptive math screener with a live, replayable ability trace and a built-in simulated student, an open item bank generated from templates, local norms with editable tier cuts (live impact preview), and growth charts whose decision rule says which rule fired; Rust + Svelte 5 + Postgres |
 | [**Coffer**](coffer/) | Enterprise content clouds / secure file sharing & governance | Governs files in place in a bucket you own (nothing migrates); a Reach map shows what any person, guest, group or AI agent can reach and why, with drag-to-grant blast-radius previews; agents are scoped principals whose every query leaves a receipt of what was returned and withheld; Rust + Svelte 5 + Postgres |
+| [**Ullage**](ullage/) | Fuel supply & dispatch for fuel retailers/wholesalers | A drag-and-drop dispatch board where every move is re-checked live (runout, compartment ullage fit, shift hours, landed $/gal), explainable best-buy ranking by landed cost under contract allocations, and a built-in deterministic tank/price simulator; Rust + Svelte 5 + Postgres |
 
 Every project runs the same way:
 

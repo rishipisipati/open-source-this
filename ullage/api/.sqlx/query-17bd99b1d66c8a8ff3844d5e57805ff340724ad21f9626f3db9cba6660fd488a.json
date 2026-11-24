@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.id, l.status, l.start_at AS \"start_at!\",\n                  t.lat::float8 AS \"tlat!\", t.lon::float8 AS \"tlon!\",\n                  d.seq, d.site_id, s.lat::float8 AS \"slat!\", s.lon::float8 AS \"slon!\",\n                  c.tank_id, SUM(c.gallons)::int4 AS \"gallons!\"\n           FROM loads l\n           JOIN terminals t ON t.id = l.terminal_id\n           JOIN load_drops d ON d.load_id = l.id\n           JOIN sites s ON s.id = d.site_id\n           JOIN load_compartments c ON c.drop_id = d.id\n           WHERE l.start_at IS NOT NULL\n             AND (l.status IN ('dispatched', 'loaded') OR ($1 AND l.status = 'planned'))\n             AND l.id <> $2\n           GROUP BY l.id, l.status, l.start_at, t.lat, t.lon, d.seq, d.site_id, s.lat, s.lon, c.tank_id\n           ORDER BY l.id, d.seq",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "start_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "tlat!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 4,
+        "name": "tlon!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 5,
+        "name": "seq",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 6,
+        "name": "site_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "slat!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 8,
+        "name": "slon!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 9,
+        "name": "tank_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "gallons!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null,
+      null,
+      false,
+      false,
+      null,
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "17bd99b1d66c8a8ff3844d5e57805ff340724ad21f9626f3db9cba6660fd488a"
+}

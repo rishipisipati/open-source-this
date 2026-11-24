@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT tank_id, hour_of_day, gal_per_hour FROM tank_sales_rates",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tank_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "hour_of_day",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "gal_per_hour",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "99436754955e5f0037edc3f4469fe5cf7a59fa719a5ba3abb1cbe722649f5dcb"
+}

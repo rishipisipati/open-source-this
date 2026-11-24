@@ -1,0 +1,80 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.product_id, c.allocation_gal, t.id AS tid, t.code, t.name AS tname, t.city,\n                  t.lat::float8 AS \"lat!\", t.lon::float8 AS \"lon!\", su.id AS sid, su.name AS sname\n           FROM contracts c JOIN terminals t ON t.id = c.terminal_id JOIN suppliers su ON su.id = c.supplier_id\n           ORDER BY c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "product_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "allocation_gal",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "tid",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "code",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "tname",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "city",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "lat!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 8,
+        "name": "lon!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 9,
+        "name": "sid",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "sname",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "926e5991eaafed3dfb11af5a0642d80ec30e9e15ecadf32cc4de353069f07d85"
+}

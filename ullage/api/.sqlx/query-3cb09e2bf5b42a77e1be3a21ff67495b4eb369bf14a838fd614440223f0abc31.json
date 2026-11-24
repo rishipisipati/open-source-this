@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO load_drops (load_id, seq, site_id)\n         SELECT * FROM UNNEST($1::int8[], $2::int2[], $3::int8[]) RETURNING id, load_id, seq",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "load_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "seq",
+        "type_info": "Int2"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int2Array",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3cb09e2bf5b42a77e1be3a21ff67495b4eb369bf14a838fd614440223f0abc31"
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO load_events (load_id, from_status, to_status, at, user_id)\n             SELECT id, f, t, a, NULL FROM UNNEST($1::int8[], $2::text[], $3::text[], $4::timestamptz[]) AS u(id, f, t, a)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray",
+        "TextArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5853afaa823afef1470cf9c61405fae37b9dfe9962c978f5e7eef7440d346cbb"
+}

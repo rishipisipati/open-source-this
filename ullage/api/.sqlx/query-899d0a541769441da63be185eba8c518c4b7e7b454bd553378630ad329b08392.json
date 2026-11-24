@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE loads l\n           SET rack_micros = p.price,\n               landed_micros = p.price + l.freight_micros + l.tax_micros,\n               total_cents = round(p.price::numeric * l.gallons / 10000)::int8\n                           + round(l.freight_micros::numeric * l.gallons / 10000)::int8\n                           + round(l.tax_micros::numeric * l.gallons / 10000)::int8,\n               version = l.version + 1,\n               updated_at = now()\n           FROM (\n               SELECT l2.id,\n                      (SELECT r.price_micros FROM rack_prices r\n                       WHERE r.terminal_id = l2.terminal_id AND r.supplier_id = l2.supplier_id\n                         AND r.product_id = l2.product_id AND r.price_date <= $1\n                       ORDER BY r.price_date DESC LIMIT 1) AS price\n               FROM loads l2 WHERE l2.status = 'planned') p\n           WHERE p.id = l.id AND p.price IS NOT NULL AND l.rack_micros <> p.price",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "899d0a541769441da63be185eba8c518c4b7e7b454bd553378630ad329b08392"
+}

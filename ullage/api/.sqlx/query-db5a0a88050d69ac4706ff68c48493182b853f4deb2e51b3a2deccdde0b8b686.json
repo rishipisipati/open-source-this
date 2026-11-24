@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rack_prices SET price_micros = $2, updated_at = now() WHERE id = $1\n         RETURNING id, price_date, terminal_id, supplier_id, product_id, price_micros, updated_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "price_date",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 2,
+        "name": "terminal_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "supplier_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "product_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "price_micros",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "db5a0a88050d69ac4706ff68c48493182b853f4deb2e51b3a2deccdde0b8b686"
+}

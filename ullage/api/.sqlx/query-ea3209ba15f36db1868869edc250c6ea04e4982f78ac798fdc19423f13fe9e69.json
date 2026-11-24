@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT terminal_id, supplier_id, price_date, price_micros FROM rack_prices\n         WHERE product_id = $1 AND price_date BETWEEN $2 AND $3\n         ORDER BY terminal_id, supplier_id, price_date",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "terminal_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "supplier_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "price_date",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 3,
+        "name": "price_micros",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "ea3209ba15f36db1868869edc250c6ea04e4982f78ac798fdc19423f13fe9e69"
+}

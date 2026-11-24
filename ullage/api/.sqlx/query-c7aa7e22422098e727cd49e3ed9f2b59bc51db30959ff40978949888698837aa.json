@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO products (code, name, tax_micros_per_gal) SELECT * FROM UNNEST($1::text[], $2::text[], $3::int8[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c7aa7e22422098e727cd49e3ed9f2b59bc51db30959ff40978949888698837aa"
+}

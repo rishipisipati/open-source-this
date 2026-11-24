@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, price_date, terminal_id, supplier_id, product_id, price_micros, updated_at\n         FROM rack_prices WHERE price_date = $1 AND ($2::int8 IS NULL OR product_id = $2)\n         ORDER BY terminal_id, supplier_id, product_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "price_date",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 2,
+        "name": "terminal_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "supplier_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "product_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "price_micros",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "66e7a4d4a370f2031f36375bb6719949a1f978b4977f243d5a9ce40faf4c8194"
+}

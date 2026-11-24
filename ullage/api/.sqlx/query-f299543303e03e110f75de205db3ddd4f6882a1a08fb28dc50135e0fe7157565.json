@@ -1,0 +1,102 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.terminal_id, t.code, t.name AS terminal_name, t.city,\n                  t.lat::float8 AS \"lat!\", t.lon::float8 AS \"lon!\",\n                  c.supplier_id, su.name AS supplier_name, c.allocation_gal,\n                  COALESCE((SELECT SUM(l.gallons) FROM loads l WHERE l.contract_id = c.id AND l.id <> $3), 0)::int8\n                      AS \"used!\",\n                  rp.id AS \"price_id?\", rp.price_micros AS \"price_micros?\", rp.price_date AS \"price_date?\"\n           FROM contracts c\n           JOIN terminals t ON t.id = c.terminal_id\n           JOIN suppliers su ON su.id = c.supplier_id\n           LEFT JOIN LATERAL (\n               SELECT r.id, r.price_micros, r.price_date FROM rack_prices r\n               WHERE r.terminal_id = c.terminal_id AND r.supplier_id = c.supplier_id\n                 AND r.product_id = c.product_id AND r.price_date <= $2\n               ORDER BY r.price_date DESC LIMIT 1) rp ON true\n           WHERE c.product_id = $1 AND $2 BETWEEN c.period_start AND c.period_end\n           ORDER BY t.code, su.name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "terminal_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "code",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "terminal_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "city",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "lat!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 6,
+        "name": "lon!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "supplier_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "supplier_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "allocation_gal",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "used!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "price_id?",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 12,
+        "name": "price_micros?",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 13,
+        "name": "price_date?",
+        "type_info": "Date"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Date",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "f299543303e03e110f75de205db3ddd4f6882a1a08fb28dc50135e0fe7157565"
+}

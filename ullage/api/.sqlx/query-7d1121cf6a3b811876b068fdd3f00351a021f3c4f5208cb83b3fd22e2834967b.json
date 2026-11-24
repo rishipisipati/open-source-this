@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COUNT(*) AS \"all!\",\n                  COUNT(*) FILTER (WHERE status = 'planned') AS \"planned!\",\n                  COUNT(*) FILTER (WHERE status = 'dispatched') AS \"dispatched!\",\n                  COUNT(*) FILTER (WHERE status = 'loaded') AS \"loaded!\",\n                  COUNT(*) FILTER (WHERE status = 'delivered') AS \"delivered!\"\n           FROM loads",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "all!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "planned!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "dispatched!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "loaded!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "delivered!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "7d1121cf6a3b811876b068fdd3f00351a021f3c4f5208cb83b3fd22e2834967b"
+}

@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.terminal_id, c.supplier_id, su.name AS supplier_name, c.product_id,\n                  c.period_start, c.period_end, c.allocation_gal,\n                  (c.allocation_gal - COALESCE((SELECT SUM(l.gallons) FROM loads l WHERE l.contract_id = c.id), 0))::int8\n                      AS \"remaining!\"\n           FROM contracts c JOIN suppliers su ON su.id = c.supplier_id\n           ORDER BY c.terminal_id, su.name, c.product_id, c.period_start",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "terminal_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "supplier_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "supplier_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "product_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "period_start",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 6,
+        "name": "period_end",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 7,
+        "name": "allocation_gal",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "remaining!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "dbe83b3feb4cc6a8cb8e3993adc2f54cd9f6fdc3ebcd30b6a8fa551d02defa3d"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM load_drops WHERE load_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a6ee6e056efc26e459334e54e2a84e635ab00b2b2d9ca641ae9a73e0c4a647ee"
+}

@@ -1,0 +1,160 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.id, l.number, l.status, l.version, l.product_id, p.code AS pcode, p.name AS pname,\n                  l.terminal_id, t.code AS tcode, t.name AS tname, t.city AS tcity,\n                  l.supplier_id, su.name AS sname, l.contract_id, l.truck_id, l.start_at, l.end_at,\n                  l.gallons, l.rack_micros, l.freight_micros, l.tax_micros, l.landed_micros, l.total_cents,\n                  l.check_status\n           FROM loads l\n           JOIN products p ON p.id = l.product_id\n           JOIN terminals t ON t.id = l.terminal_id\n           JOIN suppliers su ON su.id = l.supplier_id\n           WHERE l.id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "number",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "product_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "pcode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "pname",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "terminal_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "tcode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "tname",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "tcity",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "supplier_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 12,
+        "name": "sname",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "contract_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 14,
+        "name": "truck_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 15,
+        "name": "start_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 16,
+        "name": "end_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 17,
+        "name": "gallons",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 18,
+        "name": "rack_micros",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 19,
+        "name": "freight_micros",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 20,
+        "name": "tax_micros",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 21,
+        "name": "landed_micros",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 22,
+        "name": "total_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 23,
+        "name": "check_status",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "b865afd14170cb951329c2e6c1e1636233f0b0986321e6f73ebf9afd8214aa2f"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO drivers (name) SELECT * FROM UNNEST($1::text[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4240414654460a11c7c89b052a8607930c0433342a5e0719b3c14c0161e6119e"
+}

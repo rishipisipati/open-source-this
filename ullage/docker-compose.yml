@@ -1,0 +1,65 @@
+# Ullage local stack: Postgres 16 + Rust API + nginx web (http://localhost:8080).
+# cp .env.example .env   then   docker compose up --build
+name: ullage
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ullage
+      POSTGRES_USER: ullage
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ullage -d ullage"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: ./api
+    environment:
+      DATABASE_URL: postgres://ullage:${POSTGRES_PASSWORD}@db:5432/ullage
+      ULLAGE_BIND: 0.0.0.0:8080
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      ULLAGE_TRUSTED_PROXY_HOPS: "1"
+      SEED_DEMO: ${SEED_DEMO:-true}
+      SIM_SEED: ${SIM_SEED:-42}
+      SIM_START: ${SIM_START:-2026-11-23T06:00:00Z}
+      DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-admin@ullage.dev}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?set DEMO_ADMIN_PASSWORD in .env}
+      RUST_LOG: ${RUST_LOG:-info,tower_http=info,sqlx=warn}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/ullage-api", "healthcheck"]
+      interval: 10s
+      timeout: 4s
+      start_period: 20s
+      retries: 5
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  pgdata:

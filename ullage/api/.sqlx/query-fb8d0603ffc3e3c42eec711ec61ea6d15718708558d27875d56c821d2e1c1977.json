@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO rack_prices (terminal_id, supplier_id, product_id, price_date, price_micros)\n             SELECT * FROM UNNEST($1::int8[], $2::int8[], $3::int8[], $4::date[], $5::int8[])\n             ON CONFLICT (terminal_id, supplier_id, product_id, price_date) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8Array",
+        "Int8Array",
+        "DateArray",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fb8d0603ffc3e3c42eec711ec61ea6d15718708558d27875d56c821d2e1c1977"
+}

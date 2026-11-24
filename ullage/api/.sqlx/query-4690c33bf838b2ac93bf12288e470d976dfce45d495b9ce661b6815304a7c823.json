@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "ALTER SEQUENCE load_number_seq RESTART WITH 1001",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "4690c33bf838b2ac93bf12288e470d976dfce45d495b9ce661b6815304a7c823"
+}

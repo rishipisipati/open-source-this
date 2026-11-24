@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id,\n                  (c.allocation_gal - COALESCE((SELECT SUM(l.gallons) FROM loads l\n                                                WHERE l.contract_id = c.id AND l.id <> $5), 0))::int8 AS \"remaining!\"\n           FROM contracts c\n           WHERE c.terminal_id = $1 AND c.supplier_id = $2 AND c.product_id = $3\n             AND $4 BETWEEN c.period_start AND c.period_end",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "remaining!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8",
+        "Date",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "a7827c500f5a6ad3b92f14326d6900bccf9c6f95331a34ec801ed182028da50f"
+}

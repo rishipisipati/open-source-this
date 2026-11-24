@@ -1,0 +1,183 @@
+/*
+  DEFAULT design tokens (Tailwind 4): a neutral grey + blue theme with a full dark theme.
+  The designer REPLACES the values per project; keep the token NAMES (components use them).
+  Theming: raw --u-* variables hold the values (light on :root, dark via prefers-color-scheme
+  unless data-theme="light", or forced with data-theme="dark"; see stores/theme.svelte.ts and
+  public/theme-init.js). The @theme tokens reference them, so utilities such as bg-surface /
+  text-ink / border-line follow the theme automatically.
+  Fonts: system stacks by default. To use a webfont, npm i @fontsource-variable/<font>, import it
+  in main.ts and put its family first in --font-sans / --font-mono.
+  Contrast: ink, ink-2, ink-3 and accent-ink clear 4.5:1 on surface, surface-2 and bg in both themes.
+*/
+
+:root {
+  color-scheme: light;
+  --u-bg: #f5f6f8;
+  --u-surface: #ffffff;
+  --u-surface-2: #eef0f3;
+  --u-surface-3: #e2e5ea;
+  --u-line: #d9dde3;
+  --u-line-strong: #b9c0ca;
+  --u-ink: #15181e;
+  --u-ink-2: #444b57;
+  --u-ink-3: #5b6370;
+  --u-ink-inverse: #ffffff;
+  --u-accent: #2f5bd3;
+  --u-accent-hover: #2449b0;
+  --u-accent-soft: #e3eafc;
+  --u-accent-ink: #1a3685;
+  --u-ok: #1d7a46;
+  --u-ok-soft: #ddf2e5;
+  --u-warn: #a15c00;
+  --u-warn-soft: #fcefd6;
+  --u-danger: #c4302b;
+  --u-danger-soft: #fbe1df;
+  --u-info-soft: #e4ecf7;
+  --u-chart-1: #2f5bd3;
+  --u-chart-2: #c2410c;
+  --u-chart-3: #0f766e;
+  --u-chart-4: #7e22ce;
+  --u-focus: #2f5bd3;
+  --u-grid: #e6e9ed;
+  --u-shadow-rgb: 21 24 30;
+  --u-ghost: rgb(47 91 211 / 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --u-bg: #0f1115;
+    --u-surface: #161a20;
+    --u-surface-2: #1d222a;
+    --u-surface-3: #272d37;
+    --u-line: #2a303a;
+    --u-line-strong: #3d4553;
+    --u-ink: #e8eaee;
+    --u-ink-2: #b0b6c0;
+    --u-ink-3: #8f97a4;
+    --u-ink-inverse: #0f1115;
+    --u-accent: #7c9cf5;
+    --u-accent-hover: #a0b8f8;
+    --u-accent-soft: #1c2747;
+    --u-accent-ink: #c3d2fb;
+    --u-ok: #4cc58a;
+    --u-ok-soft: #12301f;
+    --u-warn: #f0a93a;
+    --u-warn-soft: #3a2a0c;
+    --u-danger: #f0766d;
+    --u-danger-soft: #3b1916;
+    --u-info-soft: #172433;
+    --u-chart-1: #7c9cf5;
+    --u-chart-2: #fb923c;
+    --u-chart-3: #2dd4bf;
+    --u-chart-4: #c084fc;
+    --u-focus: #a0b8f8;
+    --u-grid: #1f242c;
+    --u-shadow-rgb: 0 0 0;
+    --u-ghost: rgb(124 156 245 / 0.16);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --u-bg: #0f1115;
+  --u-surface: #161a20;
+  --u-surface-2: #1d222a;
+  --u-surface-3: #272d37;
+  --u-line: #2a303a;
+  --u-line-strong: #3d4553;
+  --u-ink: #e8eaee;
+  --u-ink-2: #b0b6c0;
+  --u-ink-3: #8f97a4;
+  --u-ink-inverse: #0f1115;
+  --u-accent: #7c9cf5;
+  --u-accent-hover: #a0b8f8;
+  --u-accent-soft: #1c2747;
+  --u-accent-ink: #c3d2fb;
+  --u-ok: #4cc58a;
+  --u-ok-soft: #12301f;
+  --u-warn: #f0a93a;
+  --u-warn-soft: #3a2a0c;
+  --u-danger: #f0766d;
+  --u-danger-soft: #3b1916;
+  --u-info-soft: #172433;
+  --u-chart-1: #7c9cf5;
+  --u-chart-2: #fb923c;
+  --u-chart-3: #2dd4bf;
+  --u-chart-4: #c084fc;
+  --u-focus: #a0b8f8;
+  --u-grid: #1f242c;
+  --u-shadow-rgb: 0 0 0;
+  --u-ghost: rgb(124 156 245 / 0.16);
+}
+
+@theme inline {
+  --color-bg: var(--u-bg);
+  --color-surface: var(--u-surface);
+  --color-surface-2: var(--u-surface-2);
+  --color-surface-3: var(--u-surface-3);
+  --color-line: var(--u-line);
+  --color-line-strong: var(--u-line-strong);
+  --color-ink: var(--u-ink);
+  --color-ink-2: var(--u-ink-2);
+  --color-ink-3: var(--u-ink-3);
+  --color-ink-inverse: var(--u-ink-inverse);
+  --color-accent: var(--u-accent);
+  --color-accent-hover: var(--u-accent-hover);
+  --color-accent-soft: var(--u-accent-soft);
+  --color-accent-ink: var(--u-accent-ink);
+  --color-ok: var(--u-ok);
+  --color-ok-soft: var(--u-ok-soft);
+  --color-warn: var(--u-warn);
+  --color-warn-soft: var(--u-warn-soft);
+  --color-danger: var(--u-danger);
+  --color-danger-soft: var(--u-danger-soft);
+  --color-info-soft: var(--u-info-soft);
+  --color-chart-1: var(--u-chart-1);
+  --color-chart-2: var(--u-chart-2);
+  --color-chart-3: var(--u-chart-3);
+  --color-chart-4: var(--u-chart-4);
+  --color-focus: var(--u-focus);
+  --color-grid: var(--u-grid);
+  --color-ghost: var(--u-ghost);
+  --shadow-1: 0 1px 2px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-2: 0 4px 14px rgb(var(--u-shadow-rgb) / 0.12), 0 1px 3px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-3: 0 16px 40px rgb(var(--u-shadow-rgb) / 0.22), 0 2px 6px rgb(var(--u-shadow-rgb) / 0.1);
+}
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --text-2xs: 0.6875rem;  /* 11 */
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;     /* 12 */
+  --text-xs--line-height: 1.0625rem;
+  --text-sm: 0.8125rem;   /* 13 base for dense UI */
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem; /* 15 */
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    /* 18 */
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.375rem;    /* 22 */
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;    /* 28 */
+  --text-2xl--line-height: 2.125rem;
+
+  --spacing: 0.25rem; /* 4px grid: p-2 = 8px */
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --ease-out-quick: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@layer base {
+  html { background: var(--u-bg); color: var(--u-ink); font-family: var(--font-sans); font-size: 16px; }
+  body { font-size: var(--text-sm); line-height: 1.25rem; -webkit-font-smoothing: antialiased; }
+  .num, [data-num] { font-family: var(--font-mono); font-variant-numeric: tabular-nums slashed-zero; letter-spacing: -0.01em; }
+  :focus-visible { outline: 2px solid var(--u-focus); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+}

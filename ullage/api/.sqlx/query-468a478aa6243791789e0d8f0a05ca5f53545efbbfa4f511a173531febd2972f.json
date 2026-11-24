@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO shifts (truck_id, driver_id, starts_at, ends_at, limit_minutes)\n         SELECT * FROM UNNEST($1::int8[], $2::int8[], $3::timestamptz[], $4::timestamptz[], $5::int4[])\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8Array",
+        "TimestamptzArray",
+        "TimestamptzArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "468a478aa6243791789e0d8f0a05ca5f53545efbbfa4f511a173531febd2972f"
+}
