@@ -1,0 +1,12 @@
+tests/
+__pycache__/
+.pytest_cache/
+*.pyc
+requirements-dev.txt
+pytest.ini
+
+# local virtualenv and caches must never enter the build context (GBs)
+.venv/
+venv/
+.cache/
+models/

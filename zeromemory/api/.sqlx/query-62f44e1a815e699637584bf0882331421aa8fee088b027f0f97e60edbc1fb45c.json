@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE personas SET\n            name = COALESCE($3, name),\n            tagline = COALESCE($4, tagline),\n            greeting = COALESCE($5, greeting),\n            system_prompt = COALESCE($6, system_prompt),\n            model = COALESCE($7, model),\n            temperature = COALESCE($8, temperature),\n            expressiveness = COALESCE($9, expressiveness),\n            voice_id = COALESCE($10, voice_id),\n            updated_at = now()\n         WHERE id = $1 AND owner_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Float8",
+        "Float8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "62f44e1a815e699637584bf0882331421aa8fee088b027f0f97e60edbc1fb45c"
+}

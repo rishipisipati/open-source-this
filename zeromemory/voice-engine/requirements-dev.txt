@@ -1,0 +1,5 @@
+# Tests only: the model libraries are faked, so torch / whisper / pocket-tts are not needed.
+fastapi==0.163.2
+httpx==0.28.1
+numpy==2.2.6
+pytest==9.1.1

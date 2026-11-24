@@ -1,0 +1,60 @@
+[package]
+name = "zeromemory-api"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.88"
+license = "MIT"
+description = "Church of Zero Memory API"
+publish = false
+
+[lib]
+name = "zeromemory_api"
+path = "src/lib.rs"
+
+[[bin]]
+name = "zeromemory-api"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio", "tracing", "macros", "ws", "multipart", "matched-path"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
+tower-http = { version = "0.6", default-features = false, features = ["trace", "cors", "set-header", "timeout"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "chrono", "macros", "migrate", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+argon2 = { version = "0.5", features = ["std"] }
+sha2 = "0.10"
+getrandom = "0.2"
+hex = "0.4"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi", "json"] }
+# Call privacy: every audio/text buffer we own is zeroized on drop.
+zeroize = { version = "1.8", features = ["std", "serde"] }
+# Engine clients (Ollama, voice-engine). rustls + ring (already used by sqlx); no default features.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
+bytes = "1.9"
+base64 = "0.22"
+# Upload sniffing/duration: demux only (no decoders).
+symphonia = { version = "0.5", default-features = false, features = ["wav", "mp3", "isomp4", "ogg", "mkv"] }
+libc = "0.2"
+
+[dev-dependencies]
+serde_yaml = "0.9"
+http-body-util = "0.1"
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect", "handshake"] }
+tracing-log = { version = "0.2", default-features = false, features = ["log-tracer", "std"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

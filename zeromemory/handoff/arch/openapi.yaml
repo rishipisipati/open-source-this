@@ -1,0 +1,1224 @@
+# Church of Zero Memory API contract (FROZEN by ARCH; changes go through ARCH).
+# Auth paths, security scheme, Problem schema and the base shared responses are the template's,
+# unchanged. Domain additions: health, personas, voices, engines, calls (ticket), vow.
+# The call itself is ONE WebSocket, GET /api/calls/ws?ticket=..., specified in ws-protocol.md
+# (not modelled here: OpenAPI and Prism cannot describe or mock it).
+openapi: 3.1.0
+info:
+  title: Church of Zero Memory API
+  version: 0.2.0
+  description: |
+    Conventions:
+    - JSON everywhere. Timestamps are RFC3339 UTC. Money is integer minor units (`*_cents`).
+    - Errors are `application/problem+json` (RFC 9457) with an optional `errors` map
+      (field -> messages) on 422.
+    - Every non-GET request must carry an `Origin` header matching the app origin (CSRF).
+    - Durations are integer milliseconds (`*_ms`), sizes integer bytes (`*_bytes`).
+      Temperature (0-2) and expressiveness (0-1) are numbers rounded to 2 decimals on write.
+    - Nothing here returns or accepts conversation content. Lists are small (per user, capped)
+      and unpaginated: max 100 personas and 20 cloned voices per user.
+    - Problem `type` slugs used by domain endpoints: not-found, validation, conflict,
+      limit-reached, builtin-voice, call-active, at-capacity, engine-unavailable,
+      payload-too-large, unsupported-media-type.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8080
+    description: Local docker compose
+security:
+  - session: []
+tags:
+  - name: auth
+    description: Sign-in and session.
+  - name: health
+    description: Liveness and the engine-mode chip in the top bar.
+  - name: personas
+    description: Vessels (who you talk to). Owned by the signed-in user.
+  - name: voices
+    description: Built-in presets (shared, read-only) and cloned voices (owned by the user).
+  - name: engines
+    description: Engine mode (local or sim), Ollama and voice-engine status, latency probe.
+  - name: calls
+    description: Call tickets. The call itself is the WebSocket in ws-protocol.md.
+  - name: vow
+    description: Live privacy evidence (counts and bytes only, never content).
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password; sets the session cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: admin@example.com
+              password: correct-horse-battery
+      responses:
+        '200':
+          description: Signed in. Sets the HttpOnly session cookie (SameSite=Lax, Secure outside localhost).
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Delete the server-side session and clear the cookie.
+      responses:
+        '204':
+          description: Signed out.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current user (used on app load to decide sign-in vs app).
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: Cheap liveness + engine mode (top-bar chip). Never probes Ollama or the voice engine.
+      description: Public so nginx/ALB can probe it through `/api`. Returns 503 when the database is down.
+      security: []
+      responses:
+        '200':
+          description: Up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+                db: ok
+                mode: sim
+                version: 0.2.0
+                uptime_ms: 5400000
+        '503':
+          description: Database unreachable (same body shape, status degraded).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: degraded
+                db: down
+                mode: local
+                version: 0.2.0
+                uptime_ms: 12000
+
+  /api/personas:
+    get:
+      tags: [personas]
+      operationId: listPersonas
+      summary: The user's personas, ordered by name (Call picker, Personas table).
+      responses:
+        '200':
+          description: All of the user's personas (max 100, unpaginated).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonaList'
+              example:
+                items:
+                  - id: 1
+                    name: Brother Null
+                    tagline: A warm host who forgets kindly.
+                    greeting: Welcome. Nothing you say here will follow you out.
+                    system_prompt: You are Brother Null, a warm and unhurried host. Keep replies to two or three sentences.
+                    model: llama3.1:8b
+                    temperature: 0.8
+                    expressiveness: 0.5
+                    voice_id: 2
+                    voice_name: Warm
+                    created_at: '2026-11-20T09:12:00Z'
+                    updated_at: '2026-11-20T09:12:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [personas]
+      operationId: createPersona
+      summary: Create a persona.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonaCreate'
+            example:
+              name: Sister Lethe
+              tagline: A calm listener.
+              greeting: I am here. Take your time.
+              system_prompt: You are Sister Lethe. Listen more than you speak. Reply in one or two short sentences.
+              model: llama3.1:8b
+              temperature: 0.6
+              expressiveness: 0.3
+              voice_id: 1
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Persona'
+              example:
+                id: 2
+                name: Sister Lethe
+                tagline: A calm listener.
+                greeting: I am here. Take your time.
+                system_prompt: You are Sister Lethe. Listen more than you speak. Reply in one or two short sentences.
+                model: llama3.1:8b
+                temperature: 0.6
+                expressiveness: 0.3
+                voice_id: 1
+                voice_name: Hushed
+                created_at: '2026-11-24T10:02:00Z'
+                updated_at: '2026-11-24T10:02:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/personas/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [personas]
+      operationId: updatePersona
+      summary: Change any subset of a persona's fields (last write wins).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonaPatch'
+            example:
+              temperature: 0.9
+              voice_id: 3
+      responses:
+        '200':
+          description: Updated persona.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Persona'
+              example:
+                id: 2
+                name: Sister Lethe
+                tagline: A calm listener.
+                greeting: I am here. Take your time.
+                system_prompt: You are Sister Lethe. Listen more than you speak. Reply in one or two short sentences.
+                model: llama3.1:8b
+                temperature: 0.9
+                expressiveness: 0.3
+                voice_id: 3
+                voice_name: Bright
+                created_at: '2026-11-24T10:02:00Z'
+                updated_at: '2026-11-24T10:05:31Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [personas]
+      operationId: deletePersona
+      summary: Delete a persona. An open call with it keeps its in-RAM copy until it ends.
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/voices:
+    get:
+      tags: [voices]
+      operationId: listVoices
+      summary: Built-in presets first, then the user's cloned voices by name. Never includes the conditioning blob.
+      responses:
+        '200':
+          description: Presets + the user's clones.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceList'
+              example:
+                items:
+                  - id: 2
+                    name: Warm
+                    kind: builtin
+                    params:
+                      exaggeration: 0.5
+                      cfg_weight: 0.5
+                    conditioned_by: null
+                    clip_duration_ms: null
+                    is_fallback: true
+                    persona_count: 1
+                    created_at: '2026-11-01T00:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [voices]
+      operationId: cloneVoice
+      summary: Clone a voice from an uploaded clip. The clip is held in RAM only, zeroized after conditioning, never stored.
+      description: |
+        Limits (server-side): body <= 10 MB (10,485,760 bytes, checked while streaming; 413), container
+        sniffed from magic bytes, not the filename (wav, mp3, m4a, ogg, webm; else 415), duration
+        5,000-60,000 ms from demuxing (else 422 on `file`). Local mode: the voice engine turns the clip into
+        a Chatterbox conditioning blob (503 if it is down). Sim mode: a derived fingerprint is stored instead.
+        Per user max 20 clones (409 limit-reached). Name defaults to "Cloned voice N".
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VoiceUpload'
+            encoding:
+              file:
+                contentType: audio/wav, audio/mpeg, audio/mp4, audio/ogg, audio/webm
+      responses:
+        '201':
+          description: Voice created (the UI then puts the row in rename mode).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Voice'
+              example:
+                id: 7
+                name: Cloned voice 1
+                kind: cloned
+                params:
+                  exaggeration: 0.5
+                  cfg_weight: 0.5
+                conditioned_by: chatterbox
+                clip_duration_ms: 18420
+                is_fallback: false
+                persona_count: 0
+                created_at: '2026-11-24T10:20:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/voices/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [voices]
+      operationId: renameVoice
+      summary: Rename a cloned voice (built-in presets are read-only, 409 builtin-voice).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoiceRename'
+            example:
+              name: Grandfather clock
+      responses:
+        '200':
+          description: Renamed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Voice'
+              example:
+                id: 7
+                name: Grandfather clock
+                kind: cloned
+                params:
+                  exaggeration: 0.5
+                  cfg_weight: 0.5
+                conditioned_by: chatterbox
+                clip_duration_ms: 18420
+                is_fallback: false
+                persona_count: 0
+                created_at: '2026-11-24T10:20:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [voices]
+      operationId: deleteVoice
+      summary: Hard-delete a cloned voice and its blob; personas using it move to the fallback preset (Warm) in the same transaction.
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/voices/{id}/preview:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [voices]
+      operationId: previewVoice
+      summary: Synthesize the fixed sentence "I will not remember this." in this voice (usable as an audio src).
+      parameters:
+        - name: expressiveness
+          in: query
+          required: false
+          description: Persona expressiveness to apply (0-1, default 0.5 = the voice as-is).
+          schema:
+            type: number
+            minimum: 0
+            maximum: 1
+            default: 0.5
+      responses:
+        '200':
+          description: WAV, PCM16 LE mono 24 kHz, about 1.5 s. Not cached server-side.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            audio/wav:
+              schema:
+                type: string
+                contentMediaType: audio/wav
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/engines:
+    get:
+      tags: [engines]
+      operationId: getEngines
+      summary: Mode, Ollama reachability + pulled models (from /api/tags), voice-engine health. Probes both (1.5 s timeout each, in parallel).
+      responses:
+        '200':
+          description: Engine status. Unreachable engines are reported here, not as errors.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EngineStatus'
+              example:
+                mode: local
+                ollama:
+                  url: http://localhost:11434
+                  reachable: true
+                  version: 0.12.3
+                  models:
+                    - name: llama3.1:8b
+                      size_bytes: 4920753328
+                      modified_at: '2026-11-02T18:40:11Z'
+                  error: null
+                voice_engine:
+                  url: http://voice-engine:8000
+                  reachable: true
+                  stt:
+                    ready: true
+                    model: small
+                    device: cuda
+                  tts:
+                    ready: true
+                    model: chatterbox
+                    device: cuda
+                    watermark: true
+                  error: null
+                selectable_models:
+                  - llama3.1:8b
+                wipe_unloads_model: true
+                checked_at: '2026-11-24T10:30:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/engines/mode:
+    put:
+      tags: [engines]
+      operationId: setEngineMode
+      summary: Switch local/sim for NEW calls (server-wide, RAM only; resets to ZEROMEMORY_ENGINE_MODE on restart). Open calls keep their mode.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModeChange'
+            example:
+              mode: sim
+      responses:
+        '200':
+          description: Mode set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModeState'
+              example:
+                mode: sim
+                changed_at: '2026-11-24T10:31:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/engines/probe:
+    post:
+      tags: [engines]
+      operationId: runLatencyProbe
+      summary: Time one synthetic turn (fixed clip -> STT -> fixed prompt -> first sentence -> first TTS audio). One probe at a time.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProbeRequest'
+            example:
+              model: llama3.1:8b
+      responses:
+        '200':
+          description: Stage timings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LatencyProbe'
+              example:
+                mode: local
+                model: llama3.1:8b
+                listen_ms: 182
+                think_ms: 431
+                speak_ms: 207
+                first_audio_ms: 840
+                measured_at: '2026-11-24T10:32:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/calls/tickets:
+    post:
+      tags: [calls]
+      operationId: createCallTicket
+      summary: Mint a single-use, 30 s ticket bound to this session + persona; then open the WebSocket with it.
+      description: |
+        All call admission checks happen here so the UI gets a readable problem (a failed WS upgrade is
+        opaque to browsers): persona exists and is yours (404), you have no open call (409 call-active),
+        the server is below ZEROMEMORY_MAX_CALLS (503 at-capacity), and in local mode Ollama has the
+        persona's model and the voice engine is up (503 engine-unavailable). The ticket lives only in RAM.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CallTicketRequest'
+            example:
+              persona_id: 1
+      responses:
+        '201':
+          description: Ticket minted. Open `ws_path` (same origin) within `ttl_ms`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallTicket'
+              example:
+                ticket: q3Vt8mX0bH1pZr7cK2wYdA9sLfE4nJ6u
+                ws_path: /api/calls/ws?ticket=q3Vt8mX0bH1pZr7cK2wYdA9sLfE4nJ6u
+                expires_at: '2026-11-24T10:40:30Z'
+                ttl_ms: 30000
+                persona_id: 1
+                mode: sim
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/vow:
+    get:
+      tags: [vow]
+      operationId: getVow
+      summary: What the server holds right now (bytes per open call), the live table allowlist check, log policy, wipes since boot.
+      description: Polled every 2 s by The Vow. The allowlist check queries information_schema on every call (one cheap query).
+      responses:
+        '200':
+          description: Privacy status. Counts and bytes only.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VowStatus'
+              example:
+                booted_at: '2026-11-24T08:00:00Z'
+                mode: local
+                active_calls: 1
+                calls:
+                  - ref: c-4f2a
+                    mine: true
+                    elapsed_ms: 278000
+                    audio_bytes: 1048576
+                    context_bytes: 3248
+                    total_bytes: 1051824
+                wipes_since_boot: 12
+                wipe_unloads_model: true
+                tables:
+                  allowlist:
+                    - _sqlx_migrations
+                    - personas
+                    - sessions
+                    - users
+                    - voices
+                  found:
+                    - _sqlx_migrations
+                    - personas
+                    - sessions
+                    - users
+                    - voices
+                  unexpected: []
+                  missing: []
+                  columns_match: true
+                  matches: true
+                  checked_at: '2026-11-24T10:41:02Z'
+                logs:
+                  policy: Event counts only. No utterances, no audio, no names of what was said.
+                  level: info
+                  request_bodies_logged: false
+                  query_strings_logged: false
+                  verified_at: '2026-11-24T08:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: zeromemory_session
+      description: Opaque server-side session token; HttpOnly, SameSite=Lax, sliding 12 h expiry (7 days absolute).
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, bad query string).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: No valid session, or bad credentials on login.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/unauthorized
+            title: Not signed in
+            status: 401
+            detail: Email or password is incorrect.
+    Forbidden:
+      description: Not allowed (includes the CSRF Origin rejection).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/not-found
+            title: Not found
+            status: 404
+            detail: Thing 9999 does not exist.
+    Conflict:
+      description: State conflict (stale version, duplicate, invalid transition).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: Request is well-formed JSON but fails validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/validation
+            title: Validation failed
+            status: 422
+            detail: One or more fields are invalid.
+            errors:
+              email:
+                - Enter a valid email address.
+    TooManyRequests:
+      description: Too many sign-in attempts.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/rate-limited
+            title: Too many attempts
+            status: 429
+            detail: Try again in 60 seconds.
+    PayloadTooLarge:
+      description: Upload exceeds 10 MB (checked while streaming, before buffering the rest).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/payload-too-large
+            title: File too large
+            status: 413
+            detail: That file is 14 MB. The limit is 10 MB.
+    UnsupportedMediaType:
+      description: Not a readable audio container (sniffed from bytes, not the filename).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/unsupported-media-type
+            title: Not audio we can read
+            status: 415
+            detail: That file is not audio we can read. Use wav, mp3, m4a, ogg or webm.
+    ServiceUnavailable:
+      description: An engine is down (engine-unavailable) or the server is at its call limit (at-capacity).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/engine-unavailable
+            title: Voice engine not answering
+            status: 503
+            detail: The voice engine is not answering. Open Engines to see what is down.
+
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC3339 UTC.
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: object
+          description: Field path -> human-readable messages (422 only).
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+    User:
+      type: object
+      required: [id, email, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+
+    EngineMode:
+      type: string
+      enum: [local, sim]
+      description: local = Ollama + voice engine; sim = deterministic scripted engines, no models.
+    DurationMs:
+      type: integer
+      format: int64
+      minimum: 0
+    Bytes:
+      type: integer
+      format: int64
+      minimum: 0
+
+    Health:
+      type: object
+      required: [status, db, mode, version, uptime_ms]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        db:
+          type: string
+          enum: [ok, down]
+        mode:
+          $ref: '#/components/schemas/EngineMode'
+        version:
+          type: string
+        uptime_ms:
+          $ref: '#/components/schemas/DurationMs'
+
+    PersonaFields:
+      type: object
+      description: Editable persona fields (shared by create/patch/response).
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: Trimmed; unique per user, case-insensitive (409 conflict).
+        tagline:
+          type: string
+          maxLength: 120
+        greeting:
+          type: string
+          maxLength: 300
+          description: Spoken first when the call opens; empty = start listening.
+        system_prompt:
+          type: string
+          minLength: 1
+          maxLength: 8000
+        model:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Ollama tag, or `sim`. Checked against Ollama only when a local-mode call starts.
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 2
+        expressiveness:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Scales the voice's exaggeration; 0.5 = the voice as-is.
+        voice_id:
+          $ref: '#/components/schemas/Id'
+    PersonaCreate:
+      allOf:
+        - $ref: '#/components/schemas/PersonaFields'
+        - type: object
+          required: [name, system_prompt, model, voice_id]
+          description: Defaults - tagline "", greeting "", temperature 0.8, expressiveness 0.5.
+    PersonaPatch:
+      allOf:
+        - $ref: '#/components/schemas/PersonaFields'
+        - type: object
+          minProperties: 1
+    Persona:
+      allOf:
+        - $ref: '#/components/schemas/PersonaFields'
+        - type: object
+          required: [id, name, tagline, greeting, system_prompt, model, temperature, expressiveness, voice_id, voice_name, created_at, updated_at]
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            voice_name:
+              type: string
+            created_at:
+              $ref: '#/components/schemas/Timestamp'
+            updated_at:
+              $ref: '#/components/schemas/Timestamp'
+    PersonaList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Persona'
+
+    VoiceParams:
+      type: object
+      required: [exaggeration, cfg_weight]
+      properties:
+        exaggeration:
+          type: number
+          minimum: 0.25
+          maximum: 2
+        cfg_weight:
+          type: number
+          minimum: 0
+          maximum: 1
+    Voice:
+      type: object
+      required: [id, name, kind, params, conditioned_by, clip_duration_ms, is_fallback, persona_count, created_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        kind:
+          type: string
+          enum: [builtin, cloned]
+        params:
+          $ref: '#/components/schemas/VoiceParams'
+        conditioned_by:
+          type: [string, 'null']
+          enum: [chatterbox, sim, null]
+          description: null for presets. A `sim` fingerprint cannot drive Chatterbox; local mode then uses the default voice with these params.
+        clip_duration_ms:
+          type: [integer, 'null']
+          minimum: 5000
+          maximum: 60000
+        is_fallback:
+          type: boolean
+          description: The preset personas fall back to when their voice is deleted (Warm).
+        persona_count:
+          type: integer
+          minimum: 0
+          description: The user's personas using this voice (delete confirm copy).
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    VoiceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Voice'
+    VoiceUpload:
+      type: object
+      required: [file]
+      properties:
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          description: The clip (wav, mp3, m4a, ogg or webm; 5-60 s; <= 10 MB).
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+    VoiceRename:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+
+    OllamaModel:
+      type: object
+      required: [name, size_bytes, modified_at]
+      properties:
+        name:
+          type: string
+        size_bytes:
+          $ref: '#/components/schemas/Bytes'
+        modified_at:
+          $ref: '#/components/schemas/Timestamp'
+    EngineComponent:
+      type: object
+      required: [ready, model, device]
+      properties:
+        ready:
+          type: boolean
+        model:
+          type: [string, 'null']
+        device:
+          type: [string, 'null']
+          description: cuda, mps or cpu, as reported by the voice engine.
+        watermark:
+          type: boolean
+          description: TTS only. Always true; the Perth watermark cannot be disabled.
+    EngineStatus:
+      type: object
+      required: [mode, ollama, voice_engine, selectable_models, wipe_unloads_model, checked_at]
+      properties:
+        mode:
+          $ref: '#/components/schemas/EngineMode'
+        ollama:
+          type: object
+          required: [url, reachable, version, models, error]
+          properties:
+            url:
+              type: string
+            reachable:
+              type: boolean
+            version:
+              type: [string, 'null']
+            models:
+              type: array
+              items:
+                $ref: '#/components/schemas/OllamaModel'
+            error:
+              type: [string, 'null']
+              description: Short reason when unreachable (timeout, connection refused).
+        voice_engine:
+          type: object
+          required: [url, reachable, stt, tts, error]
+          properties:
+            url:
+              type: string
+            reachable:
+              type: boolean
+            stt:
+              $ref: '#/components/schemas/EngineComponent'
+            tts:
+              $ref: '#/components/schemas/EngineComponent'
+            error:
+              type: [string, 'null']
+        selectable_models:
+          type: array
+          description: Values for the persona Model select - Ollama tag names, plus `sim` while in sim mode.
+          items:
+            type: string
+        wipe_unloads_model:
+          type: boolean
+          description: ZEROMEMORY_WIPE_UNLOADS_MODEL (default true).
+        checked_at:
+          $ref: '#/components/schemas/Timestamp'
+    ModeChange:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          $ref: '#/components/schemas/EngineMode'
+    ModeState:
+      type: object
+      required: [mode, changed_at]
+      properties:
+        mode:
+          $ref: '#/components/schemas/EngineMode'
+        changed_at:
+          $ref: '#/components/schemas/Timestamp'
+    ProbeRequest:
+      type: object
+      properties:
+        model:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Default - the first Ollama model (local) or `sim`.
+    LatencyProbe:
+      type: object
+      required: [mode, model, listen_ms, think_ms, speak_ms, first_audio_ms, measured_at]
+      properties:
+        mode:
+          $ref: '#/components/schemas/EngineMode'
+        model:
+          type: string
+        listen_ms:
+          $ref: '#/components/schemas/DurationMs'
+        think_ms:
+          $ref: '#/components/schemas/DurationMs'
+        speak_ms:
+          $ref: '#/components/schemas/DurationMs'
+        first_audio_ms:
+          $ref: '#/components/schemas/DurationMs'
+        measured_at:
+          $ref: '#/components/schemas/Timestamp'
+
+    CallTicketRequest:
+      type: object
+      required: [persona_id]
+      properties:
+        persona_id:
+          $ref: '#/components/schemas/Id'
+    CallTicket:
+      type: object
+      required: [ticket, ws_path, expires_at, ttl_ms, persona_id, mode]
+      properties:
+        ticket:
+          type: string
+          minLength: 32
+          maxLength: 64
+          description: 24 random bytes, base64url. Stored only as a sha256 in RAM.
+        ws_path:
+          type: string
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+        ttl_ms:
+          $ref: '#/components/schemas/DurationMs'
+        persona_id:
+          $ref: '#/components/schemas/Id'
+        mode:
+          $ref: '#/components/schemas/EngineMode'
+
+    ResidentCall:
+      type: object
+      required: [ref, mine, elapsed_ms, audio_bytes, context_bytes, total_bytes]
+      properties:
+        ref:
+          type: string
+          description: Random per-call label, not linked to any user or persona.
+        mine:
+          type: boolean
+        elapsed_ms:
+          $ref: '#/components/schemas/DurationMs'
+        audio_bytes:
+          $ref: '#/components/schemas/Bytes'
+        context_bytes:
+          $ref: '#/components/schemas/Bytes'
+        total_bytes:
+          $ref: '#/components/schemas/Bytes'
+    TableCheck:
+      type: object
+      required: [allowlist, found, unexpected, missing, columns_match, matches, checked_at]
+      properties:
+        allowlist:
+          type: array
+          items:
+            type: string
+        found:
+          type: array
+          description: Every table/view in every non-system schema.
+          items:
+            type: string
+        unexpected:
+          type: array
+          items:
+            type: string
+        missing:
+          type: array
+          items:
+            type: string
+        columns_match:
+          type: boolean
+          description: Every column of every table is in the column allowlist (schema.sql).
+        matches:
+          type: boolean
+        checked_at:
+          $ref: '#/components/schemas/Timestamp'
+    LogPolicy:
+      type: object
+      required: [policy, level, request_bodies_logged, query_strings_logged, verified_at]
+      properties:
+        policy:
+          type: string
+        level:
+          type: string
+          description: Effective max level for content-adjacent targets (hyper, reqwest, tungstenite, tower_http).
+        request_bodies_logged:
+          type: boolean
+        query_strings_logged:
+          type: boolean
+        verified_at:
+          $ref: '#/components/schemas/Timestamp'
+    VowStatus:
+      type: object
+      required: [booted_at, mode, active_calls, calls, wipes_since_boot, wipe_unloads_model, tables, logs]
+      properties:
+        booted_at:
+          $ref: '#/components/schemas/Timestamp'
+        mode:
+          $ref: '#/components/schemas/EngineMode'
+        active_calls:
+          type: integer
+          minimum: 0
+        calls:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResidentCall'
+        wipes_since_boot:
+          type: integer
+          minimum: 0
+        wipe_unloads_model:
+          type: boolean
+        tables:
+          $ref: '#/components/schemas/TableCheck'
+        logs:
+          $ref: '#/components/schemas/LogPolicy'

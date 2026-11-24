@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT table_schema::text AS \"schema!\", table_name::text AS \"table!\", column_name::text AS \"column!\"\n           FROM information_schema.columns\n           WHERE table_schema NOT IN ('pg_catalog', 'information_schema')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "schema!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "table!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "column!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "c9a43c85617c8c28db75fe20f9d06b9e222f57f89bf7d3625947129eb2300abc"
+}

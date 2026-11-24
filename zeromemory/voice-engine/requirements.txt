@@ -1,0 +1,9 @@
+# voice-engine runtime (pinned). torch comes from the PyTorch index chosen in the Dockerfile
+# (CPU by default). Checked to resolve with wheels only on macOS arm64 and Linux arm64/x86_64, Python 3.11.
+fastapi==0.163.2
+uvicorn==0.54.0
+numpy==2.2.6
+torch==2.6.0
+faster-whisper==1.2.1
+pocket-tts==4.0.1
+av==14.2.0  # 14.3+ has no linux aarch64 wheel (Apple Silicon Docker)

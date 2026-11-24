@@ -1,0 +1,226 @@
+# BASE CONTRACT from the starter template. ARCH: copy to openapi.yaml (scripts/init.sh does this),
+# then add domain tags, paths and schemas. Keep the auth paths, security scheme, Problem schema and
+# shared responses unchanged: the API, the Prism mock, the web client and the tests rely on them.
+openapi: 3.1.0
+info:
+  title: Church of Zero Memory API
+  version: 0.1.0
+  description: |
+    Conventions:
+    - JSON everywhere. Timestamps are RFC3339 UTC. Money is integer minor units (`*_cents`).
+    - Errors are `application/problem+json` (RFC 9457) with an optional `errors` map
+      (field -> messages) on 422.
+    - Every non-GET request must carry an `Origin` header matching the app origin (CSRF).
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8080
+    description: Local docker compose
+security:
+  - session: []
+tags:
+  - name: auth
+    description: Sign-in and session.
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password; sets the session cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: admin@example.com
+              password: correct-horse-battery
+      responses:
+        '200':
+          description: Signed in. Sets the HttpOnly session cookie (SameSite=Lax, Secure outside localhost).
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Delete the server-side session and clear the cookie.
+      responses:
+        '204':
+          description: Signed out.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current user (used on app load to decide sign-in vs app).
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: zeromemory_session
+      description: Opaque server-side session token; HttpOnly, SameSite=Lax, sliding 12 h expiry (7 days absolute).
+
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, bad query string).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: No valid session, or bad credentials on login.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/unauthorized
+            title: Not signed in
+            status: 401
+            detail: Email or password is incorrect.
+    Forbidden:
+      description: Not allowed (includes the CSRF Origin rejection).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/not-found
+            title: Not found
+            status: 404
+            detail: Thing 9999 does not exist.
+    Conflict:
+      description: State conflict (stale version, duplicate, invalid transition).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: Request is well-formed JSON but fails validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/validation
+            title: Validation failed
+            status: 422
+            detail: One or more fields are invalid.
+            errors:
+              email:
+                - Enter a valid email address.
+    TooManyRequests:
+      description: Too many sign-in attempts.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/rate-limited
+            title: Too many attempts
+            status: 429
+            detail: Try again in 60 seconds.
+
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC3339 UTC.
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: object
+          description: Field path -> human-readable messages (422 only).
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+    User:
+      type: object
+      required: [id, email, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        email:
+          type: string
+          format: email
+        name:
+          type: string

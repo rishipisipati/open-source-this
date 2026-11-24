@@ -1,0 +1,240 @@
+/*
+  Church of Zero Memory: design tokens (Tailwind 4). Token NAMES match the starter; values are the brand.
+  Direction: "chapel at night". Near-black warm violet ground, parchment ink, one ember accent (a candle).
+  Light theme is parchment and oxblood-ember. Dark is primary.
+
+  FONTS (install in web/, import once in src/main.ts):
+    npm i @fontsource-variable/fraunces @fontsource-variable/instrument-sans @fontsource-variable/jetbrains-mono
+    import '@fontsource-variable/fraunces/full.css';  // display; full.css adds the opsz + SOFT axes used by h1/h2
+    import '@fontsource-variable/instrument-sans';     // UI/body
+    import '@fontsource-variable/jetbrains-mono';      // numbers, receipts, kbd
+
+  EXTRA TOKENS for the Vessel avatar (--u-aura-*): core (hot centre), mid (body), edge (rim/shade), glow (halo rgba),
+  ring (aperture/ring stroke), listen (cool listening tint), think (amber-gold thinking tint),
+  wipe (ash tone the vessel fades to), void (colour inside the aperture; always the darkest tone: near-black in dark, deep umber in light).
+  Also: --u-dur-* / --ease-* motion tokens, --radius-pill.
+
+  CONTRAST (WCAG, computed by script, see handoff/status/design.md): ink, ink-2, ink-3, accent-ink are >= 4.5:1
+  on bg, surface and surface-2 in both themes. Primary button: ink-inverse on accent >= 4.5:1 (both themes).
+*/
+
+:root {
+  color-scheme: light;
+  --u-bg: #f0e9dc;
+  --u-surface: #f9f5ec;
+  --u-surface-2: #ece4d4;
+  --u-surface-3: #ded3bf;
+  --u-line: #d9cdb6;
+  --u-line-strong: #b3a58b;
+  --u-ink: #1c1812;
+  --u-ink-2: #473f33;
+  --u-ink-3: #5f5546;
+  --u-ink-inverse: #fffaf0;
+  --u-accent: #a8491a;
+  --u-accent-hover: #8c3a12;
+  --u-accent-soft: #f3dcc3;
+  --u-accent-ink: #78310c;
+  --u-ok: #1f6f43;
+  --u-ok-soft: #d9ecd9;
+  --u-warn: #8a5300;
+  --u-warn-soft: #f6e5bd;
+  --u-danger: #b42a22;
+  --u-danger-soft: #f6d9d2;
+  --u-info-soft: #e3e3d6;
+  --u-chart-1: #a8491a;
+  --u-chart-2: #3f5f8a;
+  --u-chart-3: #2f6f62;
+  --u-chart-4: #7a4a86;
+  --u-focus: #1f4fbf;
+  --u-grid: #e2d9c6;
+  --u-shadow-rgb: 40 28 12;
+  --u-ghost: rgb(168 73 26 / 0.12);
+  --u-aura-core: #fff1d2;
+  --u-aura-mid: #e9812f;
+  --u-aura-edge: #a8491a;
+  --u-aura-glow: rgb(233 129 47 / 0.35);
+  --u-aura-ring: rgb(120 49 12 / 0.55);
+  --u-aura-listen: #3f6f8f;
+  --u-aura-think: #8a6a2a;
+  --u-aura-wipe: #e8e0cf;
+  --u-aura-void: #2a1608;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --u-bg: #0b0a0d;
+    --u-surface: #131116;
+    --u-surface-2: #1b181f;
+    --u-surface-3: #26222b;
+    --u-line: #2c2730;
+    --u-line-strong: #4a4351;
+    --u-ink: #ece5d8;
+    --u-ink-2: #bfb6a8;
+    --u-ink-3: #9d9487;
+    --u-ink-inverse: #0b0a0d;
+    --u-accent: #e8873a;
+    --u-accent-hover: #f4a461;
+    --u-accent-soft: #33200f;
+    --u-accent-ink: #f5b983;
+    --u-ok: #6cc28c;
+    --u-ok-soft: #13291c;
+    --u-warn: #e6b84d;
+    --u-warn-soft: #35290c;
+    --u-danger: #f27d70;
+    --u-danger-soft: #3a1a17;
+    --u-info-soft: #1d1b22;
+    --u-chart-1: #e8873a;
+    --u-chart-2: #7fa4d6;
+    --u-chart-3: #5fc2ac;
+    --u-chart-4: #c79ad6;
+    --u-focus: #8fb4ff;
+    --u-grid: #1e1a22;
+    --u-shadow-rgb: 0 0 0;
+    --u-ghost: rgb(232 135 58 / 0.16);
+    --u-aura-core: #fff0cf;
+    --u-aura-mid: #f0933f;
+    --u-aura-edge: #8a3c12;
+    --u-aura-glow: rgb(240 147 63 / 0.38);
+    --u-aura-ring: rgb(245 185 131 / 0.6);
+    --u-aura-listen: #7fb0d0;
+    --u-aura-think: #d8b25a;
+    --u-aura-wipe: #2c2730;
+    --u-aura-void: #0b0a0d
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --u-bg: #0b0a0d;
+  --u-surface: #131116;
+  --u-surface-2: #1b181f;
+  --u-surface-3: #26222b;
+  --u-line: #2c2730;
+  --u-line-strong: #4a4351;
+  --u-ink: #ece5d8;
+  --u-ink-2: #bfb6a8;
+  --u-ink-3: #9d9487;
+  --u-ink-inverse: #0b0a0d;
+  --u-accent: #e8873a;
+  --u-accent-hover: #f4a461;
+  --u-accent-soft: #33200f;
+  --u-accent-ink: #f5b983;
+  --u-ok: #6cc28c;
+  --u-ok-soft: #13291c;
+  --u-warn: #e6b84d;
+  --u-warn-soft: #35290c;
+  --u-danger: #f27d70;
+  --u-danger-soft: #3a1a17;
+  --u-info-soft: #1d1b22;
+  --u-chart-1: #e8873a;
+  --u-chart-2: #7fa4d6;
+  --u-chart-3: #5fc2ac;
+  --u-chart-4: #c79ad6;
+  --u-focus: #8fb4ff;
+  --u-grid: #1e1a22;
+  --u-shadow-rgb: 0 0 0;
+  --u-ghost: rgb(232 135 58 / 0.16);
+  --u-aura-core: #fff0cf;
+  --u-aura-mid: #f0933f;
+  --u-aura-edge: #8a3c12;
+  --u-aura-glow: rgb(240 147 63 / 0.38);
+  --u-aura-ring: rgb(245 185 131 / 0.6);
+  --u-aura-listen: #7fb0d0;
+  --u-aura-think: #d8b25a;
+  --u-aura-wipe: #2c2730;
+  --u-aura-void: #0b0a0d
+}
+
+@theme inline {
+  --color-bg: var(--u-bg);
+  --color-surface: var(--u-surface);
+  --color-surface-2: var(--u-surface-2);
+  --color-surface-3: var(--u-surface-3);
+  --color-line: var(--u-line);
+  --color-line-strong: var(--u-line-strong);
+  --color-ink: var(--u-ink);
+  --color-ink-2: var(--u-ink-2);
+  --color-ink-3: var(--u-ink-3);
+  --color-ink-inverse: var(--u-ink-inverse);
+  --color-accent: var(--u-accent);
+  --color-accent-hover: var(--u-accent-hover);
+  --color-accent-soft: var(--u-accent-soft);
+  --color-accent-ink: var(--u-accent-ink);
+  --color-ok: var(--u-ok);
+  --color-ok-soft: var(--u-ok-soft);
+  --color-warn: var(--u-warn);
+  --color-warn-soft: var(--u-warn-soft);
+  --color-danger: var(--u-danger);
+  --color-danger-soft: var(--u-danger-soft);
+  --color-info-soft: var(--u-info-soft);
+  --color-chart-1: var(--u-chart-1);
+  --color-chart-2: var(--u-chart-2);
+  --color-chart-3: var(--u-chart-3);
+  --color-chart-4: var(--u-chart-4);
+  --color-focus: var(--u-focus);
+  --color-grid: var(--u-grid);
+  --color-ghost: var(--u-ghost);
+  --color-aura-core: var(--u-aura-core);
+  --color-aura-mid: var(--u-aura-mid);
+  --color-aura-edge: var(--u-aura-edge);
+  --color-aura-glow: var(--u-aura-glow);
+  --color-aura-ring: var(--u-aura-ring);
+  --color-aura-listen: var(--u-aura-listen);
+  --color-aura-think: var(--u-aura-think);
+  --color-aura-wipe: var(--u-aura-wipe);
+  --color-aura-void: var(--u-aura-void);
+  --shadow-1: 0 1px 2px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-2: 0 4px 14px rgb(var(--u-shadow-rgb) / 0.12), 0 1px 3px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-3: 0 16px 40px rgb(var(--u-shadow-rgb) / 0.22), 0 2px 6px rgb(var(--u-shadow-rgb) / 0.1);
+}
+
+@theme {
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fraunces Variable", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --text-2xs: 0.6875rem;  /* 11 */
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;     /* 12 */
+  --text-xs--line-height: 1.0625rem;
+  --text-sm: 0.8125rem;   /* 13 base for dense UI */
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem; /* 15 */
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    /* 18 */
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.375rem;    /* 22 */
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;    /* 28 */
+  --text-2xl--line-height: 2.125rem;
+  --text-3xl: 2.25rem;    /* 36 display: page titles on Call/Vow */
+  --text-3xl--line-height: 2.5rem;
+  --text-4xl: 3rem;       /* 48 display: wipe receipt headline */
+  --text-4xl--line-height: 3.25rem;
+
+  --spacing: 0.25rem; /* 4px grid: p-2 = 8px */
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 600ms;
+  --dur-ritual: 2400ms;   /* Absolution sequence total */
+  --ease-breath: cubic-bezier(0.45, 0, 0.55, 1);
+
+  --ease-out-quick: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@layer base {
+  html { background: var(--u-bg); color: var(--u-ink); font-family: var(--font-sans); font-size: 16px; }
+  h1, h2, .u-display { font-family: var(--font-display); font-variation-settings: "SOFT" 60, "opsz" 72; font-weight: 420; letter-spacing: -0.01em; text-wrap: balance; }
+  body { font-size: var(--text-sm); line-height: 1.25rem; -webkit-font-smoothing: antialiased; }
+  .num, [data-num] { font-family: var(--font-mono); font-variant-numeric: tabular-nums slashed-zero; letter-spacing: -0.01em; }
+  :focus-visible { outline: 2px solid var(--u-focus); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+}

@@ -1,0 +1,56 @@
+# Church of Zero Memory: keep source, docs and lockfiles; ignore dependencies, builds, caches and secrets.
+
+# --- Secrets / local config (keep the documented example) ---
+.env
+.env.*
+!.env.example
+api/.env
+
+# --- Python (voice-engine) ---
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Downloaded models / caches (Hugging Face, Whisper, Chatterbox, numba) ---
+models/
+.cache/
+*.safetensors
+*.pt
+*.bin
+*.onnx
+
+# --- Node / web ---
+node_modules/
+web/dist/
+web/.svelte-kit/
+web/.vite/
+web/test-results/
+web/playwright-report/
+web/blob-report/
+web/playwright/.cache/
+npm-debug.log*
+
+# --- Rust (api) ---
+api/target/
+target/
+
+# --- Archives (local transfer bundles) ---
+*.tar.gz
+*.tgz
+*.zip
+
+# --- OS / editors ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~

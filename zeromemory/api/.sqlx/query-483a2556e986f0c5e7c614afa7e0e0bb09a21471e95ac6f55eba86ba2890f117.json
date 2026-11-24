@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT exaggeration, cfg_weight, conditioning, conditioning_sha256, conditioned_by\n         FROM voices WHERE id = $2 AND (owner_id IS NULL OR owner_id = $1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exaggeration",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 1,
+        "name": "cfg_weight",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 2,
+        "name": "conditioning",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 3,
+        "name": "conditioning_sha256",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 4,
+        "name": "conditioned_by",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "483a2556e986f0c5e7c614afa7e0e0bb09a21471e95ac6f55eba86ba2890f117"
+}

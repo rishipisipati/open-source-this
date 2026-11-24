@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE voices SET name = $3, updated_at = now() WHERE id = $1 AND owner_id = $2 AND kind = 'cloned'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c65c5dce656b8b98540586a0781d0605c13344632c4c9bc26675e13b23df6706"
+}

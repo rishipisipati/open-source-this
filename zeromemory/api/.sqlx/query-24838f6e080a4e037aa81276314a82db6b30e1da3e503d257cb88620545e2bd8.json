@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM voices WHERE id = $1 AND owner_id = $2 AND kind = 'cloned'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "24838f6e080a4e037aa81276314a82db6b30e1da3e503d257cb88620545e2bd8"
+}

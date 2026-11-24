@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO voices (owner_id, kind, name, conditioning, conditioning_sha256, conditioned_by, clip_duration_ms)\n         VALUES ($1, 'cloned', $2, $3, $4, $5, $6) RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Bytea",
+        "Bytea",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "917d88069c860eaf72d8e5d260d4b828e7e5d21d09d0f426246328b05ae8b82e"
+}

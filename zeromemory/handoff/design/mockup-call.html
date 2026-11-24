@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Call (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../web/src/tokens.css">
+<style>
+@font-face{font-family:"Fraunces Variable";src:url(fonts/fraunces-latin-wght-normal.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"Instrument Sans Variable";src:url(fonts/instrument-sans-latin-wght-normal.woff2) format("woff2");font-weight:400 700}
+@font-face{font-family:"JetBrains Mono Variable";src:url(fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 800}
+:root{--font-sans:"Instrument Sans Variable",system-ui,sans-serif;--font-display:"Fraunces Variable",Georgia,serif;--font-mono:"JetBrains Mono Variable",ui-monospace,monospace}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--u-bg);color:var(--u-ink);font:14px/1.45 var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums slashed-zero}
+.app{height:900px;width:1440px;display:grid;grid-template-rows:56px 1fr}
+header{display:flex;align-items:center;gap:28px;padding:0 24px;border-bottom:1px solid var(--u-line);background:var(--u-surface)}
+.logo{display:flex;align-items:center;gap:10px;font:500 17px var(--font-display);letter-spacing:-.01em}
+nav{display:flex;gap:2px;flex:1}
+nav a{color:var(--u-ink-2);text-decoration:none;padding:6px 12px;border-radius:6px;font-weight:500;display:flex;gap:8px;align-items:center}
+nav a[aria-current]{color:var(--u-ink);background:var(--u-surface-3)}
+kbd{font:500 11px var(--font-mono);padding:1px 5px;border:1px solid var(--u-line-strong);border-bottom-width:2px;border-radius:4px;color:var(--u-ink-2);background:var(--u-surface-2)}
+.tools{display:flex;align-items:center;gap:14px;color:var(--u-ink-2)}
+.av{width:26px;height:26px;border-radius:50%;background:var(--u-accent-soft);color:var(--u-accent-ink);display:grid;place-items:center;font-size:11px;font-weight:600}
+main{display:grid;grid-template-columns:288px 1fr 296px;min-height:0}
+aside{padding:24px 20px;display:flex;flex-direction:column;gap:12px;background:var(--u-bg)}
+aside.l{border-right:1px solid var(--u-line)}aside.r{border-left:1px solid var(--u-line);background:var(--u-surface)}
+.eyebrow{font:600 11px var(--font-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--u-ink-3)}
+.persona{all:unset;box-sizing:border-box;display:grid;grid-template-columns:36px 1fr;gap:12px;padding:12px;border:1px solid var(--u-line);border-radius:10px;background:var(--u-surface);align-items:center}
+.persona[aria-checked=true]{border-color:var(--u-accent);background:var(--u-accent-soft);box-shadow:0 0 0 1px var(--u-accent) inset}
+.persona b{font:500 16px var(--font-display);display:block;line-height:1.2}
+.persona span{color:var(--u-ink-2);font-size:12.5px}
+.mini{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 40% 35%,var(--u-aura-core),var(--u-aura-mid) 55%,var(--u-aura-edge))}
+.mini.dim{filter:saturate(.5) brightness(.8);opacity:.8}
+.stage{display:flex;flex-direction:column;align-items:center;padding:28px 40px 24px;min-width:0;position:relative}
+.status{display:flex;gap:10px;align-items:center;margin-bottom:2px}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:3px 10px;border-radius:999px;border:1px solid var(--u-line-strong);font-size:12px;color:var(--u-ink-2);background:var(--u-surface)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--u-ok)}
+h1{font:420 36px/1.1 var(--font-display);font-variation-settings:"opsz" 72;letter-spacing:-.015em;text-align:center;margin-top:6px}
+.state{color:var(--u-accent-ink);font-size:14px;margin-top:6px;display:flex;gap:8px;align-items:center}
+svg.vessel{width:380px;height:380px;margin:4px 0 0;flex:none;overflow:visible}
+.captions{width:640px;display:flex;flex-direction:column;gap:10px;margin-top:2px;text-align:center}
+.cap-you{color:var(--u-ink-3);font-size:14px}
+.cap-ag{font:400 21px/1.45 var(--font-display);font-variation-settings:"opsz" 24;color:var(--u-ink)}
+.cap-ag .spoken{color:var(--u-ink)}.cap-ag .unspoken{color:var(--u-ink-3)}
+.controls{margin-top:auto;display:flex;gap:12px;align-items:center}
+.btn{all:unset;box-sizing:border-box;display:inline-flex;gap:8px;align-items:center;height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--u-line-strong);background:var(--u-surface);color:var(--u-ink);font-weight:500;font-size:14px}
+.btn.danger{background:var(--u-danger-soft);border-color:var(--u-danger);color:var(--u-ink)}
+.btn.danger svg{color:var(--u-danger)}
+.btn.ptt{border-style:dashed;color:var(--u-ink-2)}
+.hint{font-size:12px;color:var(--u-ink-3);margin-top:12px;display:flex;gap:16px}
+dl{display:grid;grid-template-columns:1fr auto;gap:10px 12px;font-size:13px}
+dt{color:var(--u-ink-2)}dd{margin:0;text-align:right}
+.card{border:1px solid var(--u-line);border-radius:10px;padding:14px;background:var(--u-surface-2);display:flex;flex-direction:column;gap:12px}
+.card p{color:var(--u-ink-2);font-size:12.5px;line-height:1.5}
+hr{border:0;border-top:1px solid var(--u-line);width:100%}
+.bar{height:6px;border-radius:3px;background:var(--u-surface-3);overflow:hidden}
+.bar i{display:block;height:100%;width:62%;background:var(--u-accent)}
+.btn:focus-visible,.persona:focus-visible{outline:2px solid var(--u-focus);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="var(--u-aura-ring)" stroke-width="1"/><circle cx="12" cy="12" r="6.5" fill="var(--u-accent)"/><ellipse cx="12" cy="12" rx="3.2" ry="1.1" fill="var(--u-aura-void)"/></svg>Church of Zero Memory</div>
+  <nav aria-label="Primary"><a href="#" aria-current="page">Call <kbd>g c</kbd></a><a href="#">Personas</a><a href="#">Voices</a><a href="#">The Vow</a><a href="#">Engines</a></nav>
+  <div class="tools"><span class="chip"><span class="dot"></span>Local · Ollama</span><span>Theme</span><span class="av">AD</span></div>
+</header>
+<main>
+<aside class="l">
+  <div class="eyebrow">Vessels</div>
+  <div role="radiogroup" aria-label="Persona" style="display:flex;flex-direction:column;gap:10px">
+    <button class="persona" role="radio" aria-checked="true"><div class="mini"></div><div><b>Brother Null</b><span>Warm host, unhurried</span></div></button>
+    <button class="persona" role="radio" aria-checked="false" disabled><div class="mini dim"></div><div><b>Sister Lethe</b><span>Calm listener</span></div></button>
+    <button class="persona" role="radio" aria-checked="false" disabled><div class="mini dim"></div><div><b>The Examiner</b><span>Socratic questioner</span></div></button>
+    <button class="persona" role="radio" aria-checked="false" disabled><div class="mini dim"></div><div><b>Night Shift</b><span>Late-night radio host</span></div></button>
+  </div>
+  <p style="color:var(--u-ink-3);font-size:12.5px;margin-top:4px">Switching vessels is locked during a call.</p>
+</aside>
+<section class="stage" aria-label="Call in progress">
+  <div class="status"><span class="chip num"><span class="dot"></span>04:12</span><span class="chip num" title="Time from end of your speech to first audio">Reply 0.84 s</span></div>
+  <h1>Brother Null</h1>
+  <div class="state" role="status">Speaking <span style="color:var(--u-ink-3)">you can interrupt</span></div>
+
+  <svg class="vessel" viewBox="0 0 400 400" role="img" aria-label="Brother Null is speaking">
+    <defs>
+      <filter id="blur" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>
+      <radialGradient id="halo"><stop offset="0" stop-color="var(--u-aura-mid)" stop-opacity=".42"/><stop offset=".55" stop-color="var(--u-aura-mid)" stop-opacity=".12"/><stop offset="1" stop-color="var(--u-aura-mid)" stop-opacity="0"/></radialGradient>
+      <radialGradient id="body" cx=".4" cy=".34" r=".8"><stop offset="0" stop-color="var(--u-aura-core)"/><stop offset=".38" stop-color="var(--u-aura-mid)"/><stop offset="1" stop-color="var(--u-aura-edge)"/></radialGradient>
+      <radialGradient id="mouth" cx=".5" cy=".6" r=".7"><stop offset="0" stop-color="var(--u-aura-void)"/><stop offset="1" stop-color="var(--u-aura-void)"/></radialGradient>
+    </defs>
+    <circle cx="200" cy="200" r="198" fill="url(#halo)"/>
+    <circle cx="200" cy="200" r="186" fill="none" stroke="var(--u-aura-ring)" stroke-width="1" stroke-dasharray="2 9" opacity=".7"/>
+    <circle cx="200" cy="200" r="164" fill="none" stroke="var(--u-aura-ring)" stroke-width="1.25" stroke-dasharray="90 14 40 14" opacity=".75" transform="rotate(-20 200 200)"/>
+    <circle cx="200" cy="200" r="140" fill="none" stroke="var(--u-aura-ring)" stroke-width="2" opacity=".55"/>
+    <circle cx="200" cy="200" r="112" fill="url(#body)"/>
+    <path d="M118 168a92 92 0 0 1 120-52" fill="none" stroke="var(--u-aura-core)" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+    <ellipse cx="200" cy="214" rx="58" ry="28" fill="var(--u-aura-core)" opacity=".35" filter="url(#blur)"/>
+    <ellipse cx="200" cy="214" rx="52" ry="22" fill="url(#mouth)"/>
+    <ellipse cx="200" cy="214" rx="52" ry="22" fill="none" stroke="var(--u-aura-core)" stroke-width="1.5" opacity=".7"/>
+    <circle cx="200" cy="214" r="3" fill="var(--u-aura-mid)" opacity=".9"/>
+    <circle cx="288" cy="120" r="2.5" fill="var(--u-aura-core)" opacity=".8"/><circle cx="116" cy="96" r="2" fill="var(--u-aura-core)" opacity=".6"/><circle cx="318" cy="238" r="1.8" fill="var(--u-aura-core)" opacity=".5"/>
+  </svg>
+
+  <div class="captions" aria-label="Live captions">
+    <div class="cap-you"><span class="eyebrow" style="margin-right:8px">You</span>What should I do with a mind that won't stop rehearsing tomorrow?</div>
+    <div class="cap-ag"><span class="spoken">Set it down for the evening. Tomorrow will be exactly as large as it is,</span> <span class="unspoken">whether you carry it tonight or not. Tell me the one part that keeps returning.</span></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Mute <kbd>M</kbd></button>
+    <button class="btn danger"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Hang up and forget <kbd>Esc</kbd></button>
+    <button class="btn ptt">Hold to talk <kbd>Space</kbd></button>
+  </div>
+  <div class="hint"><span>Captions exist only on this page and vanish when the call ends.</span></div>
+</section>
+<aside class="r">
+  <div class="eyebrow">This call</div>
+  <dl>
+    <dt>Voice</dt><dd>Warm</dd>
+    <dt>Model</dt><dd class="num">llama3.1:8b</dd>
+    <dt>Turns</dt><dd class="num">5</dd>
+    <dt>Held in server RAM</dt><dd class="num">41.2 KB</dd>
+    <dt>Context</dt><dd class="num">612 / 4096 tok</dd>
+  </dl>
+  <div class="bar" role="img" aria-label="Context 15 percent used"><i style="width:15%"></i></div>
+  <hr>
+  <div class="card">
+    <div class="eyebrow">When you hang up</div>
+    <p>Audio buffers and the context window are zeroed. The model's cache is unloaded. You will see a receipt, then it is gone too.</p>
+  </div>
+  <p style="color:var(--u-ink-3);font-size:12.5px;margin-top:auto">Nothing from this call is written to disk or to a log.</p>
+</aside>
+</main>
+</div>
+</body>
+</html>

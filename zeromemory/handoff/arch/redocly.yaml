@@ -1,0 +1,11 @@
+# Lint config for handoff/arch/openapi.yaml:
+#   npx -y @redocly/cli lint --config handoff/arch/redocly.yaml handoff/arch/openapi.yaml
+extends:
+  - recommended
+rules:
+  # The only server IS localhost (local-first app; nginx/ALB origins vary per install).
+  no-server-example.com: off
+  # GET /api/health is public and has no 4xx by design (200 or 503).
+  operation-4xx-response: off
+  # BadRequest/Forbidden are template base components the API emits globally (bad query, CSRF 403); kept unchanged.
+  no-unused-components: off

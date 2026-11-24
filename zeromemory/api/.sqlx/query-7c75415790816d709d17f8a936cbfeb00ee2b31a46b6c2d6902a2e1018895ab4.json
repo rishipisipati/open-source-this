@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.id, v.name, v.kind, v.exaggeration, v.cfg_weight, v.conditioned_by, v.clip_duration_ms,\n                  v.is_fallback, v.created_at,\n                  (SELECT count(*) FROM personas p WHERE p.voice_id = v.id AND p.owner_id = $1) AS \"persona_count!\"\n           FROM voices v\n           WHERE v.id = $2 AND (v.owner_id IS NULL OR v.owner_id = $1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "exaggeration",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 4,
+        "name": "cfg_weight",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 5,
+        "name": "conditioned_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "clip_duration_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "is_fallback",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "persona_count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "7c75415790816d709d17f8a936cbfeb00ee2b31a46b6c2d6902a2e1018895ab4"
+}

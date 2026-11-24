@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE personas SET voice_id = $2, updated_at = now()\n         WHERE voice_id = $1 AND EXISTS (SELECT 1 FROM voices WHERE id = $1 AND owner_id = $3 AND kind = 'cloned')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c5de38e66036a9d9830599c812d50dbeca548f1320d7d921d602f64c686bb080"
+}
