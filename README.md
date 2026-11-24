@@ -16,6 +16,7 @@ What I'm watching for:
 - **Self-critique:** Does it screenshot its own work, catch what's wrong and fix it before calling it done?
 - **Honesty:** Does it say what's rough, what wasn't verified and what's next?
 
+The goal is to see how far I can push my 20$ Claude Pro subscription. 
 ## How each project is made
 
 Each project is built in a single automated run:
