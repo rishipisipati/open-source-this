@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM matches WHERE id = $1 RETURNING video_file",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "video_file",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "ff56ad9372d51ea53e441307cb68eed7abee2fb71a612fcc2994b0ab82e22638"
+}

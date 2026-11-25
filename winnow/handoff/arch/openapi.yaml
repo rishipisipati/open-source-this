@@ -1,0 +1,1910 @@
+# BASE CONTRACT from the starter template. ARCH: copy to openapi.yaml (scripts/init.sh does this),
+# then add domain tags, paths and schemas. Keep the auth paths, security scheme, Problem schema and
+# shared responses unchanged: the API, the Prism mock, the web client and the tests rely on them.
+openapi: 3.1.0
+info:
+  title: Winnow API
+  version: 0.1.0
+  description: |
+    Conventions:
+    - JSON everywhere. Timestamps are RFC3339 UTC. Money is integer minor units (`*_cents`).
+    - Errors are `application/problem+json` (RFC 9457) with an optional `errors` map
+      (field -> messages) on 422.
+    - Every non-GET request must carry an `Origin` header matching the app origin (CSRF).
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8080
+    description: Local docker compose
+security:
+  - session: []
+tags:
+  - name: auth
+    description: Sign-in and session.
+  - name: matter
+    description: Active matter, ingest summary, reindex, jobs, audit log.
+  - name: search
+    description: Full-text search, facets, saved searches.
+  - name: review
+    description: Batches, queues, documents, coding, thread / near-dup / why panes.
+  - name: privilege
+    description: Privilege suggestions, confirmed set, privilege log.
+  - name: productions
+    description: Production preview, build, download.
+  - name: model
+    description: Relevance model, elusion validation, demo reviewer.
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password; sets the session cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: admin@example.com
+              password: correct-horse-battery
+      responses:
+        '200':
+          description: Signed in. Sets the HttpOnly session cookie (SameSite=Lax, Secure outside localhost).
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Delete the server-side session and clear the cookie.
+      responses:
+        '204':
+          description: Signed out.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current user (used on app load to decide sign-in vs app).
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ---------------------------------------------------------------- matter
+  /api/matter:
+    get:
+      tags: [matter]
+      operationId: getMatter
+      summary: The active matter (the UI assumes one; the server picks the lowest id unless WINNOW_ACTIVE_MATTER is set).
+      responses:
+        '200':
+          description: Active matter.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Matter' }
+              example:
+                id: 1
+                name: Harrow Bay Freight v. Coldwater Logistics
+                corpus_kind: generated
+                created_at: '2026-11-20T09:00:00Z'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/matter/summary:
+    get:
+      tags: [matter]
+      operationId: getMatterSummary
+      summary: Ingest summary (counts, dedupe savings, per-custodian table, index state). Two aggregate queries.
+      responses:
+        '200':
+          description: Summary.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatterSummary' }
+              example:
+                matter_id: 1
+                messages: 20000
+                attachments: 4310
+                families: 20000
+                threads: 3122
+                inclusive_messages: 4890
+                total_copies: 24310
+                unique_documents: 19030
+                exact_dup_copies: 5280
+                exact_dup_savings_pct: 21.7
+                near_dup_groups: 812
+                near_dup_members: 2604
+                privilege_suggested: 37
+                privilege_confirmed: 112
+                coded: 1840
+                custodians:
+                  - { id: 3, name: Dana Whitlock, email: d.whitlock@coldwater.example, messages: 1204, attachments: 210, unique_documents: 980 }
+                  - { id: 4, name: Marcus Ilves, email: m.ilves@coldwater.example, messages: 877, attachments: 133, unique_documents: 702 }
+                index:
+                  schema_version: 3
+                  built_at: '2026-11-25T08:14:02Z'
+                  doc_count: 19030
+                  stale: false
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/matter/reindex:
+    post:
+      tags: [matter]
+      operationId: reindexMatter
+      summary: Rebuild the Tantivy index from Postgres as a background job (admin only). 409 if one is running.
+      responses:
+        '202':
+          description: Job started.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+              example: { id: 41, kind: reindex, status: running, progress_done: 0, progress_total: 19030, message: null, error: null, created_at: '2026-11-25T10:00:00Z', started_at: '2026-11-25T10:00:00Z', finished_at: null, result_id: null }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/jobs/{jobId}:
+    get:
+      tags: [matter]
+      operationId: getJob
+      summary: Progress of a background job (ingest, reindex, train, production, auto_review). Poll every 500 ms.
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' }, example: 41 }
+      responses:
+        '200':
+          description: Job.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+              example: { id: 41, kind: production, status: running, progress_done: 1240, progress_total: 4211, message: null, error: null, created_at: '2026-11-25T10:00:00Z', started_at: '2026-11-25T10:00:01Z', finished_at: null, result_id: 2 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/audit:
+    get:
+      tags: [matter]
+      operationId: listAudit
+      summary: Audit log, newest first, keyset paginated by id.
+      parameters:
+        - { name: user_id, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: action, in: query, schema: { $ref: '#/components/schemas/AuditAction' } }
+        - { name: since, in: query, schema: { $ref: '#/components/schemas/Timestamp' } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Page of audit entries.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditPage' }
+              example:
+                items:
+                  - { id: 9012, at: '2026-11-25T09:41:12Z', user: { id: 2, name: Priya Castellan }, actor: user, action: code, target_kind: document, target_id: 4812, detail: { responsive: true, privileged: null, hot: false, family: 3 } }
+                  - { id: 9011, at: '2026-11-25T09:40:55Z', user: null, actor: demo-reviewer, action: auto_review, target_kind: job, target_id: 40, detail: { count: 200, error_rate: 0.05 } }
+                next_cursor: 'aWQ6OTAxMQ'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  # ---------------------------------------------------------------- search
+  /api/search:
+    post:
+      tags: [search]
+      operationId: search
+      summary: Full-text search with boolean/phrase/field syntax, filters, facets and highlight offsets. One Tantivy search + at most 2 SQL queries.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SearchRequest' }
+            example:
+              q: '"penalty clause" AND (delay OR late) from:coldwater.example'
+              filters: { custodian_ids: [3], date_from: '2025-03-01', date_to: '2025-09-30', has_attachment: null, coding_status: [uncoded], tags: [] }
+              collapse_duplicates: true
+              inclusive_only: false
+              sort: relevance
+              limit: 50
+      responses:
+        '200':
+          description: Results.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResponse' }
+              example:
+                total: 1284
+                took_ms: 38
+                next_cursor: 'b2Zmc2V0OjUw'
+                hits:
+                  - doc_id: 4812
+                    kind: message
+                    subject: 'RE: Q2 shipment delays and the penalty clause'
+                    from: { name: Dana Whitlock, addr: d.whitlock@coldwater.example }
+                    to: [{ name: Marcus Ilves, addr: m.ilves@coldwater.example }]
+                    date: '2025-05-14T16:02:11Z'
+                    custodians: [Dana Whitlock, Marcus Ilves]
+                    snippet:
+                      text: '...we cannot invoke the penalty clause until the third late delivery is confirmed by Harrow Bay...'
+                      highlights: [{ start: 26, end: 40 }, { start: 66, end: 70 }]
+                    family_count: 3
+                    thread_count: 12
+                    dup_count: 4
+                    is_inclusive: true
+                    codes: { status: uncoded, responsive: null, privileged: null, hot: false, tags: [] }
+                    score: 0.82
+                    relevance: 11.4
+                facets:
+                  custodian: [{ value: '3', label: Dana Whitlock, count: 402 }, { value: '4', label: Marcus Ilves, count: 311 }]
+                  month: [{ value: '2025-04', label: Apr 2025, count: 188 }, { value: '2025-05', label: May 2025, count: 240 }]
+                  has_attachment: [{ value: 'true', label: Has attachment, count: 207 }, { value: 'false', label: No attachment, count: 1077 }]
+                  coding_status: [{ value: uncoded, label: Uncoded, count: 1100 }, { value: responsive, label: Responsive, count: 160 }, { value: not_responsive, label: Not responsive, count: 24 }]
+                  tags: [{ value: penalty, label: penalty, count: 41 }]
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/saved-searches:
+    get:
+      tags: [search]
+      operationId: listSavedSearches
+      summary: Saved searches of the active matter, by name.
+      responses:
+        '200':
+          description: Saved searches.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SavedSearch' } }
+              example:
+                - { id: 1, name: Penalty clause, q: '"penalty clause"', filters: { coding_status: [] }, collapse_duplicates: true, inclusive_only: false, created_at: '2026-11-20T09:10:00Z', created_by: { id: 1, name: Demo Admin } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [search]
+      operationId: createSavedSearch
+      summary: Save the current query + filters under a name (409 if the name exists).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SavedSearchCreate' }
+            example: { name: Disputed invoices, q: 'invoice AND (dispute OR disputed)', filters: {}, collapse_duplicates: true, inclusive_only: false }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedSearch' }
+              example: { id: 4, name: Disputed invoices, q: 'invoice AND (dispute OR disputed)', filters: {}, collapse_duplicates: true, inclusive_only: false, created_at: '2026-11-25T09:00:00Z', created_by: { id: 2, name: Priya Castellan } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/saved-searches/{id}:
+    delete:
+      tags: [search]
+      operationId: deleteSavedSearch
+      summary: Delete a saved search (batches and productions made from it keep their documents).
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- review
+  /api/batches:
+    get:
+      tags: [review]
+      operationId: listBatches
+      summary: Review batches of the active matter, newest first, with progress.
+      responses:
+        '200':
+          description: Batches.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Batch' } }
+              example:
+                - { id: 7, name: Penalty clause, kind: search, item_count: 412, coded_count: 188, saved_search_id: 1, created_at: '2026-11-21T11:00:00Z', created_by: { id: 1, name: Demo Admin } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [review]
+      operationId: createBatch
+      summary: Create a batch from a saved search, an ad-hoc search, or explicit document ids (primaries only, max 20000).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BatchCreate' }
+            example: { name: Penalty clause, saved_search_id: 1 }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Batch' }
+              example: { id: 8, name: Penalty clause, kind: search, item_count: 412, coded_count: 0, saved_search_id: 1, created_at: '2026-11-25T09:00:00Z', created_by: { id: 2, name: Priya Castellan } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/batches/{id}/queue:
+    get:
+      tags: [review]
+      operationId: getBatchQueue
+      summary: Queue rows of a batch in batch order (keyset on position).
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Page of queue rows.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QueuePage' }
+              example:
+                source: { kind: batch, batch_id: 7, name: Penalty clause }
+                coded: 188
+                total: 412
+                items:
+                  - { position: 188, doc_id: 4812, kind: message, subject: 'RE: Q2 shipment delays and the penalty clause', from: { name: Dana Whitlock, addr: d.whitlock@coldwater.example }, date: '2025-05-14T16:02:11Z', codes: { status: uncoded, responsive: null, privileged: null, hot: false, tags: [] }, score: 0.82 }
+                  - { position: 189, doc_id: 4815, kind: message, subject: 'FW: revised delivery schedule', from: { name: Marcus Ilves, addr: m.ilves@coldwater.example }, date: '2025-05-15T08:30:00Z', codes: { status: uncoded, responsive: null, privileged: null, hot: false, tags: [] }, score: 0.64 }
+                next_cursor: 'cG9zOjE4OQ'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/queue/prioritized:
+    get:
+      tags: [review]
+      operationId: getPrioritizedQueue
+      summary: Uncoded primary documents by current model score, highest first (falls back to date order when untrained).
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Page of queue rows.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QueuePage' }
+              example:
+                source: { kind: prioritized, batch_id: null, name: Prioritized }
+                coded: 1840
+                total: 19030
+                items:
+                  - { position: 0, doc_id: 10233, kind: message, subject: 'Invoice 4471 dispute - late penalties', from: { name: Ines Laramie, addr: i.laramie@harrowbay.example }, date: '2025-06-02T10:00:00Z', codes: { status: uncoded, responsive: null, privileged: null, hot: false, tags: [] }, score: 0.97 }
+                next_cursor: 'c2NvcmU6MC45NzoxMDIzMw'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/queue/next:
+    get:
+      tags: [review]
+      operationId: getQueueNext
+      summary: >-
+        Next queue row after `after_doc_id` plus its full document in one round trip (< 100 ms budget:
+        3 indexed SQL queries, no Tantivy unless `q` is given). Omit `batch_id` for the prioritized queue.
+        `item` and `document` are null when the queue is exhausted.
+      parameters:
+        - { name: batch_id, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: after_doc_id, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: direction, in: query, schema: { type: string, enum: [next, prev], default: next } }
+        - { name: uncoded_only, in: query, schema: { type: boolean, default: false } }
+        - { $ref: '#/components/parameters/HighlightQuery' }
+      responses:
+        '200':
+          description: Next row and document.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QueueNext' }
+              examples: { QueueNext4812: { $ref: '#/components/examples/QueueNext4812' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/documents/{id}:
+    get:
+      tags: [review]
+      operationId: getDocument
+      summary: Full document for the review pane (headers, body, family, holders, codes, highlight offsets for `q`).
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+        - { $ref: '#/components/parameters/HighlightQuery' }
+      responses:
+        '200':
+          description: Document.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Document' }
+              examples: { Document4812: { $ref: '#/components/examples/Document4812' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/documents/{id}/codes:
+    put:
+      tags: [review]
+      operationId: putCodes
+      summary: >-
+        Code one document, or its whole family with apply_to_family. Optimistic concurrency via `version`
+        (current version of the target; 0 when uncoded); 409 if stale. Writes codes + code_events + audit in one
+        transaction. Coding a sampled document of an open validation also records its validation item.
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CodeWrite' }
+            example: { responsive: true, privileged: null, hot: false, note: 'Discusses penalty clause trigger', tags: [penalty], apply_to_family: true, version: 0, batch_id: 7 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodeResult' }
+              example:
+                document_id: 4812
+                codes: { status: responsive, responsive: true, privileged: null, hot: false, note: 'Discusses penalty clause trigger', tags: [penalty], coded_by: { id: 2, name: Priya Castellan }, coded_by_demo: false, coded_at: '2026-11-25T09:41:12Z', version: 1 }
+                family_applied: [4813, 4814]
+                retrain_job_id: null
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/documents/{id}/thread:
+    get:
+      tags: [review]
+      operationId: getThread
+      summary: Thread tree (pre-order) with inclusive markers and how each message was linked.
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '200':
+          description: Thread.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Thread' }
+              example:
+                thread_id: 311
+                linked_by: headers
+                message_count: 3
+                inclusive_count: 1
+                nodes:
+                  - { doc_id: 4790, parent_id: null, depth: 0, date: '2025-05-12T09:00:00Z', from: { name: Ines Laramie, addr: i.laramie@harrowbay.example }, subject: Q2 shipment delays, reason: root, inclusive: false, inclusive_reason: null, codes: { status: responsive, responsive: true, privileged: null, hot: false, tags: [] } }
+                  - { doc_id: 4801, parent_id: 4790, depth: 1, date: '2025-05-13T11:20:00Z', from: { name: Marcus Ilves, addr: m.ilves@coldwater.example }, subject: 'RE: Q2 shipment delays', reason: in_reply_to, inclusive: false, inclusive_reason: null, codes: { status: uncoded, responsive: null, privileged: null, hot: false, tags: [] } }
+                  - { doc_id: 4812, parent_id: 4801, depth: 2, date: '2025-05-14T16:02:11Z', from: { name: Dana Whitlock, addr: d.whitlock@coldwater.example }, subject: 'RE: Q2 shipment delays and the penalty clause', reason: in_reply_to, inclusive: true, inclusive_reason: 'Quotes all 2 earlier messages', codes: { status: uncoded, responsive: null, privileged: null, hot: false, tags: [] } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/documents/{id}/near-dups:
+    get:
+      tags: [review]
+      operationId: getNearDups
+      summary: Near-duplicate group of the document (members by score). Empty members when not in a group.
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '200':
+          description: Near-dup group.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NearDups' }
+              example:
+                group_id: 77
+                pivot_id: 5120
+                threshold: 0.8
+                members:
+                  - { doc_id: 5120, is_pivot: true, jaccard: 1.0, subject: Delivery schedule memo v3, date: '2025-04-03T08:00:00Z', codes: { status: responsive, responsive: true, privileged: null, hot: false, tags: [] } }
+                  - { doc_id: 4812, is_pivot: false, jaccard: 0.86, subject: Delivery schedule memo v2, date: '2025-04-01T08:00:00Z', codes: { status: uncoded, responsive: null, privileged: null, hot: false, tags: [] } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/documents/{id}/diff:
+    get:
+      tags: [review]
+      operationId: getDiff
+      summary: Server-computed word-level diff of this document against another (default the group pivot).
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+        - { name: against, in: query, description: Other document id; defaults to the near-dup pivot., schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Diff ops. eq+ins concatenated = this document's words; eq+del = the other document's words.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Diff' }
+              example:
+                doc_id: 4812
+                against_id: 5120
+                jaccard: 0.86
+                shingles_shared: 412
+                shingles_total: 479
+                ops:
+                  - { op: eq, text: 'Deliveries to the Harrow Bay depot will resume ' }
+                  - { op: del, text: 'on 14 April' }
+                  - { op: ins, text: 'on 21 April' }
+                  - { op: eq, text: ' subject to the revised penalty schedule.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/documents/{id}/why:
+    get:
+      tags: [review]
+      operationId: getWhy
+      summary: The inputs behind every grouping and flag of this document (thread, duplicates, near-dup, privilege, ranking).
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '200':
+          description: Why data.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Why' }
+              examples: { Why4812: { $ref: '#/components/examples/Why4812' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- privilege
+  /api/privilege/documents:
+    get:
+      tags: [privilege]
+      operationId: listPrivilegeDocuments
+      summary: >-
+        `status=suggested`: documents with rule hits not yet coded privileged or explicitly cleared;
+        `status=confirmed`: documents coded privileged. Keyset by doc id.
+      parameters:
+        - { name: status, in: query, required: true, schema: { type: string, enum: [suggested, confirmed] } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Page.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrivilegeDocPage' }
+              example:
+                total: 37
+                items:
+                  - { doc_id: 6020, date: '2025-07-09T14:12:00Z', from: { name: Jonah Okafor, addr: j.okafor@pellmaw-law.example }, subject: 'Privileged & Confidential: notice of default', rules: [counsel_domain, phrase], codes: { status: uncoded, responsive: null, privileged: null, hot: false, tags: [] } }
+                next_cursor: null
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/privilege/log:
+    get:
+      tags: [privilege]
+      operationId: getPrivilegeLog
+      summary: Privilege log lines (one per withheld document), by date. `format=csv` returns the export file.
+      parameters:
+        - { name: format, in: query, schema: { type: string, enum: [json, csv], default: json } }
+      responses:
+        '200':
+          description: Log lines, or CSV (date,author,recipients,basis,description,doc_id).
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PrivilegeLogLine' } }
+              example:
+                - { document_id: 6020, date: '2025-07-09T14:12:00Z', author: 'Jonah Okafor <j.okafor@pellmaw-law.example>', recipients: ['Dana Whitlock <d.whitlock@coldwater.example>'], subject: 'Privileged & Confidential: notice of default', basis: attorney_client, description: Email from outside counsel providing legal advice on contract default., version: 2, updated_at: '2026-11-24T15:00:00Z' }
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [privilege]
+      operationId: createPrivilegeLogLine
+      summary: Add a log line for a privileged document (also auto-created when a document is coded privileged). 409 if one exists.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PrivilegeLogCreate' }
+            example: { document_id: 6020, basis: attorney_client, description: Email from outside counsel providing legal advice on contract default. }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrivilegeLogLine' }
+              example: { document_id: 6020, date: '2025-07-09T14:12:00Z', author: 'Jonah Okafor <j.okafor@pellmaw-law.example>', recipients: ['Dana Whitlock <d.whitlock@coldwater.example>'], subject: 'Privileged & Confidential: notice of default', basis: attorney_client, description: Email from outside counsel providing legal advice on contract default., version: 1, updated_at: '2026-11-25T09:00:00Z' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/privilege/log/{docId}:
+    patch:
+      tags: [privilege]
+      operationId: updatePrivilegeLogLine
+      summary: Edit basis and/or description (date, author, recipients come from the document). 409 on stale version.
+      parameters:
+        - { $ref: '#/components/parameters/DocIdPath' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PrivilegeLogUpdate' }
+            example: { description: Draft response to notice of default prepared at counsel's request., version: 2 }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrivilegeLogLine' }
+              example: { document_id: 6020, date: '2025-07-09T14:12:00Z', author: 'Jonah Okafor <j.okafor@pellmaw-law.example>', recipients: ['Dana Whitlock <d.whitlock@coldwater.example>'], subject: 'Privileged & Confidential: notice of default', basis: work_product, description: Draft response to notice of default prepared at counsel's request., version: 3, updated_at: '2026-11-25T09:05:00Z' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [privilege]
+      operationId: deletePrivilegeLogLine
+      summary: Remove a log line (the document's privilege code is unchanged).
+      parameters:
+        - { $ref: '#/components/parameters/DocIdPath' }
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- productions
+  /api/productions:
+    get:
+      tags: [productions]
+      operationId: listProductions
+      summary: Productions, newest first (status, Bates range, size).
+      responses:
+        '200':
+          description: Productions.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Production' } }
+              examples: { Production1: { $ref: '#/components/examples/Production1List' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [productions]
+      operationId: createProduction
+      summary: Freeze the preview and start the build job. 409 if the Bates range overlaps an existing production or a build is running.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductionCreate' }
+            example: { name: First production, source: { kind: saved_search, saved_search_id: 1 }, bates_prefix: WIN, start_number: 1 }
+      responses:
+        '202':
+          description: Build started.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductionStarted' }
+              example:
+                production: { id: 2, name: First production, status: building, source: { kind: saved_search, saved_search_id: 1, tag: null }, bates_prefix: WIN, start_number: 1, bates_begin: WIN000001, bates_end: WIN004211, doc_count: 4211, zip_bytes: null, job_id: 42, created_at: '2026-11-25T10:00:00Z', built_at: null }
+                job: { id: 42, kind: production, status: running, progress_done: 0, progress_total: 4211, message: null, error: null, created_at: '2026-11-25T10:00:00Z', started_at: '2026-11-25T10:00:00Z', finished_at: null, result_id: 2 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/productions/preview:
+    post:
+      tags: [productions]
+      operationId: previewProduction
+      summary: Counts with the arithmetic shown (responsive − privileged + family − duplicates) and the Bates range.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductionPreviewRequest' }
+            example: { source: { kind: saved_search, saved_search_id: 1 }, bates_prefix: WIN, start_number: 1 }
+      responses:
+        '200':
+          description: Preview.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductionPreview' }
+              example:
+                responsive_in_source: 4380
+                privileged_removed: 212
+                family_added: 318
+                duplicates_removed: 275
+                to_produce: 4211
+                bates_begin: WIN000001
+                bates_end: WIN004211
+                lines:
+                  - { op: '', label: Responsive in source, value: 4380, explanation: Documents in the source coded responsive. }
+                  - { op: '−', label: Privileged, value: 212, explanation: Withheld; they go to the privilege log. }
+                  - { op: '+', label: Family members, value: 318, explanation: Attachments and parents of produced documents. }
+                  - { op: '−', label: Duplicates, value: 275, explanation: Exact copies collapse to one produced document. }
+                  - { op: '=', label: Documents to produce, value: 4211, explanation: One Bates number per document. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/productions/{id}/download:
+    get:
+      tags: [productions]
+      operationId: downloadProduction
+      summary: Zip of a complete production (one text file per Bates number, loadfile.csv, privilege_log.csv). 409 while building.
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '200':
+          description: Zip stream (Content-Disposition attachment; filename "<prefix>_<begin>-<end>.zip").
+          content:
+            application/zip:
+              schema: { type: string, contentMediaType: application/zip }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------------------------------------------------------- model + validation
+  /api/model:
+    get:
+      tags: [model]
+      operationId: getModel
+      summary: Relevance model card (status, training counts, histogram, top terms, running job).
+      responses:
+        '200':
+          description: Model card.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModelCard' }
+              example:
+                status: ready
+                min_codes: 50
+                codes_total: 1840
+                codes_since_train: 12
+                run: { id: 9, trained_on: 1828, positives: 402, negatives: 1426, created_at: '2026-11-25T09:30:00Z', feature_dims: 262144 }
+                histogram: [{ lo: 0.0, hi: 0.05, count: 9120 }, { lo: 0.05, hi: 0.1, count: 3010 }, { lo: 0.95, hi: 1.0, count: 388 }]
+                top_positive: [{ term: penalty clause, weight: 2.41 }, { term: late delivery, weight: 1.97 }]
+                top_negative: [{ term: lunch, weight: -1.62 }, { term: password reset, weight: -1.4 }]
+                job: null
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/model/train:
+    post:
+      tags: [model]
+      operationId: trainModel
+      summary: Retrain now as a background job. 422 if fewer than 50 codes or no positive/negative; 409 if training.
+      responses:
+        '202':
+          description: Job started.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+              example: { id: 43, kind: train, status: running, progress_done: 0, progress_total: 19030, message: null, error: null, created_at: '2026-11-25T10:00:00Z', started_at: '2026-11-25T10:00:00Z', finished_at: null, result_id: null }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/validations:
+    get:
+      tags: [model]
+      operationId: listValidations
+      summary: Elusion tests, newest first.
+      responses:
+        '200':
+          description: Validations.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Validation' } }
+              examples: { Validation3: { $ref: '#/components/examples/Validation3List' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [model]
+      operationId: createValidation
+      summary: >-
+        Start an elusion test: freeze the null set (uncoded primaries with score < cutoff, default 0.5), draw a
+        seeded simple random sample, create a validation batch. 422 if untrained or sample_size > null set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ValidationCreate' }
+            example: { sample_size: 385 }
+      responses:
+        '201':
+          description: Created (status sampling).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Validation' }
+              example: { id: 4, status: sampling, model_run_id: 9, cutoff: 0.5, batch_id: 12, null_set_size: 15204, sample_size: 385, recorded: 0, hits: 0, produced_responsive: 2190, result: null, actual_recall: null, created_at: '2026-11-25T10:00:00Z', completed_at: null }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/validations/{id}:
+    get:
+      tags: [model]
+      operationId: getValidation
+      summary: One elusion test with progress; `result` (full arithmetic) once every sample item is recorded.
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '200':
+          description: Validation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Validation' }
+              examples: { Validation3: { $ref: '#/components/examples/Validation3' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/validations/{id}/items/{docId}:
+    put:
+      tags: [model]
+      operationId: recordValidationItem
+      summary: Record the reviewer's responsive judgement for one sampled document (re-recordable until complete; 409 after).
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+        - { $ref: '#/components/parameters/DocIdPath' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ValidationItemRecord' }
+            example: { responsive: false }
+      responses:
+        '200':
+          description: Recorded; returns the updated validation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Validation' }
+              example: { id: 4, status: sampling, model_run_id: 9, cutoff: 0.5, batch_id: 12, null_set_size: 15204, sample_size: 385, recorded: 1, hits: 0, produced_responsive: 2190, result: null, actual_recall: null, created_at: '2026-11-25T10:00:00Z', completed_at: null }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/demo/auto-review:
+    post:
+      tags: [model]
+      operationId: demoAutoReview
+      summary: >-
+        Demo reviewer: code the next `count` queue documents from corpus_truth, flipping each label with
+        probability `error_rate`. Generated corpus only (409 otherwise). Audit actor `demo-reviewer`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AutoReviewRequest' }
+            example: { count: 200, error_rate: 0.05, batch_id: null }
+      responses:
+        '202':
+          description: Job started.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+              example: { id: 44, kind: auto_review, status: running, progress_done: 0, progress_total: 200, message: null, error: null, created_at: '2026-11-25T10:00:00Z', started_at: '2026-11-25T10:00:00Z', finished_at: null, result_id: null }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: winnow_session
+      description: Opaque server-side session token; HttpOnly, SameSite=Lax, sliding 12 h expiry (7 days absolute).
+
+  parameters:
+    IdPath:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+      example: 4812
+    DocIdPath:
+      name: docId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+      example: 6020
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque keyset cursor from a previous page's `next_cursor`. Omit for the first page.
+      schema: { type: string, maxLength: 200 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    HighlightQuery:
+      name: q
+      in: query
+      description: Search query whose terms are returned as highlight offsets in the body.
+      schema: { type: string, maxLength: 2000 }
+
+  examples:
+    Document4812:
+      value: &doc4812
+        id: 4812
+        kind: message
+        headers:
+          from: { name: Dana Whitlock, addr: d.whitlock@coldwater.example }
+          to: [{ name: Marcus Ilves, addr: m.ilves@coldwater.example }]
+          cc: [{ name: Ines Laramie, addr: i.laramie@harrowbay.example }]
+          bcc: []
+          date: '2025-05-14T16:02:11Z'
+          subject: 'RE: Q2 shipment delays and the penalty clause'
+          message_id: '<20250514160211.4812@mail.coldwater.example>'
+          in_reply_to: '<20250513112000.4801@mail.coldwater.example>'
+        custodian: { id: 3, name: Dana Whitlock, email: d.whitlock@coldwater.example }
+        also_held_by:
+          - { custodian_id: 4, name: Marcus Ilves, email: m.ilves@coldwater.example, document_id: 4870 }
+        sha256: 3f9c2b7d41e8a0c6b5d9f1e2a3c4b5d6e7f8091a2b3c4d5e6f708192a3b4c5a1
+        body_text: "Marcus,\n\nWe cannot invoke the penalty clause until the third late delivery is confirmed by Harrow Bay. Please hold the invoice.\n\nDana\n\n> On 13 May 2025, Marcus Ilves wrote:\n> Should we apply the penalty now?"
+        highlights: [{ start: 31, end: 45 }, { start: 71, end: 75 }]
+        extraction_note: null
+        filename: null
+        family:
+          family_id: 4812
+          parent_id: null
+          members:
+            - { doc_id: 4812, kind: message, filename: null, extraction_note: null, size_bytes: 2210 }
+            - { doc_id: 4813, kind: attachment, filename: delivery_log_q2.csv, extraction_note: null, size_bytes: 5120 }
+            - { doc_id: 4814, kind: attachment, filename: contract_v3.docx, extraction_note: 'Stored as extracted text; binary extraction is out of scope.', size_bytes: 18200 }
+        thread_id: 311
+        is_inclusive: true
+        near_dup_group_id: 77
+        dup_copy_count: 2
+        privilege_hit_count: 0
+        score: 0.82
+        codes: { status: uncoded, responsive: null, privileged: null, hot: false, note: '', tags: [], coded_by: null, coded_by_demo: false, coded_at: null, version: 0 }
+        produced_in: []
+    QueueNext4812:
+      value:
+        coded: 188
+        total: 412
+        item: { position: 188, doc_id: 4812, kind: message, subject: 'RE: Q2 shipment delays and the penalty clause', from: { name: Dana Whitlock, addr: d.whitlock@coldwater.example }, date: '2025-05-14T16:02:11Z', codes: { status: uncoded, responsive: null, privileged: null, hot: false, tags: [] }, score: 0.82 }
+        document: *doc4812
+    Why4812:
+      value:
+        doc_id: 4812
+        thread:
+          thread_id: 311
+          linked_by: headers
+          reason: in_reply_to
+          parent_id: 4801
+          explanation: 'In-Reply-To <20250513112000.4801@mail.coldwater.example> matches message 4801.'
+          inclusive: true
+          inclusive_reason: 'Quotes all 2 earlier messages'
+        duplicates:
+          copy_count: 2
+          sha256: 3f9c2b7d41e8a0c6b5d9f1e2a3c4b5d6e7f8091a2b3c4d5e6f708192a3b4c5a1
+          custodians: [Dana Whitlock, Marcus Ilves]
+        near_dup: { group_id: 77, pivot_id: 5120, jaccard: 0.86, shingles_shared: 412, shingles_total: 479, threshold: 0.8 }
+        privilege_hits:
+          - { rule: counsel_address, rule_detail: j.okafor@pellmaw-law.example, field: cc, matched: j.okafor@pellmaw-law.example, line: null, start: null, end: null }
+          - { rule: phrase, rule_detail: privileged & confidential, field: body, matched: Privileged & Confidential, line: 3, start: 88, end: 113 }
+        ranking:
+          score: 0.82
+          model_run_id: 9
+          trained_at: '2026-11-25T09:30:00Z'
+          terms:
+            - { term: penalty clause, weight: 0.41 }
+            - { term: late delivery, weight: 0.33 }
+            - { term: invoice, weight: 0.12 }
+            - { term: lunch, weight: -0.05 }
+    Production1:
+      value: &prod1 { id: 1, name: Initial production, status: complete, source: { kind: tag, saved_search_id: null, tag: produce-1 }, bates_prefix: WIN, start_number: 1, bates_begin: WIN000001, bates_end: WIN000318, doc_count: 318, zip_bytes: 1830211, job_id: 30, created_at: '2026-11-22T14:00:00Z', built_at: '2026-11-22T14:02:00Z' }
+    Validation3:
+      value: &val3
+        id: 3
+        status: complete
+        model_run_id: 9
+        cutoff: 0.5
+        batch_id: 11
+        null_set_size: 15204
+        sample_size: 385
+        recorded: 385
+        hits: 7
+        produced_responsive: 2190
+        result:
+          z: 1.96
+          elusion_rate: 0.018182
+          ci_low: 0.008834
+          ci_high: 0.03705
+          est_missed: 276
+          est_missed_low: 134
+          est_missed_high: 563
+          recall_point: 0.888
+          recall_low: 0.7954
+          recall_high: 0.9422
+          formula: 'Wilson 95%: (p + z²/2n ± z√(p(1−p)/n + z²/4n²)) / (1 + z²/n)'
+        actual_recall: { value: 0.913, label: demo corpus only }
+        created_at: '2026-11-24T10:00:00Z'
+        completed_at: '2026-11-24T16:30:00Z'
+    Validation3List:
+      value: [*val3]
+    Production1List:
+      value: [*prod1]
+
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, bad query string).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: No valid session, or bad credentials on login.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/unauthorized
+            title: Not signed in
+            status: 401
+            detail: Email or password is incorrect.
+    Forbidden:
+      description: Not allowed (includes the CSRF Origin rejection).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/not-found
+            title: Not found
+            status: 404
+            detail: Thing 9999 does not exist.
+    Conflict:
+      description: State conflict (stale version, duplicate, invalid transition).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: Request is well-formed JSON but fails validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/validation
+            title: Validation failed
+            status: 422
+            detail: One or more fields are invalid.
+            errors:
+              email:
+                - Enter a valid email address.
+    TooManyRequests:
+      description: Too many sign-in attempts.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/rate-limited
+            title: Too many attempts
+            status: 429
+            detail: Try again in 60 seconds.
+
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC3339 UTC.
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: object
+          description: Field path -> human-readable messages (422 only).
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+    User:
+      type: object
+      required: [id, email, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+    UserRef:
+      type: [object, 'null']
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+    Address:
+      type: object
+      required: [name, addr]
+      properties:
+        name: { type: [string, 'null'] }
+        addr: { type: string }
+    NullableTimestamp:
+      type: [string, 'null']
+      format: date-time
+    Cursor:
+      type: [string, 'null']
+      description: Pass as `cursor` to get the next page; null on the last page.
+    Highlight:
+      type: object
+      description: Half-open range [start, end) in UTF-16 code units of the text it belongs to (slice directly in JS).
+      required: [start, end]
+      properties:
+        start: { type: integer, minimum: 0 }
+        end: { type: integer, minimum: 0 }
+    WeightedTerm:
+      type: object
+      required: [term, weight]
+      properties:
+        term: { type: string }
+        weight: { type: number, description: Signed contribution (positive pushes toward responsive). }
+    Privileged:
+      type: [string, 'null']
+      enum: [attorney_client, work_product, null]
+      description: null = not privileged.
+    CodingStatus:
+      type: string
+      enum: [uncoded, responsive, not_responsive]
+    CodeSummary:
+      type: object
+      required: [status, responsive, privileged, hot, tags]
+      properties:
+        status: { $ref: '#/components/schemas/CodingStatus' }
+        responsive: { type: [boolean, 'null'] }
+        privileged: { $ref: '#/components/schemas/Privileged' }
+        hot: { type: boolean }
+        tags: { type: array, items: { type: string } }
+    Codes:
+      allOf:
+        - $ref: '#/components/schemas/CodeSummary'
+        - type: object
+          required: [note, coded_by, coded_by_demo, coded_at, version]
+          properties:
+            note: { type: string, maxLength: 1000 }
+            coded_by: { $ref: '#/components/schemas/UserRef' }
+            coded_by_demo: { type: boolean, description: Coded by the Demo reviewer. }
+            coded_at: { $ref: '#/components/schemas/NullableTimestamp' }
+            version: { type: integer, minimum: 0, description: 0 = never coded. }
+    Job:
+      type: object
+      required: [id, kind, status, progress_done, progress_total, message, error, created_at, started_at, finished_at, result_id]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        kind: { type: string, enum: [ingest, reindex, train, production, auto_review] }
+        status: { type: string, enum: [queued, running, succeeded, failed] }
+        progress_done: { type: integer, minimum: 0 }
+        progress_total: { type: integer, minimum: 0 }
+        message: { type: [string, 'null'] }
+        error: { type: [string, 'null'] }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        started_at: { $ref: '#/components/schemas/NullableTimestamp' }
+        finished_at: { $ref: '#/components/schemas/NullableTimestamp' }
+        result_id: { type: [integer, 'null'], description: 'production id (production) or model run id (train) when known.' }
+    Matter:
+      type: object
+      required: [id, name, corpus_kind, created_at]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        corpus_kind: { type: string, enum: [generated, imported], description: generated enables demo reviewer and actual recall. }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+    CustodianCount:
+      type: object
+      required: [id, name, email, messages, attachments, unique_documents]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        email: { type: string }
+        messages: { type: integer }
+        attachments: { type: integer }
+        unique_documents: { type: integer, description: Copies held by this custodian that are the reviewable primary. }
+    MatterSummary:
+      type: object
+      required: [matter_id, messages, attachments, families, threads, inclusive_messages, total_copies, unique_documents, exact_dup_copies, exact_dup_savings_pct, near_dup_groups, near_dup_members, privilege_suggested, privilege_confirmed, coded, custodians, index]
+      properties:
+        matter_id: { $ref: '#/components/schemas/Id' }
+        messages: { type: integer }
+        attachments: { type: integer }
+        families: { type: integer }
+        threads: { type: integer }
+        inclusive_messages: { type: integer }
+        total_copies: { type: integer, description: All ingested documents incl. duplicate copies. }
+        unique_documents: { type: integer, description: Reviewable primaries. }
+        exact_dup_copies: { type: integer, description: total_copies − unique_documents. }
+        exact_dup_savings_pct: { type: number, description: '100 × exact_dup_copies / total_copies, one decimal.' }
+        near_dup_groups: { type: integer }
+        near_dup_members: { type: integer }
+        privilege_suggested: { type: integer }
+        privilege_confirmed: { type: integer }
+        coded: { type: integer }
+        custodians: { type: array, items: { $ref: '#/components/schemas/CustodianCount' } }
+        index:
+          type: object
+          required: [schema_version, built_at, doc_count, stale]
+          properties:
+            schema_version: { type: integer }
+            built_at: { $ref: '#/components/schemas/NullableTimestamp' }
+            doc_count: { type: integer }
+            stale: { type: boolean, description: Index version or doc count differs from Postgres. }
+    AuditAction:
+      type: string
+      enum: [code, code_family, batch_create, search_save, search_delete, train, validation_create, validation_record, validation_complete, production_create, production_download, privlog_create, privlog_update, privlog_delete, reindex, ingest, auto_review]
+    AuditEntry:
+      type: object
+      required: [id, at, user, actor, action, target_kind, target_id, detail]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        at: { $ref: '#/components/schemas/Timestamp' }
+        user: { $ref: '#/components/schemas/UserRef' }
+        actor: { type: string, enum: [user, demo-reviewer, system] }
+        action: { $ref: '#/components/schemas/AuditAction' }
+        target_kind: { type: [string, 'null'] }
+        target_id: { type: [integer, 'null'] }
+        detail: { type: object, additionalProperties: true, description: Ids and coded values only; never document text. }
+    AuditPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }
+        next_cursor: { $ref: '#/components/schemas/Cursor' }
+    SearchFilters:
+      type: object
+      additionalProperties: false
+      properties:
+        custodian_ids: { type: array, items: { $ref: '#/components/schemas/Id' }, maxItems: 100 }
+        from: { type: string, maxLength: 254, description: Address or domain substring of the sender. }
+        to: { type: string, maxLength: 254, description: Address or domain in to/cc/bcc. }
+        date_from: { type: string, format: date }
+        date_to: { type: string, format: date, description: Inclusive. }
+        has_attachment: { type: [boolean, 'null'] }
+        kind: { type: string, enum: [message, attachment] }
+        coding_status: { type: array, items: { $ref: '#/components/schemas/CodingStatus' } }
+        privileged: { type: array, items: { type: string, enum: [attorney_client, work_product, suggested] } }
+        hot: { type: boolean }
+        tags: { type: array, items: { type: string, maxLength: 40 }, maxItems: 20 }
+    SearchRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        q:
+          type: string
+          maxLength: 2000
+          description: >-
+            Empty = all documents. Syntax: words, "phrases", AND OR NOT (default AND), parentheses,
+            field:value for from: to: cc: subject: body: filename: custodian:. A syntax error is a 422 with errors.q.
+        filters: { $ref: '#/components/schemas/SearchFilters' }
+        collapse_duplicates: { type: boolean, default: true, description: Primaries only (one hit per exact-dup group). }
+        inclusive_only: { type: boolean, default: false, description: Messages only the inclusive ones of their thread (attachments kept). }
+        sort: { type: string, enum: [relevance, date_desc, date_asc, score], default: relevance }
+        cursor: { type: string, maxLength: 200 }
+        limit: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    Snippet:
+      type: object
+      required: [text, highlights]
+      properties:
+        text: { type: string, description: Plain text (not HTML); the client wraps highlight ranges in <mark>. }
+        highlights: { type: array, items: { $ref: '#/components/schemas/Highlight' } }
+    SearchHit:
+      type: object
+      required: [doc_id, kind, subject, from, to, date, custodians, snippet, family_count, thread_count, dup_count, is_inclusive, codes, score, relevance]
+      properties:
+        doc_id: { $ref: '#/components/schemas/Id' }
+        kind: { type: string, enum: [message, attachment] }
+        subject: { type: string, description: 'For attachments, the filename.' }
+        from: { oneOf: [{ $ref: '#/components/schemas/Address' }, { type: 'null' }] }
+        to: { type: array, items: { $ref: '#/components/schemas/Address' } }
+        date: { $ref: '#/components/schemas/NullableTimestamp' }
+        custodians: { type: array, items: { type: string } }
+        snippet: { $ref: '#/components/schemas/Snippet' }
+        family_count: { type: integer, minimum: 1 }
+        thread_count: { type: integer, minimum: 0 }
+        dup_count: { type: integer, minimum: 1, description: Copies in the exact-dup group. }
+        is_inclusive: { type: boolean }
+        codes: { $ref: '#/components/schemas/CodeSummary' }
+        score: { type: [number, 'null'], description: Current model score; null when untrained. }
+        relevance: { type: number, description: BM25 (0 when q is empty). }
+    FacetValue:
+      type: object
+      required: [value, label, count]
+      properties:
+        value: { type: string, description: 'Filter value (custodian id, YYYY-MM, true/false, status, tag).' }
+        label: { type: string }
+        count: { type: integer }
+    SearchResponse:
+      type: object
+      required: [total, took_ms, hits, facets, next_cursor]
+      properties:
+        total: { type: integer }
+        took_ms: { type: integer }
+        next_cursor: { $ref: '#/components/schemas/Cursor' }
+        hits: { type: array, items: { $ref: '#/components/schemas/SearchHit' } }
+        facets:
+          type: object
+          required: [custodian, month, has_attachment, coding_status, tags]
+          description: Counts over the full filtered hit set (not just this page).
+          properties:
+            custodian: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+            month: { type: array, items: { $ref: '#/components/schemas/FacetValue' }, description: 'Every month in the matter''s date span, zero-filled, ascending.' }
+            has_attachment: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+            coding_status: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+            tags: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+    SavedSearchCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        q: { type: string, maxLength: 2000, default: '' }
+        filters: { $ref: '#/components/schemas/SearchFilters' }
+        collapse_duplicates: { type: boolean, default: true }
+        inclusive_only: { type: boolean, default: false }
+    SavedSearch:
+      type: object
+      required: [id, name, q, filters, collapse_duplicates, inclusive_only, created_at, created_by]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        q: { type: string }
+        filters: { $ref: '#/components/schemas/SearchFilters' }
+        collapse_duplicates: { type: boolean }
+        inclusive_only: { type: boolean }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        created_by: { $ref: '#/components/schemas/UserRef' }
+    BatchCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      description: Exactly one of saved_search_id, search, document_ids.
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        saved_search_id: { $ref: '#/components/schemas/Id' }
+        search: { $ref: '#/components/schemas/SearchRequest' }
+        document_ids: { type: array, items: { $ref: '#/components/schemas/Id' }, minItems: 1, maxItems: 20000 }
+    Batch:
+      type: object
+      required: [id, name, kind, item_count, coded_count, saved_search_id, created_at, created_by]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        kind: { type: string, enum: [search, manual, validation] }
+        item_count: { type: integer }
+        coded_count: { type: integer }
+        saved_search_id: { type: [integer, 'null'] }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        created_by: { $ref: '#/components/schemas/UserRef' }
+    QueueItem:
+      type: object
+      required: [position, doc_id, kind, subject, from, date, codes, score]
+      properties:
+        position: { type: integer, minimum: 0 }
+        doc_id: { $ref: '#/components/schemas/Id' }
+        kind: { type: string, enum: [message, attachment] }
+        subject: { type: string }
+        from: { oneOf: [{ $ref: '#/components/schemas/Address' }, { type: 'null' }] }
+        date: { $ref: '#/components/schemas/NullableTimestamp' }
+        codes: { $ref: '#/components/schemas/CodeSummary' }
+        score: { type: [number, 'null'] }
+    QueueSource:
+      type: object
+      required: [kind, batch_id, name]
+      properties:
+        kind: { type: string, enum: [batch, prioritized] }
+        batch_id: { type: [integer, 'null'] }
+        name: { type: string }
+    QueuePage:
+      type: object
+      required: [source, coded, total, items, next_cursor]
+      properties:
+        source: { $ref: '#/components/schemas/QueueSource' }
+        coded: { type: integer }
+        total: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/QueueItem' } }
+        next_cursor: { $ref: '#/components/schemas/Cursor' }
+    QueueNext:
+      type: object
+      required: [coded, total, item, document]
+      properties:
+        coded: { type: integer }
+        total: { type: integer }
+        item: { oneOf: [{ $ref: '#/components/schemas/QueueItem' }, { type: 'null' }] }
+        document: { oneOf: [{ $ref: '#/components/schemas/Document' }, { type: 'null' }] }
+    FamilyMember:
+      type: object
+      required: [doc_id, kind, filename, extraction_note, size_bytes]
+      properties:
+        doc_id: { $ref: '#/components/schemas/Id' }
+        kind: { type: string, enum: [message, attachment] }
+        filename: { type: [string, 'null'] }
+        extraction_note: { type: [string, 'null'] }
+        size_bytes: { type: integer }
+    Document:
+      type: object
+      required: [id, kind, headers, custodian, also_held_by, sha256, body_text, highlights, extraction_note, filename, family, thread_id, is_inclusive, near_dup_group_id, dup_copy_count, privilege_hit_count, score, codes, produced_in]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        kind: { type: string, enum: [message, attachment] }
+        headers:
+          type: object
+          required: [from, to, cc, bcc, date, subject, message_id, in_reply_to]
+          properties:
+            from: { oneOf: [{ $ref: '#/components/schemas/Address' }, { type: 'null' }] }
+            to: { type: array, items: { $ref: '#/components/schemas/Address' } }
+            cc: { type: array, items: { $ref: '#/components/schemas/Address' } }
+            bcc: { type: array, items: { $ref: '#/components/schemas/Address' } }
+            date: { $ref: '#/components/schemas/NullableTimestamp' }
+            subject: { type: string }
+            message_id: { type: [string, 'null'] }
+            in_reply_to: { type: [string, 'null'] }
+        custodian:
+          type: object
+          required: [id, name, email]
+          properties:
+            id: { $ref: '#/components/schemas/Id' }
+            name: { type: string }
+            email: { type: string }
+        also_held_by:
+          type: array
+          description: Other custodians holding an exact copy (deduplicated to this document).
+          items:
+            type: object
+            required: [custodian_id, name, email, document_id]
+            properties:
+              custodian_id: { $ref: '#/components/schemas/Id' }
+              name: { type: string }
+              email: { type: string }
+              document_id: { $ref: '#/components/schemas/Id' }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        body_text: { type: string }
+        highlights: { type: array, items: { $ref: '#/components/schemas/Highlight' }, description: Offsets into body_text for the `q` terms; empty without q. }
+        extraction_note: { type: [string, 'null'] }
+        filename: { type: [string, 'null'] }
+        family:
+          type: object
+          required: [family_id, parent_id, members]
+          properties:
+            family_id: { $ref: '#/components/schemas/Id' }
+            parent_id: { type: [integer, 'null'] }
+            members: { type: array, items: { $ref: '#/components/schemas/FamilyMember' } }
+        thread_id: { type: [integer, 'null'] }
+        is_inclusive: { type: boolean }
+        near_dup_group_id: { type: [integer, 'null'] }
+        dup_copy_count: { type: integer, minimum: 1 }
+        privilege_hit_count: { type: integer, minimum: 0 }
+        score: { type: [number, 'null'] }
+        codes: { $ref: '#/components/schemas/Codes' }
+        produced_in:
+          type: array
+          items:
+            type: object
+            required: [production_id, bates]
+            properties:
+              production_id: { $ref: '#/components/schemas/Id' }
+              bates: { type: string }
+    CodeWrite:
+      type: object
+      additionalProperties: false
+      required: [responsive, privileged, hot, version]
+      properties:
+        responsive: { type: [boolean, 'null'] }
+        privileged: { $ref: '#/components/schemas/Privileged' }
+        hot: { type: boolean }
+        note: { type: string, maxLength: 1000, default: '' }
+        tags: { type: array, items: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }, maxItems: 20 }
+        apply_to_family: { type: boolean, default: false, description: Apply to every family member (from any member). }
+        version: { type: integer, minimum: 0, description: Expected current version of the target document's codes. }
+        batch_id: { type: [integer, 'null'], description: Batch the reviewer is working in (recorded in code_events). }
+    CodeResult:
+      type: object
+      required: [document_id, codes, family_applied, retrain_job_id]
+      properties:
+        document_id: { $ref: '#/components/schemas/Id' }
+        codes: { $ref: '#/components/schemas/Codes' }
+        family_applied: { type: array, items: { $ref: '#/components/schemas/Id' }, description: Other family members coded by this write. }
+        retrain_job_id: { type: [integer, 'null'], description: Set when this write crossed the 50-new-codes retrain trigger. }
+    ThreadNode:
+      type: object
+      required: [doc_id, parent_id, depth, date, from, subject, reason, inclusive, inclusive_reason, codes]
+      properties:
+        doc_id: { $ref: '#/components/schemas/Id' }
+        parent_id: { type: [integer, 'null'] }
+        depth: { type: integer, minimum: 0 }
+        date: { $ref: '#/components/schemas/NullableTimestamp' }
+        from: { oneOf: [{ $ref: '#/components/schemas/Address' }, { type: 'null' }] }
+        subject: { type: string }
+        reason: { $ref: '#/components/schemas/ThreadReason' }
+        inclusive: { type: boolean }
+        inclusive_reason: { type: [string, 'null'] }
+        codes: { $ref: '#/components/schemas/CodeSummary' }
+    ThreadReason:
+      type: string
+      enum: [root, in_reply_to, references, subject_fallback]
+    ThreadLinkedBy:
+      type: string
+      enum: [headers, subject_fallback, mixed]
+    Thread:
+      type: object
+      required: [thread_id, linked_by, message_count, inclusive_count, nodes]
+      properties:
+        thread_id: { type: [integer, 'null'], description: null = the message is not part of a thread (nodes has just itself). }
+        linked_by: { $ref: '#/components/schemas/ThreadLinkedBy' }
+        message_count: { type: integer }
+        inclusive_count: { type: integer }
+        nodes: { type: array, items: { $ref: '#/components/schemas/ThreadNode' }, description: Pre-order (tree order). }
+    NearDups:
+      type: object
+      required: [group_id, pivot_id, threshold, members]
+      properties:
+        group_id: { type: [integer, 'null'] }
+        pivot_id: { type: [integer, 'null'] }
+        threshold: { type: number }
+        members:
+          type: array
+          items:
+            type: object
+            required: [doc_id, is_pivot, jaccard, subject, date, codes]
+            properties:
+              doc_id: { $ref: '#/components/schemas/Id' }
+              is_pivot: { type: boolean }
+              jaccard: { type: number, minimum: 0, maximum: 1, description: Exact Jaccard of 5-word shingle sets vs the pivot. }
+              subject: { type: string }
+              date: { $ref: '#/components/schemas/NullableTimestamp' }
+              codes: { $ref: '#/components/schemas/CodeSummary' }
+    Diff:
+      type: object
+      required: [doc_id, against_id, jaccard, shingles_shared, shingles_total, ops]
+      properties:
+        doc_id: { $ref: '#/components/schemas/Id' }
+        against_id: { $ref: '#/components/schemas/Id' }
+        jaccard: { type: number }
+        shingles_shared: { type: integer }
+        shingles_total: { type: integer, description: Size of the union of both shingle sets. }
+        ops:
+          type: array
+          items:
+            type: object
+            required: [op, text]
+            properties:
+              op: { type: string, enum: [eq, ins, del], description: 'ins = only in this document; del = only in `against`.' }
+              text: { type: string }
+    PrivilegeHit:
+      type: object
+      required: [rule, rule_detail, field, matched, line, start, end]
+      properties:
+        rule: { type: string, enum: [counsel_domain, counsel_address, phrase, participant] }
+        rule_detail: { type: string, description: The configured list entry that fired. }
+        field: { type: string, enum: [from, to, cc, bcc, subject, body] }
+        matched: { type: string, description: The text as written in the document. }
+        line: { type: [integer, 'null'], description: 1-based body line for body hits. }
+        start: { type: [integer, 'null'] }
+        end: { type: [integer, 'null'] }
+    Why:
+      type: object
+      required: [doc_id, thread, duplicates, near_dup, privilege_hits, ranking]
+      properties:
+        doc_id: { $ref: '#/components/schemas/Id' }
+        thread:
+          type: object
+          required: [thread_id, linked_by, reason, parent_id, explanation, inclusive, inclusive_reason]
+          properties:
+            thread_id: { type: [integer, 'null'] }
+            linked_by: { $ref: '#/components/schemas/ThreadLinkedBy' }
+            reason: { $ref: '#/components/schemas/ThreadReason' }
+            parent_id: { type: [integer, 'null'] }
+            explanation: { type: string }
+            inclusive: { type: boolean }
+            inclusive_reason: { type: [string, 'null'] }
+        duplicates:
+          type: object
+          required: [copy_count, sha256, custodians]
+          properties:
+            copy_count: { type: integer }
+            sha256: { type: string }
+            custodians: { type: array, items: { type: string } }
+        near_dup:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [group_id, pivot_id, jaccard, shingles_shared, shingles_total, threshold]
+              properties:
+                group_id: { $ref: '#/components/schemas/Id' }
+                pivot_id: { $ref: '#/components/schemas/Id' }
+                jaccard: { type: number }
+                shingles_shared: { type: integer }
+                shingles_total: { type: integer }
+                threshold: { type: number }
+        privilege_hits: { type: array, items: { $ref: '#/components/schemas/PrivilegeHit' } }
+        ranking:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [score, model_run_id, trained_at, terms]
+              properties:
+                score: { type: number }
+                model_run_id: { $ref: '#/components/schemas/Id' }
+                trained_at: { $ref: '#/components/schemas/Timestamp' }
+                terms: { type: array, items: { $ref: '#/components/schemas/WeightedTerm' }, maxItems: 8 }
+    PrivilegeDocPage:
+      type: object
+      required: [total, items, next_cursor]
+      properties:
+        total: { type: integer }
+        next_cursor: { $ref: '#/components/schemas/Cursor' }
+        items:
+          type: array
+          items:
+            type: object
+            required: [doc_id, date, from, subject, rules, codes]
+            properties:
+              doc_id: { $ref: '#/components/schemas/Id' }
+              date: { $ref: '#/components/schemas/NullableTimestamp' }
+              from: { oneOf: [{ $ref: '#/components/schemas/Address' }, { type: 'null' }] }
+              subject: { type: string }
+              rules: { type: array, items: { type: string, enum: [counsel_domain, counsel_address, phrase, participant] } }
+              codes: { $ref: '#/components/schemas/CodeSummary' }
+    PrivilegeBasis:
+      type: string
+      enum: [attorney_client, work_product]
+    PrivilegeLogLine:
+      type: object
+      required: [document_id, date, author, recipients, subject, basis, description, version, updated_at]
+      properties:
+        document_id: { $ref: '#/components/schemas/Id' }
+        date: { $ref: '#/components/schemas/NullableTimestamp' }
+        author: { type: string, description: 'Read-only, from the document.' }
+        recipients: { type: array, items: { type: string }, description: 'Read-only, to + cc + bcc.' }
+        subject: { type: string, description: Read-only; not exported to the CSV log. }
+        basis: { $ref: '#/components/schemas/PrivilegeBasis' }
+        description: { type: string, maxLength: 300 }
+        version: { type: integer }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    PrivilegeLogCreate:
+      type: object
+      additionalProperties: false
+      required: [document_id, basis, description]
+      properties:
+        document_id: { $ref: '#/components/schemas/Id' }
+        basis: { $ref: '#/components/schemas/PrivilegeBasis' }
+        description: { type: string, minLength: 1, maxLength: 300 }
+    PrivilegeLogUpdate:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        basis: { $ref: '#/components/schemas/PrivilegeBasis' }
+        description: { type: string, minLength: 1, maxLength: 300 }
+        version: { type: integer, minimum: 1 }
+    ProductionSource:
+      type: object
+      required: [kind]
+      description: kind=saved_search needs saved_search_id; kind=tag needs tag.
+      properties:
+        kind: { type: string, enum: [saved_search, tag] }
+        saved_search_id: { type: [integer, 'null'] }
+        tag: { type: [string, 'null'], maxLength: 40 }
+    BatesFields:
+      type: object
+      required: [bates_prefix, start_number]
+      properties:
+        bates_prefix: { type: string, pattern: '^[A-Z]{2,10}$', default: WIN }
+        start_number: { type: integer, minimum: 1, maximum: 999999, default: 1 }
+    ProductionPreviewRequest:
+      allOf:
+        - $ref: '#/components/schemas/BatesFields'
+        - type: object
+          required: [source]
+          properties:
+            source: { $ref: '#/components/schemas/ProductionSource' }
+    ProductionCreate:
+      allOf:
+        - $ref: '#/components/schemas/ProductionPreviewRequest'
+        - type: object
+          required: [name]
+          properties:
+            name: { type: string, minLength: 1, maxLength: 120 }
+    ProductionPreview:
+      type: object
+      required: [responsive_in_source, privileged_removed, family_added, duplicates_removed, to_produce, bates_begin, bates_end, lines]
+      properties:
+        responsive_in_source: { type: integer }
+        privileged_removed: { type: integer }
+        family_added: { type: integer }
+        duplicates_removed: { type: integer }
+        to_produce: { type: integer }
+        bates_begin: { type: [string, 'null'] }
+        bates_end: { type: [string, 'null'] }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [op, label, value, explanation]
+            properties:
+              op: { type: string, enum: ['', '+', '−', '='] }
+              label: { type: string }
+              value: { type: integer }
+              explanation: { type: string }
+    Production:
+      type: object
+      required: [id, name, status, source, bates_prefix, start_number, bates_begin, bates_end, doc_count, zip_bytes, job_id, created_at, built_at]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        status: { type: string, enum: [building, complete, failed] }
+        source: { $ref: '#/components/schemas/ProductionSource' }
+        bates_prefix: { type: string }
+        start_number: { type: integer }
+        bates_begin: { type: [string, 'null'] }
+        bates_end: { type: [string, 'null'] }
+        doc_count: { type: integer }
+        zip_bytes: { type: [integer, 'null'] }
+        job_id: { type: [integer, 'null'] }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        built_at: { $ref: '#/components/schemas/NullableTimestamp' }
+    ProductionStarted:
+      type: object
+      required: [production, job]
+      properties:
+        production: { $ref: '#/components/schemas/Production' }
+        job: { $ref: '#/components/schemas/Job' }
+    ModelCard:
+      type: object
+      required: [status, min_codes, codes_total, codes_since_train, run, histogram, top_positive, top_negative, job]
+      properties:
+        status: { type: string, enum: [untrained, training, ready] }
+        min_codes: { type: integer }
+        codes_total: { type: integer }
+        codes_since_train: { type: integer }
+        run:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, trained_on, positives, negatives, created_at, feature_dims]
+              properties:
+                id: { $ref: '#/components/schemas/Id' }
+                trained_on: { type: integer }
+                positives: { type: integer }
+                negatives: { type: integer }
+                created_at: { $ref: '#/components/schemas/Timestamp' }
+                feature_dims: { type: integer }
+        histogram:
+          type: array
+          description: 20 equal bins over [0, 1] of primary documents' scores (empty when untrained).
+          items:
+            type: object
+            required: [lo, hi, count]
+            properties:
+              lo: { type: number }
+              hi: { type: number }
+              count: { type: integer }
+        top_positive: { type: array, items: { $ref: '#/components/schemas/WeightedTerm' } }
+        top_negative: { type: array, items: { $ref: '#/components/schemas/WeightedTerm' } }
+        job: { oneOf: [{ $ref: '#/components/schemas/Job' }, { type: 'null' }] }
+    ValidationCreate:
+      type: object
+      additionalProperties: false
+      required: [sample_size]
+      properties:
+        sample_size: { type: integer, minimum: 10, maximum: 5000 }
+        cutoff: { type: number, minimum: 0, maximum: 1, default: 0.5 }
+    ValidationItemRecord:
+      type: object
+      additionalProperties: false
+      required: [responsive]
+      properties:
+        responsive: { type: boolean }
+    Validation:
+      type: object
+      required: [id, status, model_run_id, cutoff, batch_id, null_set_size, sample_size, recorded, hits, produced_responsive, result, actual_recall, created_at, completed_at]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        status: { type: string, enum: [sampling, complete] }
+        model_run_id: { $ref: '#/components/schemas/Id' }
+        cutoff: { type: number }
+        batch_id: { type: [integer, 'null'] }
+        null_set_size: { type: integer, description: 'N: uncoded primaries with score < cutoff at creation.' }
+        sample_size: { type: integer, description: 'n' }
+        recorded: { type: integer }
+        hits: { type: integer, description: 'x: responsive found in the sample so far.' }
+        produced_responsive: { type: integer, description: 'R: documents coded responsive at creation.' }
+        result:
+          description: null until recorded = sample_size. p = x/n; Wilson 95% (z = 1.96); missed = N·p; recall = R / (R + missed).
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [z, elusion_rate, ci_low, ci_high, est_missed, est_missed_low, est_missed_high, recall_point, recall_low, recall_high, formula]
+              properties:
+                z: { type: number }
+                elusion_rate: { type: number }
+                ci_low: { type: number }
+                ci_high: { type: number }
+                est_missed: { type: integer }
+                est_missed_low: { type: integer }
+                est_missed_high: { type: integer }
+                recall_point: { type: number }
+                recall_low: { type: number, description: 'R / (R + N·ci_high)' }
+                recall_high: { type: number, description: 'R / (R + N·ci_low)' }
+                formula: { type: string }
+        actual_recall:
+          description: Generated corpus only (corpus_truth); null otherwise or until complete.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [value, label]
+              properties:
+                value: { type: number }
+                label: { type: string, enum: [demo corpus only] }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        completed_at: { $ref: '#/components/schemas/NullableTimestamp' }
+    AutoReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [count]
+      properties:
+        count: { type: integer, minimum: 1, maximum: 5000 }
+        error_rate: { type: number, minimum: 0, maximum: 0.5, default: 0.05 }
+        batch_id: { type: [integer, 'null'], description: Code from this batch; null = prioritized queue. }

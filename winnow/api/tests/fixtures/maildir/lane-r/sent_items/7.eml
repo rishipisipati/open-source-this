@@ -1,0 +1,19 @@
+Message-ID: <m10@fixture.example>
+Date: Wed, 10 Apr 2024 09:00:00 +0000
+From: Rowan Lane <rowan.lane@fixture.example>
+To: Mira Price <mira.price@fixture.example>
+Subject: Rate sheet
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="B1"
+
+--B1
+Content-Type: text/plain; charset=utf-8
+
+Rate sheet attached.
+--B1
+Content-Type: text/plain; charset=utf-8
+Content-Disposition: attachment; filename="rates.txt"
+
+coastal 84.00
+inland 48.25
+--B1--

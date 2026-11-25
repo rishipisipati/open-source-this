@@ -1,0 +1,1195 @@
+# BASE CONTRACT from the starter template. ARCH: copy to openapi.yaml (scripts/init.sh does this),
+# then add domain tags, paths and schemas. Keep the auth paths, security scheme, Problem schema and
+# shared responses unchanged: the API, the Prism mock, the web client and the tests rely on them.
+openapi: '3.1.0'
+info:
+  title: Hashmark API
+  version: '0.1.0'
+  description: |
+    Conventions:
+    - JSON everywhere. Timestamps are RFC3339 UTC. Money is integer minor units (`*_cents`).
+    - Footage times and durations are integer milliseconds (`*_ms`); sim positions are integer centimetres.
+    - Domain naming: a UI "session" (match or drill) is a `match` in the API; `/api/auth` sessions are logins.
+    - Errors are `application/problem+json` (RFC 9457) with an optional `errors` map
+      (field -> messages) on 422.
+    - Every non-GET request must carry an `Origin` header matching the app origin (CSRF).
+  license: {name: MIT, identifier: MIT}
+servers:
+  - url: 'http://localhost:8080'
+    description: Local docker compose
+security: [{session: []}]
+tags:
+  - name: auth
+    description: Sign-in and session.
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: 'Sign in with email and password; sets the session cookie.'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {'$ref': '#/components/schemas/LoginRequest'}
+            example: {email: 'admin@example.com', password: correct-horse-battery}
+      responses:
+        '200':
+          description: 'Signed in. Sets the HttpOnly session cookie (SameSite=Lax, Secure outside localhost).'
+          headers: {Set-Cookie: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {'$ref': '#/components/schemas/User'}
+              example: {id: 1, email: 'admin@example.com', name: Demo Admin}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '422': {'$ref': '#/components/responses/ValidationFailed'}
+        '429': {'$ref': '#/components/responses/TooManyRequests'}
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Delete the server-side session and clear the cookie.
+      responses:
+        '204':
+          description: Signed out.
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current user (used on app load to decide sign-in vs app).
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              schema: {'$ref': '#/components/schemas/User'}
+              example: {id: 1, email: 'admin@example.com', name: Demo Admin}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+
+  /api/matches:
+    get:
+      operationId: listMatches
+      summary: Library list (Sessions screen). Newest first.
+      parameters:
+        - name: q
+          in: query
+          description: Case-insensitive substring of name or opponent.
+          schema: {type: string, maxLength: 100}
+        - {name: kind, in: query, schema: {'$ref': '#/components/schemas/MatchKind'}}
+      responses:
+        '200':
+          description: Matches plus server limits shown in the upload dropzone.
+          content:
+            application/json:
+              schema: {'$ref': '#/components/schemas/MatchList'}
+              example:
+                items:
+                  - id: 1
+                    name: Spring Cup
+                    opponent: Harbor FC
+                    played_on: '2026-04-12'
+                    kind: sim
+                    sim_variant: match
+                    seed: 20260412
+                    code_window_id: 1
+                    duration_ms: 5640000
+                    has_video: false
+                    instance_count: 251
+                    periods: [{period: 1, start_ms: 0, end_ms: 2760000}, {period: 2, start_ms: 2820000, end_ms: 5640000}]
+                    created_at: '2026-04-12T18:00:00Z'
+                limits: {max_upload_bytes: 2147483648}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '422': {'$ref': '#/components/responses/ValidationFailed'}
+    post:
+      operationId: createMatch
+      summary: 'New session. kind=sim needs seed (server derives duration and periods); kind=video is followed by PUT /video.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {'$ref': '#/components/schemas/MatchCreate'}
+            example:
+              name: Spring Cup
+              opponent: Harbor FC
+              played_on: '2026-04-12'
+              kind: sim
+              sim_variant: match
+              seed: 20260412
+              code_window_id: 1
+      responses:
+        '201': {'$ref': '#/components/responses/MatchOk'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '422': {'$ref': '#/components/responses/ValidationFailed'}
+  '/api/matches/{matchId}':
+    parameters: [{'$ref': '#/components/parameters/MatchId'}]
+    get:
+      operationId: getMatch
+      summary: 'One match (Code and Analyze headers, player setup).'
+      responses:
+        '200': {'$ref': '#/components/responses/MatchOk'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+    patch:
+      operationId: updateMatch
+      summary: 'Rename, switch code window, or report video duration_ms once metadata loads (video only).'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {'$ref': '#/components/schemas/MatchPatch'}, example: {duration_ms: 5652480}}}
+      responses:
+        '200': {'$ref': '#/components/responses/MatchOk'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+        '422': {'$ref': '#/components/responses/ValidationFailed'}
+    delete:
+      operationId: deleteMatch
+      summary: 'Delete the match, its footage file and all its instances. Playlist clips from it are removed.'
+      responses:
+        '204': {description: Deleted.}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+  '/api/matches/{matchId}/video':
+    parameters: [{'$ref': '#/components/parameters/MatchId'}]
+    put:
+      operationId: uploadVideo
+      summary: 'Upload (or replace) the footage. Multipart, streamed to the media dir; size cap from env.'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  contentMediaType: video/mp4
+                  description: 'video/mp4, video/webm or video/quicktime.'
+      responses:
+        '200': {'$ref': '#/components/responses/MatchOk'}
+        '400': {'$ref': '#/components/responses/BadRequest'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+        '409': {'$ref': '#/components/responses/Conflict'}
+        '413': {'$ref': '#/components/responses/PayloadTooLarge'}
+        '415': {'$ref': '#/components/responses/UnsupportedMediaType'}
+    get:
+      operationId: streamVideo
+      summary:
+        'Stream footage with HTTP Range support (seeking). Binary bodies are not schema-validated; tests assert status only.'
+      parameters:
+        - name: Range
+          in: header
+          description: 'Single byte range, e.g. bytes=0-1048575.'
+          schema: {type: string}
+      responses:
+        '200':
+          description: Whole file (no Range header).
+          headers: {Accept-Ranges: {schema: {type: string}}}
+          content: {video/mp4: {schema: {type: string, contentMediaType: video/mp4}}}
+        '206':
+          description: Partial content for the requested range.
+          headers: {Content-Range: {schema: {type: string}}}
+          content: {video/mp4: {schema: {type: string, contentMediaType: video/mp4}}}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+        '416': {'$ref': '#/components/responses/RangeNotSatisfiable'}
+  '/api/matches/{matchId}/sim/frames':
+    parameters: [{'$ref': '#/components/parameters/MatchId'}]
+    get:
+      operationId: getSimFrames
+      summary: 'Deterministic positions at 10 Hz for [from_ms, from_ms + span). Max span 60 s. Client interpolates.'
+      parameters:
+        - {name: from_ms, in: query, required: true, schema: {'$ref': '#/components/schemas/Ms'}}
+        - {name: span_ms, in: query, schema: {type: integer, minimum: 100, maximum: 60000, default: 30000}}
+      responses:
+        '200':
+          description: Compact frames (example arrays truncated; real positions_cm has frame_count*23*2 values).
+          content:
+            application/json:
+              schema: {'$ref': '#/components/schemas/SimFrames'}
+              example:
+                t0_ms: 754000
+                hz: 10
+                frame_count: 2
+                entity_count: 23
+                positions_cm: [5250, 3400, 5310, 3380]
+                possession: [9, 9]
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+        '409': {'$ref': '#/components/responses/Conflict'}
+        '422': {'$ref': '#/components/responses/ValidationFailed'}
+  '/api/matches/{matchId}/practice-score':
+    parameters: [{'$ref': '#/components/parameters/MatchId'}]
+    get:
+      operationId: getPracticeScore
+      summary: "Score instances against the simulator's true events (greedy nearest match within tolerance per code)."
+      parameters: [{name: tolerance_ms, in: query, description: 'Out-of-range values are clamped to 100..10000 (no 422).', schema: {type: integer, minimum: 100, maximum: 10000, default: 1500}}]
+      responses:
+        '200':
+          description: Score plus the true events behind it (409 for video matches).
+          content:
+            application/json:
+              schema: {'$ref': '#/components/schemas/PracticeScore'}
+              example:
+                tolerance_ms: 1500
+                event_count: 240
+                instance_count: 251
+                matched_count: 221
+                precision: 0.8805
+                recall: 0.9208
+                mean_offset_ms: -142
+                missed: [{id: 17, event: shot, t_ms: 754300, side: home}]
+                extra: [{instance_id: 388, button_id: 3, code_name: Shot, t_ms: 1210400}]
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+        '409': {'$ref': '#/components/responses/Conflict'}
+
+  /api/code-windows:
+    get:
+      operationId: listCodeWindows
+      summary: 'Templates list (Code windows screen, window Select on Code, New session modal).'
+      responses:
+        '200':
+          description: Summaries.
+          content:
+            application/json:
+              schema: {type: array, items: {'$ref': '#/components/schemas/CodeWindowSummary'}}
+              example: [{id: 1, name: Football, button_count: 24, match_count: 3, updated_at: '2026-04-01T09:00:00Z'}]
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+    post:
+      operationId: createCodeWindow
+      summary: 'Create from a full document, or from the built-in football template (from_template).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {'$ref': '#/components/schemas/CodeWindowWrite'}
+            example: {name: Football, from_template: football}
+      responses:
+        '201': {'$ref': '#/components/responses/CodeWindowOk'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '422': {'$ref': '#/components/responses/ValidationFailed'}
+  '/api/code-windows/{codeWindowId}':
+    parameters: [{'$ref': '#/components/parameters/CodeWindowId'}]
+    get:
+      operationId: getCodeWindow
+      summary: Full document (buttons + label groups with their labels).
+      responses:
+        '200': {'$ref': '#/components/responses/CodeWindowOk'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+    put:
+      operationId: replaceCodeWindow
+      summary:
+        'Save the whole document. Items with id are updated, without id created, missing ones archived. 409 on stale version.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {'$ref': '#/components/schemas/CodeWindowWrite'}
+            example:
+              name: Football
+              version: 3
+              buttons:
+                - id: 3
+                  name: Shot
+                  kind: instance
+                  hotkey: S
+                  color_token: code-2
+                  lead_ms: 8000
+                  lag_ms: 4000
+                  sim_event: shot
+              label_groups: [{id: 1, name: Channel, labels: [{id: 20, name: Right, hotkey: Shift+3, color_token: code-6}]}]
+      responses:
+        '200': {'$ref': '#/components/responses/CodeWindowOk'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+        '409': {'$ref': '#/components/responses/Conflict'}
+        '422': {'$ref': '#/components/responses/ValidationFailed'}
+    delete:
+      operationId: deleteCodeWindow
+      summary: 'Archive the window. Sessions keep their coded instances (buttons are archived, not deleted).'
+      responses:
+        '204': {description: Archived.}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+  '/api/matches/{matchId}/instances':
+    parameters: [{'$ref': '#/components/parameters/MatchId'}]
+    get:
+      operationId: listInstances
+      summary: 'Timeline lanes and instance list, ordered by start_ms. Filters are ANDed.'
+      parameters:
+        - name: button_id
+          in: query
+          description: 'Repeatable; instances of any of these codes.'
+          schema: {type: array, items: {'$ref': '#/components/schemas/Id'}}
+        - name: from_ms
+          in: query
+          description: Only instances ending after this time.
+          schema: {'$ref': '#/components/schemas/Ms'}
+        - name: to_ms
+          in: query
+          description: Only instances starting before this time.
+          schema: {'$ref': '#/components/schemas/Ms'}
+      responses:
+        '200':
+          description: 'All matching instances (no paging; capped at 5000 per match).'
+          content:
+            application/json:
+              schema: {type: array, items: {'$ref': '#/components/schemas/Instance'}}
+              example:
+                - id: 101
+                  match_id: 1
+                  button_id: 3
+                  code_name: Shot
+                  color_token: code-2
+                  kind: instance
+                  t_ms: 762000
+                  start_ms: 754000
+                  end_ms: 766000
+                  labels: [{id: 20, name: Right, group_id: 1, group_name: Channel}]
+                  notes: ''
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+        '422': {'$ref': '#/components/responses/ValidationFailed'}
+    post:
+      operationId: pressButton
+      summary: |
+        A button press at t_ms (or a manual range / undo re-create with start_ms+end_ms). The server applies
+        lead/lag, clamps to [0, duration], starts/stops toggles, ends exclusive-group siblings, or attaches a
+        label to target_instance_id (default: most recently created instance). Returns every changed instance.
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {'$ref': '#/components/schemas/PressRequest'}, example: {button_id: 3, t_ms: 762000}}
+      responses:
+        '200': {'$ref': '#/components/responses/InstanceChangeOk'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+        '409': {'$ref': '#/components/responses/Conflict'}
+        '422': {'$ref': '#/components/responses/ValidationFailed'}
+  '/api/instances/{instanceId}':
+    parameters: [{'$ref': '#/components/parameters/InstanceId'}]
+    patch:
+      operationId: updateInstance
+      summary: 'Trim, set labels, or edit notes. The server clamps and keeps exclusivity (adjusted=true when it moved an edge).'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {'$ref': '#/components/schemas/InstancePatch'}, example: {end_ms: 768240}}}
+      responses:
+        '200': {'$ref': '#/components/responses/InstanceChangeOk'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+        '422': {'$ref': '#/components/responses/ValidationFailed'}
+    delete:
+      operationId: deleteInstance
+      summary: 'Remove an instance (undo = POST with start_ms/end_ms/label_ids/notes).'
+      responses:
+        '204': {description: Deleted.}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+  '/api/matches/{matchId}/matrix':
+    parameters: [{'$ref': '#/components/parameters/MatchId'}]
+    get:
+      operationId: getMatrix
+      summary: Codes x labels (count + total duration of closed instances). Running toggles count but add no duration.
+      responses:
+        '200':
+          description: Matrix.
+          content:
+            application/json:
+              schema: {'$ref': '#/components/schemas/Matrix'}
+              example:
+                label_groups: [{id: 1, name: Channel, labels: [{id: 20, name: Right, hotkey: Shift+3, color_token: code-6}]}]
+                rows:
+                  - button_id: 3
+                    code_name: Shot
+                    color_token: code-2
+                    total: {count: 14, duration_ms: 168000}
+                    no_label: {count: 2, duration_ms: 24000}
+                    cells: [{label_id: 20, count: 6, duration_ms: 72000}]
+                column_totals: [{label_id: 20, count: 9, duration_ms: 101000}]
+                grand_total: {count: 251, duration_ms: 2410000}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+  '/api/matches/{matchId}/sorter':
+    parameters: [{'$ref': '#/components/parameters/MatchId'}]
+    post:
+      operationId: runSorter
+      summary: 'Evaluate a sorter query server-side (AND binds tighter than OR). Read-only; POST because the query is structured.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {'$ref': '#/components/schemas/SorterQuery'}
+            example:
+              conditions: [{ref: code, id: 3}, {join: and, ref: label, id: 20}, {join: and, negate: true, ref: label, id: 23}]
+              period: 2
+      responses:
+        '200':
+          description: Matching instances with the query in plain words.
+          content:
+            application/json:
+              schema: {'$ref': '#/components/schemas/SorterResult'}
+              example:
+                description: 'Shot AND Right AND NOT Blocked, 2nd half'
+                count: 1
+                total_duration_ms: 12000
+                instances:
+                  - id: 140
+                    match_id: 1
+                    button_id: 3
+                    code_name: Shot
+                    color_token: code-2
+                    kind: instance
+                    t_ms: 3010000
+                    start_ms: 3002000
+                    end_ms: 3014000
+                    labels: []
+                    notes: ''
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+        '422': {'$ref': '#/components/responses/ValidationFailed'}
+
+  /api/playlists:
+    get:
+      operationId: listPlaylists
+      summary: 'Playlists list, most recently edited first.'
+      responses:
+        '200':
+          description: Summaries.
+          content:
+            application/json:
+              schema: {type: array, items: {'$ref': '#/components/schemas/PlaylistSummary'}}
+              example:
+                - {id: 1, name: Right-side shots, clip_count: 6, total_duration_ms: 74000, updated_at: '2026-04-13T10:00:00Z'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+    post:
+      operationId: createPlaylist
+      summary: 'Create, optionally seeded with instances in order ("Save as playlist" from the sorter).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {'$ref': '#/components/schemas/PlaylistCreate'}
+            example: {name: Right-side shots, instance_ids: [101, 140]}
+      responses:
+        '201': {'$ref': '#/components/responses/PlaylistOk'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '422': {'$ref': '#/components/responses/ValidationFailed'}
+  '/api/playlists/{playlistId}':
+    parameters: [{'$ref': '#/components/parameters/PlaylistId'}]
+    get:
+      operationId: getPlaylist
+      summary: Playlist with ordered clips (editor and Present mode).
+      responses:
+        '200': {'$ref': '#/components/responses/PlaylistOk'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+    patch:
+      operationId: renamePlaylist
+      summary: Rename (inline name edit).
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {'$ref': '#/components/schemas/PlaylistPatch'}, example: {name: Right-side shots v2}}
+      responses:
+        '200': {'$ref': '#/components/responses/PlaylistOk'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+        '422': {'$ref': '#/components/responses/ValidationFailed'}
+    delete:
+      operationId: deletePlaylist
+      summary: Delete the playlist and its clips (instances are untouched).
+      responses:
+        '204': {description: Deleted.}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+  '/api/playlists/{playlistId}/items':
+    parameters: [{'$ref': '#/components/parameters/PlaylistId'}]
+    post:
+      operationId: addPlaylistItems
+      summary: Add clips from instances at position (default end). Also used for undo of a removal (full item fields).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {'$ref': '#/components/schemas/PlaylistItemsAdd'}
+            example: {position: 0, items: [{instance_id: 101}]}
+      responses:
+        '200': {'$ref': '#/components/responses/PlaylistOk'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+        '422': {'$ref': '#/components/responses/ValidationFailed'}
+  '/api/playlists/{playlistId}/order':
+    parameters: [{'$ref': '#/components/parameters/PlaylistId'}]
+    put:
+      operationId: reorderPlaylist
+      summary: 'Set clip order; item_ids must be a permutation of the current items (else 409).'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {'$ref': '#/components/schemas/PlaylistOrder'}, example: {item_ids: [12, 10, 11]}}}
+      responses:
+        '200': {'$ref': '#/components/responses/PlaylistOk'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+        '409': {'$ref': '#/components/responses/Conflict'}
+  '/api/playlist-items/{itemId}':
+    parameters: [{'$ref': '#/components/parameters/ItemId'}]
+    patch:
+      operationId: updatePlaylistItem
+      summary: 'Trim the clip, retitle it, or set/clear its telestration (null clears). Returns the whole playlist.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {'$ref': '#/components/schemas/PlaylistItemPatch'}
+            example:
+              telestration:
+                at_ms: 760000
+                show_ms: 3000
+                shapes: [{type: arrow, color: playhead, width: 4, points: [420, 300, 610, 220]}]
+      responses:
+        '200': {'$ref': '#/components/responses/PlaylistOk'}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+        '422': {'$ref': '#/components/responses/ValidationFailed'}
+    delete:
+      operationId: deletePlaylistItem
+      summary: 'Remove a clip; later positions close the gap.'
+      responses:
+        '204': {description: Removed.}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: hashmark_session
+      description: 'Opaque server-side session token; HttpOnly, SameSite=Lax, sliding 12 h expiry (7 days absolute).'
+  parameters:
+    MatchId: {name: matchId, in: path, required: true, schema: {'$ref': '#/components/schemas/Id'}}
+    InstanceId: {name: instanceId, in: path, required: true, schema: {'$ref': '#/components/schemas/Id'}}
+    CodeWindowId: {name: codeWindowId, in: path, required: true, schema: {'$ref': '#/components/schemas/Id'}}
+    PlaylistId: {name: playlistId, in: path, required: true, schema: {'$ref': '#/components/schemas/Id'}}
+    ItemId: {name: itemId, in: path, required: true, schema: {'$ref': '#/components/schemas/Id'}}
+  responses:
+    BadRequest:
+      description: 'Malformed request (bad JSON, bad query string).'
+      content: {application/problem+json: {schema: {'$ref': '#/components/schemas/Problem'}}}
+    Unauthorized:
+      description: 'No valid session, or bad credentials on login.'
+      content:
+        application/problem+json:
+          schema: {'$ref': '#/components/schemas/Problem'}
+          example:
+            type: 'https://example.com/problems/unauthorized'
+            title: Not signed in
+            status: 401
+            detail: Email or password is incorrect.
+    Forbidden:
+      description: Not allowed (includes the CSRF Origin rejection).
+      content: {application/problem+json: {schema: {'$ref': '#/components/schemas/Problem'}}}
+    NotFound:
+      description: Resource does not exist.
+      content:
+        application/problem+json:
+          schema: {'$ref': '#/components/schemas/Problem'}
+          example:
+            type: 'https://example.com/problems/not-found'
+            title: Not found
+            status: 404
+            detail: Thing 9999 does not exist.
+    Conflict:
+      description: 'State conflict (stale version, duplicate, invalid transition).'
+      content: {application/problem+json: {schema: {'$ref': '#/components/schemas/Problem'}}}
+    ValidationFailed:
+      description: Request is well-formed JSON but fails validation.
+      content:
+        application/problem+json:
+          schema: {'$ref': '#/components/schemas/Problem'}
+          example:
+            type: 'https://example.com/problems/validation'
+            title: Validation failed
+            status: 422
+            detail: One or more fields are invalid.
+            errors: {email: [Enter a valid email address.]}
+    TooManyRequests:
+      description: Too many sign-in attempts.
+      headers: {Retry-After: {schema: {type: integer}}}
+      content:
+        application/problem+json:
+          schema: {'$ref': '#/components/schemas/Problem'}
+          example:
+            type: 'https://example.com/problems/rate-limited'
+            title: Too many attempts
+            status: 429
+            detail: Try again in 60 seconds.
+    PayloadTooLarge:
+      description: Upload exceeds HASHMARK_MAX_UPLOAD_BYTES.
+      content:
+        application/problem+json:
+          schema: {'$ref': '#/components/schemas/Problem'}
+          example:
+            type: 'https://example.com/problems/too-large'
+            title: File too large
+            status: 413
+            detail: The limit is 2 GB.
+    UnsupportedMediaType:
+      description: Not a supported video type.
+      content: {application/problem+json: {schema: {'$ref': '#/components/schemas/Problem'}}}
+    RangeNotSatisfiable:
+      description: 'Range outside the file (Content-Range bytes */size).'
+      content: {application/problem+json: {schema: {'$ref': '#/components/schemas/Problem'}}}
+    MatchOk:
+      description: The match (201 on create).
+      content:
+        application/json:
+          schema: {'$ref': '#/components/schemas/Match'}
+          example:
+            id: 2
+            name: League R7
+            opponent: Northside
+            played_on: '2026-04-19'
+            kind: video
+            sim_variant: null
+            seed: null
+            code_window_id: 1
+            duration_ms: 5652480
+            has_video: true
+            instance_count: 0
+            periods: []
+            created_at: '2026-04-19T18:00:00Z'
+    CodeWindowOk:
+      description: The full code window document.
+      content:
+        application/json:
+          schema: {'$ref': '#/components/schemas/CodeWindow'}
+          example:
+            id: 1
+            name: Football
+            version: 4
+            buttons:
+              - id: 3
+                name: Shot
+                kind: instance
+                hotkey: S
+                color_token: code-2
+                lead_ms: 8000
+                lag_ms: 4000
+                exclusive_group: null
+                sim_event: shot
+            label_groups: [{id: 1, name: Channel, labels: [{id: 20, name: Right, hotkey: Shift+3, color_token: code-6}]}]
+    InstanceChangeOk:
+      description: Authoritative state of every instance the action touched.
+      content:
+        application/json:
+          schema: {'$ref': '#/components/schemas/InstanceChange'}
+          example:
+            action: created
+            adjusted: false
+            primary_id: 101
+            instances:
+              - id: 101
+                match_id: 1
+                button_id: 3
+                code_name: Shot
+                color_token: code-2
+                kind: instance
+                t_ms: 762000
+                start_ms: 754000
+                end_ms: 766000
+                labels: []
+                notes: ''
+    PlaylistOk:
+      description: The playlist with its ordered clips.
+      content:
+        application/json:
+          schema: {'$ref': '#/components/schemas/Playlist'}
+          example:
+            id: 1
+            name: Right-side shots
+            updated_at: '2026-04-13T10:00:00Z'
+            items:
+              - id: 10
+                position: 0
+                instance_id: 101
+                match_id: 1
+                match_name: Spring Cup v Harbor FC
+                match_kind: sim
+                title: Shot - Right
+                start_ms: 754000
+                end_ms: 766000
+                footage_available: true
+                telestration:
+                  at_ms: 760000
+                  show_ms: 3000
+                  shapes: [{type: circle, color: code-4, width: 4, points: [400, 260, 460, 320]}]
+  schemas:
+    Id: {type: integer, format: int64, minimum: 1}
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC3339 UTC.
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: {type: string, format: uri-reference}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        instance: {type: string}
+        errors:
+          type: object
+          description: 'Field path -> human-readable messages (422 only).'
+          additionalProperties: {type: array, items: {type: string}}
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties: {email: {type: string, format: email, maxLength: 254}, password: {type: string, minLength: 1, maxLength: 256}}
+    User:
+      type: object
+      required: [id, email, name]
+      properties: {id: {'$ref': '#/components/schemas/Id'}, email: {type: string, format: email}, name: {type: string}}
+    Ms:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Footage time in integer milliseconds from the start of the footage.
+    ColorToken: {type: string, enum: [code-1, code-2, code-3, code-4, code-5, code-6, code-7, code-8, code-9, code-10]}
+    Hotkey:
+      type: string
+      pattern: '^(Shift\+)?[A-Z0-9]$'
+      description: 'Unique per window; J, K and L are reserved for transport (422).'
+    MatchKind: {type: string, enum: [video, sim]}
+    SimVariant:
+      type: string
+      enum: [match, drill]
+      description: 'match = 2 x 45 min + stoppage; drill = 10 min small-sided practice.'
+    Period:
+      type: object
+      required: [period, start_ms, end_ms]
+      properties:
+        period:
+          type: integer
+          minimum: 1
+          maximum: 4
+          description: '1 = 1st half, 2 = 2nd half, 3-4 = extra time.'
+        start_ms: {'$ref': '#/components/schemas/Ms'}
+        end_ms: {'$ref': '#/components/schemas/Ms'}
+    Match:
+      type: object
+      required: [id, name, opponent, played_on, kind, sim_variant, seed, code_window_id, duration_ms, has_video, instance_count,
+          periods, created_at]
+      properties:
+        id: {'$ref': '#/components/schemas/Id'}
+        name: {type: string}
+        opponent: {type: string}
+        played_on: {type: string, format: date}
+        kind: {'$ref': '#/components/schemas/MatchKind'}
+        sim_variant: {oneOf: [{'$ref': '#/components/schemas/SimVariant'}, {type: 'null'}]}
+        seed: {type: [integer, 'null'], minimum: 0, maximum: 4294967295}
+        code_window_id: {type: [integer, 'null']}
+        duration_ms:
+          type: [integer, 'null']
+          minimum: 0
+          description: Null for a video until the client reports it after loadedmetadata.
+        has_video: {type: boolean}
+        instance_count: {type: integer}
+        periods:
+          type: array
+          description: 'Sim matches get real periods; video matches default to two equal halves once duration is known.'
+          items: {'$ref': '#/components/schemas/Period'}
+        created_at: {'$ref': '#/components/schemas/Timestamp'}
+    MatchList:
+      type: object
+      required: [items, limits]
+      properties:
+        items: {type: array, items: {'$ref': '#/components/schemas/Match'}}
+        limits: {type: object, required: [max_upload_bytes], properties: {max_upload_bytes: {type: integer}}}
+    MatchCreate:
+      type: object
+      required: [name, kind]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        opponent: {type: string, maxLength: 120, default: ''}
+        played_on:
+          type: string
+          format: date
+          description: Defaults to today.
+        kind: {'$ref': '#/components/schemas/MatchKind'}
+        sim_variant: {'$ref': '#/components/schemas/SimVariant'}
+        seed:
+          type: integer
+          minimum: 0
+          maximum: 4294967295
+          description: 'Required for kind=sim; ignored for video.'
+        code_window_id: {'$ref': '#/components/schemas/Id'}
+    MatchPatch:
+      type: object
+      minProperties: 1
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        opponent: {type: string, maxLength: 120}
+        played_on: {type: string, format: date}
+        code_window_id: {'$ref': '#/components/schemas/Id'}
+        duration_ms:
+          type: integer
+          minimum: 1
+          description: Video only (422 for sim). Instances past the new end are clamped.
+    SimFrames:
+      type: object
+      required: [t0_ms, hz, frame_count, entity_count, positions_cm, possession]
+      description: |
+        Entities 0-10 home (shirts 1-11), 11-21 away (shirts 1-11), 22 ball. positions_cm is flat:
+        frame f, entity e -> x at [(f*entity_count+e)*2], y at +1, in centimetres on a 10500 x 6800 pitch
+        (origin top-left, home attacks right in period 1). Frame f is at t0_ms + f*1000/hz.
+      properties:
+        t0_ms: {'$ref': '#/components/schemas/Ms'}
+        hz: {type: integer, const: 10}
+        frame_count: {type: integer}
+        entity_count: {type: integer, const: 23}
+        positions_cm: {type: array, items: {type: integer}}
+        possession:
+          type: array
+          description: 'Per frame, the entity index of the ball carrier, or -1 when loose / dead ball.'
+          items: {type: integer, minimum: -1, maximum: 21}
+    SimEvent: {type: string, enum: [shot, goal, corner, free_kick, throw_in, foul, offside, cross, tackle, save]}
+    TrueEvent:
+      type: object
+      required: [id, event, t_ms, side]
+      properties:
+        id: {type: integer}
+        event: {'$ref': '#/components/schemas/SimEvent'}
+        t_ms: {'$ref': '#/components/schemas/Ms'}
+        side: {type: string, enum: [home, away]}
+    PracticeScore:
+      type: object
+      required: [tolerance_ms, event_count, instance_count, matched_count, precision, recall, mean_offset_ms, missed, extra]
+      description: Only buttons with a sim_event are scored. precision/recall are 0..1 rounded to 4 dp (null when undefined).
+      properties:
+        tolerance_ms: {type: integer}
+        event_count: {type: integer}
+        instance_count: {type: integer}
+        matched_count: {type: integer}
+        precision: {type: [number, 'null']}
+        recall: {type: [number, 'null']}
+        mean_offset_ms:
+          type: [integer, 'null']
+          description: 'Mean of (instance t_ms - event t_ms) over matches; negative = early.'
+        missed: {type: array, items: {'$ref': '#/components/schemas/TrueEvent'}}
+        extra:
+          type: array
+          items:
+            type: object
+            required: [instance_id, button_id, code_name, t_ms]
+            properties:
+              instance_id: {'$ref': '#/components/schemas/Id'}
+              button_id: {'$ref': '#/components/schemas/Id'}
+              code_name: {type: string}
+              t_ms: {'$ref': '#/components/schemas/Ms'}
+    Button:
+      type: object
+      required: [name, kind, color_token]
+      description: 'An instance or toggle button. Array order is position; send id to update, omit to create.'
+      properties:
+        id: {'$ref': '#/components/schemas/Id'}
+        name: {type: string, minLength: 1, maxLength: 40}
+        kind: {type: string, enum: [instance, toggle]}
+        hotkey: {oneOf: [{'$ref': '#/components/schemas/Hotkey'}, {type: 'null'}]}
+        color_token: {'$ref': '#/components/schemas/ColorToken'}
+        lead_ms: {type: integer, minimum: 0, maximum: 120000, default: 5000}
+        lag_ms: {type: integer, minimum: 0, maximum: 120000, default: 5000}
+        exclusive_group:
+          type: [string, 'null']
+          maxLength: 40
+          description: Toggle only. Toggles in the same group never overlap.
+        sim_event:
+          oneOf: [{'$ref': '#/components/schemas/SimEvent'}, {type: 'null'}]
+          description: Which true event this code is scored against in practice mode.
+    Label:
+      type: object
+      required: [name, color_token]
+      properties:
+        id: {'$ref': '#/components/schemas/Id'}
+        name: {type: string, minLength: 1, maxLength: 40}
+        hotkey: {oneOf: [{'$ref': '#/components/schemas/Hotkey'}, {type: 'null'}]}
+        color_token: {'$ref': '#/components/schemas/ColorToken'}
+    LabelGroup:
+      type: object
+      required: [name, labels]
+      description: At most one label per group on an instance.
+      properties:
+        id: {'$ref': '#/components/schemas/Id'}
+        name: {type: string, minLength: 1, maxLength: 40}
+        labels: {type: array, maxItems: 40, items: {'$ref': '#/components/schemas/Label'}}
+    CodeWindowSummary:
+      type: object
+      required: [id, name, button_count, match_count, updated_at]
+      properties:
+        id: {'$ref': '#/components/schemas/Id'}
+        name: {type: string}
+        button_count: {type: integer}
+        match_count: {type: integer}
+        updated_at: {'$ref': '#/components/schemas/Timestamp'}
+    CodeWindow:
+      type: object
+      required: [id, name, version, buttons, label_groups]
+      properties:
+        id: {'$ref': '#/components/schemas/Id'}
+        name: {type: string}
+        version:
+          type: integer
+          description: 'Incremented on every save; send it back on PUT.'
+        buttons: {type: array, items: {'$ref': '#/components/schemas/Button'}}
+        label_groups: {type: array, items: {'$ref': '#/components/schemas/LabelGroup'}}
+    CodeWindowWrite:
+      type: object
+      required: [name]
+      description: 'Array order = position. POST may send from_template instead of buttons/label_groups.'
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        version:
+          type: integer
+          description: Required on PUT.
+        from_template: {type: string, enum: [football]}
+        buttons: {type: array, maxItems: 60, items: {'$ref': '#/components/schemas/Button'}}
+        label_groups: {type: array, maxItems: 10, items: {'$ref': '#/components/schemas/LabelGroup'}}
+    InstanceLabel:
+      type: object
+      required: [id, name, group_id, group_name]
+      properties:
+        id: {'$ref': '#/components/schemas/Id'}
+        name: {type: string}
+        group_id: {'$ref': '#/components/schemas/Id'}
+        group_name: {type: string}
+    Instance:
+      type: object
+      required: [id, match_id, button_id, code_name, color_token, kind, t_ms, start_ms, end_ms, labels, notes]
+      properties:
+        id: {'$ref': '#/components/schemas/Id'}
+        match_id: {'$ref': '#/components/schemas/Id'}
+        button_id: {'$ref': '#/components/schemas/Id'}
+        code_name: {type: string}
+        color_token: {'$ref': '#/components/schemas/ColorToken'}
+        kind: {type: string, enum: [instance, toggle]}
+        t_ms:
+          '$ref': '#/components/schemas/Ms'
+          description: 'Press time (toggle = start press); used for practice scoring.'
+        start_ms: {'$ref': '#/components/schemas/Ms'}
+        end_ms:
+          type: [integer, 'null']
+          minimum: 1
+          description: Null while a toggle is running.
+        labels: {type: array, items: {'$ref': '#/components/schemas/InstanceLabel'}}
+        notes: {type: string}
+    PressRequest:
+      type: object
+      required: [button_id]
+      description: 'Exactly one of t_ms (a press) or start_ms+end_ms (manual range / undo; instance or toggle buttons only).'
+      properties:
+        button_id: {'$ref': '#/components/schemas/Id'}
+        t_ms: {'$ref': '#/components/schemas/Ms'}
+        start_ms: {'$ref': '#/components/schemas/Ms'}
+        end_ms: {'$ref': '#/components/schemas/Ms'}
+        target_instance_id:
+          '$ref': '#/components/schemas/Id'
+          description: 'Label presses only; defaults to the most recently created instance in this match.'
+        label_ids: {type: array, items: {'$ref': '#/components/schemas/Id'}}
+        notes: {type: string, maxLength: 2000}
+    InstancePatch:
+      type: object
+      minProperties: 1
+      properties:
+        start_ms: {'$ref': '#/components/schemas/Ms'}
+        end_ms: {'$ref': '#/components/schemas/Ms'}
+        label_ids:
+          type: array
+          description: 'Replaces all labels; at most one per label group (422).'
+          items: {'$ref': '#/components/schemas/Id'}
+        notes: {type: string, maxLength: 2000}
+    InstanceChange:
+      type: object
+      required: [action, adjusted, primary_id, instances]
+      properties:
+        action:
+          type: string
+          enum: [created, started, stopped, labelled, unlabelled, updated]
+          description: 'unlabelled = the pressed label was already on the target and was removed.'
+        adjusted:
+          type: boolean
+          description: True when the server moved an edge (clamp or exclusivity) away from what was asked.
+        primary_id: {'$ref': '#/components/schemas/Id'}
+        instances:
+          type: array
+          description: The primary instance plus any toggle the server ended (exclusive group).
+          items: {'$ref': '#/components/schemas/Instance'}
+    Tally: {type: object, required: [count, duration_ms], properties: {count: {type: integer}, duration_ms: {type: integer}}}
+    Matrix:
+      type: object
+      required: [label_groups, rows, column_totals, grand_total]
+      properties:
+        label_groups: {type: array, items: {'$ref': '#/components/schemas/LabelGroup'}}
+        rows:
+          type: array
+          items:
+            type: object
+            required: [button_id, code_name, color_token, total, no_label, cells]
+            properties:
+              button_id: {'$ref': '#/components/schemas/Id'}
+              code_name: {type: string}
+              color_token: {'$ref': '#/components/schemas/ColorToken'}
+              total: {'$ref': '#/components/schemas/Tally'}
+              no_label: {'$ref': '#/components/schemas/Tally'}
+              cells:
+                type: array
+                description: 'One per label, in label_groups order (zeros included).'
+                items: {'$ref': '#/components/schemas/MatrixCell'}
+        column_totals: {type: array, items: {'$ref': '#/components/schemas/MatrixCell'}}
+        grand_total: {'$ref': '#/components/schemas/Tally'}
+    MatrixCell:
+      type: object
+      required: [label_id, count, duration_ms]
+      properties: {label_id: {'$ref': '#/components/schemas/Id'}, count: {type: integer}, duration_ms: {type: integer}}
+    SorterCondition:
+      type: object
+      required: [ref]
+      properties:
+        join:
+          type: string
+          enum: [and, or]
+          default: and
+          description: Operator joining this condition to the previous one (ignored on the first).
+        negate: {type: boolean, default: false}
+        ref:
+          type: string
+          enum: [code, label, any_label]
+          description: 'any_label with negate=true is the matrix "No label" column.'
+        id:
+          '$ref': '#/components/schemas/Id'
+          description: 'Button id (code) or label id; omitted for any_label.'
+    SorterQuery:
+      type: object
+      properties:
+        conditions: {type: array, maxItems: 20, items: {'$ref': '#/components/schemas/SorterCondition'}}
+        from_ms: {'$ref': '#/components/schemas/Ms'}
+        to_ms: {'$ref': '#/components/schemas/Ms'}
+        period:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 4
+          description: 'Null = all; 3 means extra time (periods 3 and 4).'
+    SorterResult:
+      type: object
+      required: [description, count, total_duration_ms, instances]
+      properties:
+        description: {type: string}
+        count: {type: integer}
+        total_duration_ms: {type: integer}
+        instances: {type: array, items: {'$ref': '#/components/schemas/Instance'}}
+    ShapeColor: {type: string, enum: [white, playhead, code-4, code-3, code-1, black]}
+    Shape:
+      type: object
+      required: [type, color, width, points]
+      description: |
+        Coordinates in the 1000 x 562 overlay space. arrow/line = [x1,y1,x2,y2]; circle = bounding box
+        [x1,y1,x2,y2]; text = [x,y] + text; pen = polyline [x1,y1,...].
+      properties:
+        type: {type: string, enum: [arrow, line, circle, text, pen]}
+        color: {'$ref': '#/components/schemas/ShapeColor'}
+        width: {type: integer, enum: [2, 4, 6]}
+        points: {type: array, minItems: 2, maxItems: 2000, items: {type: integer, minimum: 0, maximum: 1000}}
+        text: {type: string, maxLength: 200}
+    Telestration:
+      type: object
+      required: [at_ms, show_ms, shapes]
+      properties:
+        at_ms: {'$ref': '#/components/schemas/Ms'}
+        show_ms: {type: integer, minimum: 500, maximum: 60000}
+        shapes: {type: array, maxItems: 100, items: {'$ref': '#/components/schemas/Shape'}}
+    PlaylistItem:
+      type: object
+      required: [id, position, instance_id, match_id, match_name, match_kind, title, start_ms, end_ms, footage_available,
+          telestration]
+      properties:
+        id: {'$ref': '#/components/schemas/Id'}
+        position: {type: integer}
+        instance_id:
+          type: [integer, 'null']
+          description: 'Source instance; null if it was deleted (the clip keeps its own times).'
+        match_id: {'$ref': '#/components/schemas/Id'}
+        match_name: {type: string}
+        match_kind: {'$ref': '#/components/schemas/MatchKind'}
+        title: {type: string}
+        start_ms: {'$ref': '#/components/schemas/Ms'}
+        end_ms: {'$ref': '#/components/schemas/Ms'}
+        footage_available:
+          type: boolean
+          description: False for a video match whose file is missing (skipped in Present).
+        telestration: {oneOf: [{'$ref': '#/components/schemas/Telestration'}, {type: 'null'}]}
+    Playlist:
+      type: object
+      required: [id, name, updated_at, items]
+      properties:
+        id: {'$ref': '#/components/schemas/Id'}
+        name: {type: string}
+        updated_at: {'$ref': '#/components/schemas/Timestamp'}
+        items: {type: array, items: {'$ref': '#/components/schemas/PlaylistItem'}}
+    PlaylistSummary:
+      type: object
+      required: [id, name, clip_count, total_duration_ms, updated_at]
+      properties:
+        id: {'$ref': '#/components/schemas/Id'}
+        name: {type: string}
+        clip_count: {type: integer}
+        total_duration_ms: {type: integer}
+        updated_at: {'$ref': '#/components/schemas/Timestamp'}
+    PlaylistCreate:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        instance_ids: {type: array, maxItems: 500, items: {'$ref': '#/components/schemas/Id'}}
+    PlaylistPatch: {type: object, required: [name], properties: {name: {type: string, minLength: 1, maxLength: 120}}}
+    PlaylistItemsAdd:
+      type: object
+      required: [items]
+      properties:
+        position:
+          type: integer
+          minimum: 0
+          description: 'Insert before this index; default = append.'
+        items:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            required: [instance_id]
+            description: "Times/title default to the instance's; telestration lets undo restore a removed clip exactly."
+            properties:
+              instance_id: {'$ref': '#/components/schemas/Id'}
+              start_ms: {'$ref': '#/components/schemas/Ms'}
+              end_ms: {'$ref': '#/components/schemas/Ms'}
+              title: {type: string, maxLength: 120}
+              telestration: {'$ref': '#/components/schemas/Telestration'}
+    PlaylistOrder:
+      type: object
+      required: [item_ids]
+      properties: {item_ids: {type: array, items: {'$ref': '#/components/schemas/Id'}}}
+    PlaylistItemPatch:
+      type: object
+      minProperties: 1
+      properties:
+        start_ms: {'$ref': '#/components/schemas/Ms'}
+        end_ms: {'$ref': '#/components/schemas/Ms'}
+        title: {type: string, minLength: 1, maxLength: 120}
+        telestration: {oneOf: [{'$ref': '#/components/schemas/Telestration'}, {type: 'null'}]}

@@ -1,0 +1,421 @@
+-- 0002: Winnow domain schema. Applies after 0001_auth.sql. BACKEND copies this to api/migrations/0002_domain.sql.
+-- Postgres is the source of truth; the Tantivy index is derived from `documents` (see ADR.md).
+-- Every index states the query it serves. Ids are bigint identity; timestamps timestamptz (UTC).
+
+-- Roles (admin, reviewer). No user-management UI; the seed sets them.
+ALTER TABLE users ADD COLUMN role text NOT NULL DEFAULT 'reviewer' CHECK (role IN ('admin', 'reviewer'));
+
+CREATE TABLE matters (
+    id                    bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name                  text        NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
+    is_demo               boolean     NOT NULL DEFAULT false, -- generated corpus: corpus_truth + demo reviewer available
+    corpus_seed           bigint,                             -- WINNOW_CORPUS_SEED when is_demo
+    index_schema_version  integer     NOT NULL DEFAULT 0,     -- version of the Tantivy schema last built for this matter
+    index_built_at        timestamptz,
+    index_doc_count       integer     NOT NULL DEFAULT 0,
+    codes_since_train     integer     NOT NULL DEFAULT 0,     -- auto-retrain trigger at 50
+    current_model_run_id  bigint,                             -- FK added below (circular)
+    created_at            timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX matters_name_uq ON matters (name);
+
+CREATE TABLE custodians (
+    id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    matter_id  bigint NOT NULL REFERENCES matters (id) ON DELETE CASCADE,
+    name       text   NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
+    email      text   NOT NULL CHECK (email = lower(email)),
+    UNIQUE (matter_id, email) -- ingest upsert by mailbox address; also serves "custodians of matter" list
+);
+
+-- Background jobs run as in-process Tokio tasks; this table is their progress record (polled by the UI).
+CREATE TABLE jobs (
+    id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    matter_id      bigint      NOT NULL REFERENCES matters (id) ON DELETE CASCADE,
+    kind           text        NOT NULL CHECK (kind IN ('ingest', 'reindex', 'train', 'production', 'auto_review')),
+    status         text        NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'running', 'succeeded', 'failed')),
+    progress_done  integer     NOT NULL DEFAULT 0 CHECK (progress_done >= 0),
+    progress_total integer     NOT NULL DEFAULT 0 CHECK (progress_total >= 0),
+    message        text,                  -- ids/counts only, never document text
+    error          text,
+    created_by     bigint REFERENCES users (id) ON DELETE SET NULL,
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    started_at     timestamptz,
+    finished_at    timestamptz
+);
+-- "Is a job of this kind already running for this matter?" (one reindex/train/production at a time) and
+-- startup recovery (mark running jobs failed after a crash).
+CREATE INDEX jobs_matter_kind_status_idx ON jobs (matter_id, kind, status);
+
+CREATE TABLE threads (
+    id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    matter_id      bigint  NOT NULL REFERENCES matters (id) ON DELETE CASCADE,
+    method         text    NOT NULL CHECK (method IN ('headers', 'subject_fallback', 'mixed')),
+    subject_norm   text    NOT NULL,           -- "re:"/"fw:" stripped, lowercased
+    root_message_id text,                      -- Message-ID of the root when known
+    message_count  integer NOT NULL DEFAULT 0,
+    inclusive_count integer NOT NULL DEFAULT 0
+);
+-- Ingest summary counts threads per matter; FK cascade on matter delete.
+CREATE INDEX threads_matter_idx ON threads (matter_id);
+
+CREATE TABLE dup_groups (
+    id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    matter_id           bigint  NOT NULL REFERENCES matters (id) ON DELETE CASCADE,
+    sha256              bytea   NOT NULL CHECK (length(sha256) = 32), -- normalized body + attachment hashes
+    primary_document_id bigint,                                       -- FK added below; the one reviewable copy
+    copy_count          integer NOT NULL DEFAULT 1,
+    UNIQUE (matter_id, sha256) -- ingest looks up an existing group by hash
+);
+
+CREATE TABLE near_dup_groups (
+    id                bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    matter_id         bigint  NOT NULL REFERENCES matters (id) ON DELETE CASCADE,
+    pivot_document_id bigint,                     -- FK added below; the longest member
+    member_count      integer NOT NULL DEFAULT 1,
+    threshold         real    NOT NULL DEFAULT 0.80
+);
+-- Ingest summary counts near-dup groups per matter.
+CREATE INDEX near_dup_groups_matter_idx ON near_dup_groups (matter_id);
+
+CREATE TABLE documents (
+    -- BY DEFAULT so bulk ingest can pre-allocate ids (nextval) and set family_id/parent_id in one UNNEST insert.
+    id                      bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    matter_id               bigint  NOT NULL REFERENCES matters (id) ON DELETE CASCADE,
+    custodian_id            bigint  NOT NULL REFERENCES custodians (id),
+    kind                    text    NOT NULL CHECK (kind IN ('message', 'attachment')),
+    family_id               bigint  NOT NULL,     -- id of the top-level message (self for a message)
+    parent_id               bigint REFERENCES documents (id) ON DELETE CASCADE, -- attachment -> its message
+    attachment_index        smallint,             -- order within the family (0-based) for attachments
+    thread_id               bigint REFERENCES threads (id) ON DELETE SET NULL,  -- messages only
+    thread_parent_id        bigint REFERENCES documents (id) ON DELETE SET NULL, -- message it replies to
+    thread_reason           text CHECK (thread_reason IN ('root', 'in_reply_to', 'references', 'subject_fallback')),
+    thread_position         integer,              -- pre-order position in the thread tree
+    thread_depth            smallint,
+    is_inclusive            boolean NOT NULL DEFAULT false,
+    inclusive_reason        text,                 -- e.g. "contains all 3 earlier messages" / "has unique attachment"
+    dup_group_id            bigint  NOT NULL REFERENCES dup_groups (id),
+    is_primary              boolean NOT NULL DEFAULT true, -- the reviewable copy of its dup group
+    near_dup_group_id       bigint REFERENCES near_dup_groups (id) ON DELETE SET NULL,
+    near_dup_score          real CHECK (near_dup_score BETWEEN 0 AND 1), -- Jaccard estimate vs pivot (1.0 for pivot)
+    near_dup_shared_shingles integer,             -- exact shared 5-word shingles vs pivot (for "Why")
+    near_dup_union_shingles  integer,
+    sha256                  bytea   NOT NULL CHECK (length(sha256) = 32),   -- dedupe hash (see ADR)
+    body_sha256             bytea   NOT NULL CHECK (length(body_sha256) = 32), -- normalized body only
+    message_id              text,                 -- RFC 5322 Message-ID (may be absent: header-stripped)
+    in_reply_to             text,
+    references_ids          text[]  NOT NULL DEFAULT '{}',
+    subject                 text    NOT NULL DEFAULT '',
+    from_addr               text,
+    from_name               text,
+    to_addrs                text[]  NOT NULL DEFAULT '{}',
+    cc_addrs                text[]  NOT NULL DEFAULT '{}',
+    bcc_addrs               text[]  NOT NULL DEFAULT '{}',
+    sent_at                 timestamptz,          -- attachments inherit the parent's
+    filename                text,                 -- attachments only
+    mime_type               text,
+    extraction_note         text,                 -- e.g. ".docx stored as extracted text; binary extraction out of scope"
+    body_text               text    NOT NULL DEFAULT '',
+    size_bytes              integer NOT NULL DEFAULT 0,
+    has_attachments         boolean NOT NULL DEFAULT false,
+    source_path             text,                 -- Maildir path for imports; null for generated corpus
+    created_at              timestamptz NOT NULL DEFAULT now(),
+    CHECK ((kind = 'attachment') = (parent_id IS NOT NULL))
+);
+-- Paged scans for reindex and the ingest summary (WHERE matter_id = $1 ORDER BY id).
+CREATE INDEX documents_matter_id_idx ON documents (matter_id, id);
+-- Family expansion: coding a parent applies to the family; production adds family members.
+CREATE INDEX documents_family_idx ON documents (family_id);
+-- Attachment tabs for a message (WHERE parent_id = $1 ORDER BY attachment_index); FK cascade.
+CREATE INDEX documents_parent_idx ON documents (parent_id) WHERE parent_id IS NOT NULL;
+-- Thread pane: all messages of a thread in tree order.
+CREATE INDEX documents_thread_idx ON documents (thread_id, thread_position) WHERE thread_id IS NOT NULL;
+-- FK on delete-set-null; and child lookups when building the thread tree.
+CREATE INDEX documents_thread_parent_idx ON documents (thread_parent_id) WHERE thread_parent_id IS NOT NULL;
+-- "Collapse duplicates": copies of a group; dedupe savings in the summary.
+CREATE INDEX documents_dup_group_idx ON documents (dup_group_id);
+-- Near-dup pane: siblings of a group ordered by score.
+CREATE INDEX documents_near_dup_idx ON documents (near_dup_group_id, near_dup_score DESC) WHERE near_dup_group_id IS NOT NULL;
+-- Per-custodian counts in the summary; custodian facet fallback.
+CREATE INDEX documents_custodian_idx ON documents (custodian_id);
+-- Threading at ingest resolves In-Reply-To / References by Message-ID within a matter.
+CREATE INDEX documents_message_id_idx ON documents (matter_id, message_id) WHERE message_id IS NOT NULL;
+
+ALTER TABLE documents ADD FOREIGN KEY (family_id) REFERENCES documents (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE dup_groups ADD FOREIGN KEY (primary_document_id) REFERENCES documents (id) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE near_dup_groups ADD FOREIGN KEY (pivot_document_id) REFERENCES documents (id) DEFERRABLE INITIALLY DEFERRED;
+
+-- "Also held by": every custodian that held a copy of the primary document (precomputed at ingest).
+CREATE TABLE doc_custodians (
+    document_id        bigint NOT NULL REFERENCES documents (id) ON DELETE CASCADE, -- the primary copy
+    custodian_id       bigint NOT NULL REFERENCES custodians (id) ON DELETE CASCADE,
+    source_document_id bigint NOT NULL REFERENCES documents (id) ON DELETE CASCADE, -- that custodian's copy
+    PRIMARY KEY (document_id, custodian_id) -- document pane lists holders of one document
+);
+-- Custodian search filter / facet maps a custodian to every primary it held.
+CREATE INDEX doc_custodians_custodian_idx ON doc_custodians (custodian_id);
+-- FK cascade from the copy.
+CREATE INDEX doc_custodians_source_idx ON doc_custodians (source_document_id);
+
+-- Privilege rule hits (suggestions only; a person codes the document).
+CREATE TABLE privilege_hits (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    document_id  bigint   NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
+    rule         text     NOT NULL CHECK (rule IN ('counsel_domain', 'counsel_address', 'phrase', 'participant')),
+    rule_detail  text     NOT NULL,  -- the configured entry that fired, e.g. "pellmaw-law.example" or "privileged & confidential"
+    field        text     NOT NULL CHECK (field IN ('from', 'to', 'cc', 'bcc', 'subject', 'body')),
+    evidence     text     NOT NULL,  -- matched text (an address or the phrase as written), <= 200 chars
+    start_offset integer,            -- UTF-16 offsets into the field for body/subject hits
+    end_offset   integer
+);
+-- Why pane (hits for one document) and privilege queue (documents having any hit).
+CREATE INDEX privilege_hits_document_idx ON privilege_hits (document_id);
+
+-- Current coding state, one row per coded primary document. Copies read their primary's row.
+CREATE TABLE codes (
+    document_id  bigint      PRIMARY KEY REFERENCES documents (id) ON DELETE CASCADE,
+    matter_id    bigint      NOT NULL REFERENCES matters (id) ON DELETE CASCADE,
+    responsive   boolean,                -- null = not yet decided
+    privileged   text        CHECK (privileged IN ('attorney_client', 'work_product')), -- null = not privileged
+    hot          boolean     NOT NULL DEFAULT false,
+    note         text        NOT NULL DEFAULT '' CHECK (length(note) <= 1000),
+    tags         text[]      NOT NULL DEFAULT '{}',
+    version      integer     NOT NULL DEFAULT 1,     -- optimistic concurrency (expected_version on write)
+    coded_by     bigint REFERENCES users (id) ON DELETE SET NULL,
+    coded_by_demo boolean    NOT NULL DEFAULT false,
+    coded_at     timestamptz NOT NULL DEFAULT now()
+);
+-- Search coding filters/facets, production selection and training set: WHERE matter_id AND responsive/privilege.
+CREATE INDEX codes_matter_resp_idx ON codes (matter_id, responsive, privileged);
+-- Hot filter.
+CREATE INDEX codes_matter_hot_idx ON codes (matter_id) WHERE hot;
+-- Tag filter / facet.
+CREATE INDEX codes_tags_gin ON codes USING gin (tags);
+
+-- Append-only coding history (never updated or deleted; the audit trail of each decision).
+CREATE TABLE code_events (
+    id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    document_id    bigint      NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
+    matter_id      bigint      NOT NULL REFERENCES matters (id) ON DELETE CASCADE,
+    user_id        bigint REFERENCES users (id) ON DELETE SET NULL,
+    actor          text        NOT NULL CHECK (actor IN ('user', 'demo-reviewer')),
+    responsive     boolean,
+    privileged     text,
+    hot            boolean     NOT NULL,
+    note           text        NOT NULL,
+    tags           text[]      NOT NULL,
+    via_family_of  bigint REFERENCES documents (id) ON DELETE SET NULL, -- set when applied from a parent
+    batch_id       bigint,
+    created_at     timestamptz NOT NULL DEFAULT now()
+);
+-- Coding history of one document (Why/history), newest first.
+CREATE INDEX code_events_document_idx ON code_events (document_id, id DESC);
+-- Model trigger "codes since last train" and matter-wide counts by time.
+CREATE INDEX code_events_matter_idx ON code_events (matter_id, created_at);
+
+CREATE TABLE saved_searches (
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    matter_id   bigint      NOT NULL REFERENCES matters (id) ON DELETE CASCADE,
+    name        text        NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+    query       text        NOT NULL DEFAULT '' CHECK (length(query) <= 2000),
+    filters     jsonb       NOT NULL DEFAULT '{}', -- SearchFilters as in openapi.yaml
+    options     jsonb       NOT NULL DEFAULT '{}', -- {collapse_duplicates, inclusive_only}
+    created_by  bigint REFERENCES users (id) ON DELETE SET NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (matter_id, name) -- list per matter ordered by name; no duplicate names
+);
+
+CREATE TABLE batches (
+    id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    matter_id       bigint      NOT NULL REFERENCES matters (id) ON DELETE CASCADE,
+    name            text        NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+    kind            text        NOT NULL CHECK (kind IN ('search', 'manual', 'validation')),
+    saved_search_id bigint REFERENCES saved_searches (id) ON DELETE SET NULL,
+    item_count      integer     NOT NULL DEFAULT 0,
+    created_by      bigint REFERENCES users (id) ON DELETE SET NULL,
+    created_at      timestamptz NOT NULL DEFAULT now()
+);
+-- Batch list per matter, newest first.
+CREATE INDEX batches_matter_idx ON batches (matter_id, id DESC);
+-- FK set-null on saved search delete.
+CREATE INDEX batches_saved_search_idx ON batches (saved_search_id) WHERE saved_search_id IS NOT NULL;
+
+CREATE TABLE batch_items (
+    batch_id    bigint  NOT NULL REFERENCES batches (id) ON DELETE CASCADE,
+    position    integer NOT NULL CHECK (position >= 0),
+    document_id bigint  NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
+    PRIMARY KEY (batch_id, position),   -- queue in batch order; next = position > $after LIMIT 1
+    UNIQUE (batch_id, document_id)      -- no doc twice; locate current position of a doc
+);
+-- FK cascade on document delete.
+CREATE INDEX batch_items_document_idx ON batch_items (document_id);
+
+CREATE TABLE model_runs (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    matter_id    bigint      NOT NULL REFERENCES matters (id) ON DELETE CASCADE,
+    job_id       bigint REFERENCES jobs (id) ON DELETE SET NULL,
+    trained_on   integer     NOT NULL,      -- coded documents used
+    positives    integer     NOT NULL,
+    negatives    integer     NOT NULL,
+    feature_dims integer     NOT NULL,      -- hashed feature space (2^18)
+    epochs       integer     NOT NULL,
+    seed         bigint      NOT NULL,
+    top_positive jsonb       NOT NULL DEFAULT '[]', -- [{term, weight}] top 20
+    top_negative jsonb       NOT NULL DEFAULT '[]',
+    histogram    jsonb       NOT NULL DEFAULT '[]', -- 20 buckets over [0,1]: [{lo, hi, count}]
+    created_at   timestamptz NOT NULL DEFAULT now()
+);
+-- Model card: latest run per matter.
+CREATE INDEX model_runs_matter_idx ON model_runs (matter_id, id DESC);
+ALTER TABLE matters ADD FOREIGN KEY (current_model_run_id) REFERENCES model_runs (id) ON DELETE SET NULL;
+
+-- Scores of every primary document for a run. Only the current and previous run are kept (pruned after train).
+CREATE TABLE doc_scores (
+    model_run_id bigint NOT NULL REFERENCES model_runs (id) ON DELETE CASCADE,
+    document_id  bigint NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
+    score        real   NOT NULL CHECK (score BETWEEN 0 AND 1),
+    top_terms    jsonb  NOT NULL DEFAULT '[]', -- [{term, weight}] top 8 contributions for this doc (Why pane)
+    PRIMARY KEY (model_run_id, document_id)    -- Why pane: score of one doc in the current run
+);
+-- Prioritized queue: highest score first within the current run (joined to uncoded docs).
+CREATE INDEX doc_scores_rank_idx ON doc_scores (model_run_id, score DESC, document_id);
+-- FK cascade on document delete.
+CREATE INDEX doc_scores_document_idx ON doc_scores (document_id);
+
+-- Elusion test: sample of the unreviewed, predicted-not-responsive pile ("null set").
+CREATE TABLE validations (
+    id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    matter_id        bigint      NOT NULL REFERENCES matters (id) ON DELETE CASCADE,
+    model_run_id     bigint      NOT NULL REFERENCES model_runs (id),
+    batch_id         bigint REFERENCES batches (id) ON DELETE SET NULL, -- validation batch for reviewers
+    cutoff           real        NOT NULL CHECK (cutoff BETWEEN 0 AND 1), -- score < cutoff = predicted not responsive
+    null_set_size    integer     NOT NULL CHECK (null_set_size >= 0),
+    sample_size      integer     NOT NULL CHECK (sample_size > 0),
+    seed             bigint      NOT NULL,
+    reviewed_responsive integer  NOT NULL,   -- coded responsive at creation (recall numerator base)
+    status           text        NOT NULL DEFAULT 'sampling' CHECK (status IN ('sampling', 'complete')),
+    hits             integer,               -- responsive found in the sample (set on completion)
+    created_by       bigint REFERENCES users (id) ON DELETE SET NULL,
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    completed_at     timestamptz,
+    CHECK (sample_size <= null_set_size OR null_set_size = 0)
+);
+-- Validation tab list per matter, newest first.
+CREATE INDEX validations_matter_idx ON validations (matter_id, id DESC);
+-- FK lookups from model_runs/batches.
+CREATE INDEX validations_model_run_idx ON validations (model_run_id);
+CREATE INDEX validations_batch_idx ON validations (batch_id) WHERE batch_id IS NOT NULL;
+
+CREATE TABLE validation_items (
+    validation_id bigint  NOT NULL REFERENCES validations (id) ON DELETE CASCADE,
+    position      integer NOT NULL,
+    document_id   bigint  NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
+    responsive    boolean,                -- null until recorded
+    recorded_by   bigint REFERENCES users (id) ON DELETE SET NULL,
+    recorded_at   timestamptz,
+    PRIMARY KEY (validation_id, position), -- sample listing in order; count recorded/hits
+    UNIQUE (validation_id, document_id)    -- record by (validation, document)
+);
+-- FK cascade on document delete.
+CREATE INDEX validation_items_document_idx ON validation_items (document_id);
+
+CREATE TABLE productions (
+    id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    matter_id       bigint      NOT NULL REFERENCES matters (id) ON DELETE CASCADE,
+    name            text        NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+    source_kind     text        NOT NULL CHECK (source_kind IN ('saved_search', 'tag')),
+    saved_search_id bigint REFERENCES saved_searches (id) ON DELETE SET NULL,
+    tag             text,
+    bates_prefix    text        NOT NULL CHECK (bates_prefix ~ '^[A-Z]{2,10}$'),
+    start_number    integer     NOT NULL CHECK (start_number BETWEEN 1 AND 999999),
+    status          text        NOT NULL DEFAULT 'building' CHECK (status IN ('building', 'complete', 'failed')),
+    job_id          bigint REFERENCES jobs (id) ON DELETE SET NULL,
+    preview         jsonb       NOT NULL, -- ProductionPreview arithmetic frozen at creation
+    doc_count       integer     NOT NULL DEFAULT 0,
+    bates_begin     text,
+    bates_end       text,
+    zip_path        text,                 -- under WINNOW_EXPORT_DIR; never user-supplied
+    zip_sha256      bytea,
+    zip_bytes       bigint,
+    created_by      bigint REFERENCES users (id) ON DELETE SET NULL,
+    created_at      timestamptz NOT NULL DEFAULT now(),
+    built_at        timestamptz,
+    CHECK ((source_kind = 'tag') = (tag IS NOT NULL))
+);
+-- Production list per matter, newest first.
+CREATE INDEX productions_matter_idx ON productions (matter_id, id DESC);
+-- FK set-null on saved search delete.
+CREATE INDEX productions_saved_search_idx ON productions (saved_search_id) WHERE saved_search_id IS NOT NULL;
+-- Immutable once built: block UPDATE of a complete production except no-op.
+CREATE FUNCTION productions_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF OLD.status = 'complete' THEN
+        RAISE EXCEPTION 'production % is immutable once built', OLD.id USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER productions_immutable_trg BEFORE UPDATE ON productions
+    FOR EACH ROW EXECUTE FUNCTION productions_immutable();
+
+CREATE TABLE production_docs (
+    production_id     bigint  NOT NULL REFERENCES productions (id) ON DELETE CASCADE,
+    bates_number      integer NOT NULL CHECK (bates_number BETWEEN 1 AND 999999),
+    document_id       bigint  NOT NULL REFERENCES documents (id),
+    bates             text    NOT NULL,  -- PREFIX || lpad(n, 6, '0'), e.g. WIN000001
+    family_bates_begin text   NOT NULL,
+    family_bates_end   text   NOT NULL,
+    PRIMARY KEY (production_id, bates_number), -- load file in Bates order
+    UNIQUE (production_id, document_id)
+);
+-- FK lookup: "was this document produced?" on the document pane.
+CREATE INDEX production_docs_document_idx ON production_docs (document_id);
+
+CREATE TABLE privilege_log (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    matter_id    bigint      NOT NULL REFERENCES matters (id) ON DELETE CASCADE,
+    document_id  bigint      NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
+    basis        text        NOT NULL CHECK (basis IN ('attorney_client', 'work_product')),
+    description  text        NOT NULL CHECK (length(description) BETWEEN 1 AND 300),
+    version      integer     NOT NULL DEFAULT 1,
+    created_by   bigint REFERENCES users (id) ON DELETE SET NULL,
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    updated_at   timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (matter_id, document_id) -- one line per withheld document; list per matter
+);
+-- FK cascade on document delete.
+CREATE INDEX privilege_log_document_idx ON privilege_log (document_id);
+
+CREATE TABLE audit_log (
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    matter_id   bigint REFERENCES matters (id) ON DELETE CASCADE,
+    user_id     bigint REFERENCES users (id) ON DELETE SET NULL,
+    actor       text        NOT NULL CHECK (actor IN ('user', 'demo-reviewer', 'system')),
+    action      text        NOT NULL CHECK (action IN (
+                  'code', 'code_family', 'batch_create', 'search_save', 'search_delete', 'train',
+                  'validation_create', 'validation_record', 'validation_complete', 'production_create',
+                  'production_download', 'privlog_create', 'privlog_update', 'privlog_delete',
+                  'reindex', 'ingest', 'auto_review')),
+    target_kind text,                    -- 'document', 'batch', 'production', ...
+    target_id   bigint,
+    detail      jsonb       NOT NULL DEFAULT '{}', -- ids and coded values only; never document text
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+-- Audit list per matter, newest first, keyset by id.
+CREATE INDEX audit_log_matter_idx ON audit_log (matter_id, id DESC);
+-- Filter by user (and FK set-null on user delete).
+CREATE INDEX audit_log_user_idx ON audit_log (user_id, id DESC);
+-- Filter by action.
+CREATE INDEX audit_log_action_idx ON audit_log (matter_id, action, id DESC);
+
+-- Ground truth for the generated corpus (demo only; never exposed by review endpoints).
+CREATE TABLE corpus_truth (
+    document_id  bigint  PRIMARY KEY REFERENCES documents (id) ON DELETE CASCADE,
+    matter_id    bigint  NOT NULL REFERENCES matters (id) ON DELETE CASCADE,
+    responsive   boolean NOT NULL,
+    privileged   boolean NOT NULL,
+    hot          boolean NOT NULL,
+    topic        text    NOT NULL,       -- generator template name
+    thread_key   text,                   -- generator's true thread
+    near_dup_key text                    -- generator's true near-dup family
+);
+-- Actual recall for the demo panel: count truly responsive per matter.
+CREATE INDEX corpus_truth_matter_idx ON corpus_truth (matter_id) WHERE responsive;

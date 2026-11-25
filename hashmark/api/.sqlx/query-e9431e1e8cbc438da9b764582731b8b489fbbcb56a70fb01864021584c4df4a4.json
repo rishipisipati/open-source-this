@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE playlist_items SET start_ms = $2, end_ms = $3, title = COALESCE($4, title),\n                  telestration = CASE WHEN $5 THEN $6 ELSE telestration END\n           WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8",
+        "Text",
+        "Bool",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e9431e1e8cbc438da9b764582731b8b489fbbcb56a70fb01864021584c4df4a4"
+}

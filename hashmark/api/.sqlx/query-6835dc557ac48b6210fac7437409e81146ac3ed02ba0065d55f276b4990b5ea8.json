@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE matches SET video_file = $2, video_mime = $3, video_bytes = $4 WHERE id = $1 AND kind = 'video'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6835dc557ac48b6210fac7437409e81146ac3ed02ba0065d55f276b4990b5ea8"
+}

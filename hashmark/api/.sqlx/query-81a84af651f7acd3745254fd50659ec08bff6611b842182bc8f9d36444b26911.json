@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE matches SET name = COALESCE($2, name), opponent = COALESCE($3, opponent),\n                  played_on = COALESCE($4, played_on), code_window_id = COALESCE($5, code_window_id),\n                  duration_ms = COALESCE($6, duration_ms)\n           WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Text",
+        "Date",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "81a84af651f7acd3745254fd50659ec08bff6611b842182bc8f9d36444b26911"
+}

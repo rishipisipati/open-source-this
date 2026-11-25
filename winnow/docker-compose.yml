@@ -1,0 +1,75 @@
+# Winnow local stack: Postgres 16 + Rust API + nginx web (http://localhost:8080).
+# cp .env.example .env   then   docker compose up --build
+name: winnow
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: winnow
+      POSTGRES_USER: winnow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - winnow_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U winnow -d winnow"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: ./api
+    environment:
+      DATABASE_URL: postgres://winnow:${POSTGRES_PASSWORD}@db:5432/winnow
+      WINNOW_BIND: 0.0.0.0:8080
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      WINNOW_TRUSTED_PROXY_HOPS: "1"
+      SEED_DEMO: ${SEED_DEMO:-true}
+      DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-admin@winnow.dev}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?set DEMO_ADMIN_PASSWORD in .env}
+      DEMO_REVIEWERS: ${DEMO_REVIEWERS:-}
+      DEMO_REVIEWER_PASSWORD: ${DEMO_REVIEWER_PASSWORD:-}
+      WINNOW_CORPUS_SIZE: ${WINNOW_CORPUS_SIZE:-20000}
+      WINNOW_CORPUS_SEED: ${WINNOW_CORPUS_SEED:-42}
+      # Derived Tantivy index (rebuilt from Postgres when missing/stale) and production zips.
+      WINNOW_INDEX_DIR: /data/index
+      WINNOW_EXPORT_DIR: /data/exports
+      RUST_LOG: ${RUST_LOG:-info,tower_http=info,sqlx=warn}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+    volumes:
+      - winnow_index:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/winnow-api", "healthcheck"]
+      interval: 10s
+      timeout: 4s
+      # First boot generates + ingests the corpus and builds the index before listening.
+      start_period: 300s
+      retries: 5
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  winnow_pgdata:
+  # Search index + production zips. Safe to delete: the index is rebuilt from Postgres on start.
+  winnow_index:

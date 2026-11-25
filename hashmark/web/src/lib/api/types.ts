@@ -1,0 +1,35 @@
+// Friendly aliases for generated schema types. Add one line per schema you use.
+import type { components } from './schema';
+
+type S = components['schemas'];
+export type User = S['User'];
+export type Problem = S['Problem'];
+export type Match = S['Match'];
+export type MatchList = S['MatchList'];
+export type MatchCreate = S['MatchCreate'];
+export type Period = S['Period'];
+export type SimFrames = S['SimFrames'];
+export type PracticeScore = S['PracticeScore'];
+export type TrueEvent = S['TrueEvent'];
+export type SimEvent = S['SimEvent'];
+export type Button = S['Button'];
+export type Label = S['Label'];
+export type LabelGroup = S['LabelGroup'];
+export type CodeWindowSummary = S['CodeWindowSummary'];
+export type CodeWindow = S['CodeWindow'];
+export type CodeWindowWrite = S['CodeWindowWrite'];
+export type ColorToken = S['ColorToken'];
+export type Instance = S['Instance'];
+export type InstanceChange = S['InstanceChange'];
+export type InstancePatch = S['InstancePatch'];
+export type PressRequest = S['PressRequest'];
+export type Matrix = S['Matrix'];
+export type SorterCondition = S['SorterCondition'];
+export type SorterQuery = S['SorterQuery'];
+export type SorterResult = S['SorterResult'];
+export type Shape = S['Shape'];
+export type ShapeColor = S['ShapeColor'];
+export type Telestration = S['Telestration'];
+export type PlaylistItem = S['PlaylistItem'];
+export type Playlist = S['Playlist'];
+export type PlaylistSummary = S['PlaylistSummary'];

@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT w.id, w.name, w.updated_at,\n                  (SELECT COUNT(*) FROM buttons b WHERE b.code_window_id = w.id AND b.kind <> 'label' AND b.archived_at IS NULL) AS \"button_count!\",\n                  (SELECT COUNT(*) FROM matches m WHERE m.code_window_id = w.id) AS \"match_count!\"\n           FROM code_windows w WHERE w.archived_at IS NULL ORDER BY w.name, w.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "button_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "match_count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "c320364d77b428ef26cc9bbe30b3e8a268111c479b9245de9513589d6b40b9e8"
+}

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, label_group_id AS \"label_group_id!\" FROM buttons\n           WHERE code_window_id = $1 AND kind = 'label' AND archived_at IS NULL AND id = ANY($2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "label_group_id!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "59727ff937903f655501b8eaae9067e8eb878c9ea60f6395ef08d04d0c975bc4"
+}

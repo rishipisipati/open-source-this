@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT il.instance_id, b.id, b.name, g.id AS group_id, g.name AS group_name\n           FROM instance_labels il\n           JOIN buttons b ON b.id = il.label_id\n           JOIN label_groups g ON g.id = il.label_group_id\n           WHERE il.instance_id = ANY($1)\n           ORDER BY g.position, g.id, b.position, b.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "instance_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "group_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "group_name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b44ad31bf8fc2ea678312bec93a5bbe663f7b5ac3fe51456fa82b2b3ba8edeee"
+}

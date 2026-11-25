@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO playlist_items (playlist_id, position, instance_id, match_id, title, start_ms, end_ms, telestration)\n           SELECT $1, * FROM UNNEST($2::int4[], $3::int8[], $4::int8[], $5::text[], $6::int8[], $7::int8[], $8::jsonb[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4Array",
+        "Int8Array",
+        "Int8Array",
+        "TextArray",
+        "Int8Array",
+        "Int8Array",
+        "JsonbArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "35ffe082a94f0363787825396dafb50806d73b0014875e6661c5f2f83bf82d58"
+}

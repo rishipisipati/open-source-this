@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT sim_event AS \"e!\" FROM buttons WHERE code_window_id = $1 AND archived_at IS NULL AND sim_event IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "e!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "970dc78532ef8956d66c5193f1003ddc14eb1f4292b175b63d3b6c5a30effbfc"
+}

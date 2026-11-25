@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, code_window_id, kind, name, lead_ms, lag_ms, exclusive_group, label_group_id,\n                  (archived_at IS NOT NULL) AS \"archived!\"\n           FROM buttons WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "code_window_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "lead_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "lag_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "exclusive_group",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "label_group_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "archived!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "cc125df68cccd84c73682691e5c1ced97953d280a6eae4052a911981e4a96102"
+}

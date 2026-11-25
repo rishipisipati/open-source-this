@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, kind, name, hotkey, color_token, lead_ms, lag_ms, exclusive_group, sim_event, label_group_id\n           FROM buttons WHERE code_window_id = $1 AND archived_at IS NULL ORDER BY position, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "hotkey",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "color_token",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "lead_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "lag_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "exclusive_group",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "sim_event",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "label_group_id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "f56a8169f4103a7d6d30813ae24696510a1fdf95331d851448f9e4297691cfde"
+}

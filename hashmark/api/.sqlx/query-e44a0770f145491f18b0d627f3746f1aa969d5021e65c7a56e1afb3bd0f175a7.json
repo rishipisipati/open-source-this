@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE buttons b SET kind = u.kind, name = u.name, hotkey = u.hotkey, color_token = u.color,\n                  lead_ms = u.lead, lag_ms = u.lag, exclusive_group = u.eg, sim_event = u.ev,\n                  label_group_id = u.lg, position = u.position\n           FROM UNNEST($2::int8[], $3::text[], $4::text[], $5::text[], $6::text[], $7::int4[], $8::int4[], $9::text[], $10::text[], $11::int8[], $12::int4[])\n                AS u(id, kind, name, hotkey, color, lead, lag, eg, ev, lg, position)\n           WHERE b.id = u.id AND b.code_window_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int4Array",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "Int8Array",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e44a0770f145491f18b0d627f3746f1aa969d5021e65c7a56e1afb3bd0f175a7"
+}

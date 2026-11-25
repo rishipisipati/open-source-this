@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE buttons SET hotkey = NULL WHERE code_window_id = $1 AND archived_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "af24f5785d1c7fb98e8a9a3cc245454547735132294215bbb1ebb55c1818de73"
+}

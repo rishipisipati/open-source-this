@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winnow Review mockup</title>
+<link rel="stylesheet" href="../../web/src/tokens.css">
+<style>
+  :root { --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    --font-read: "Iowan Old Style", "Charter", "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--u-bg); color: var(--u-ink); font: 13px/1.25rem var(--font-sans); -webkit-font-smoothing: antialiased; }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums slashed-zero; }
+  .app { display: grid; grid-template-columns: 56px 1fr; grid-template-rows: 48px 1fr; height: 100vh; }
+  header.top { grid-column: 1 / 3; display: flex; align-items: center; gap: 16px; padding: 0 16px 0 14px; border-bottom: 1px solid var(--u-line); background: var(--u-surface); }
+  .brand { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; letter-spacing: -.01em; width: 170px; }
+  .matter { color: var(--u-ink-2); }
+  .matter b { color: var(--u-ink); font-weight: 600; }
+  .spacer { flex: 1; }
+  .iconbtn { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--u-line); background: var(--u-surface); color: var(--u-ink-2); display: grid; place-items: center; font-size: 13px; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--u-surface-3); color: var(--u-ink); display: grid; place-items: center; font-weight: 600; font-size: 11px; }
+  nav.rail { background: var(--u-surface); border-right: 1px solid var(--u-line); display: flex; flex-direction: column; align-items: center; padding-top: 8px; gap: 4px; }
+  .rail a { width: 48px; height: 48px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--u-ink-2); text-decoration: none; font-size: 10px; position: relative; }
+  .rail a svg { width: 20px; height: 20px; }
+  .rail a.on { background: var(--u-accent-soft); color: var(--u-accent-ink); }
+  .rail a.on::before { content: ""; position: absolute; left: -4px; top: 10px; bottom: 10px; width: 2px; background: var(--u-accent); border-radius: 2px; }
+  .work { display: grid; grid-template-columns: 300px 1fr 360px; min-height: 0; }
+  /* Queue */
+  .queue { border-right: 1px solid var(--u-line); background: var(--u-surface); display: flex; flex-direction: column; min-height: 0; }
+  .qhead { padding: 12px; border-bottom: 1px solid var(--u-line); display: grid; gap: 8px; }
+  .seg { display: flex; border: 1px solid var(--u-line-strong); border-radius: 6px; overflow: hidden; }
+  .seg span { flex: 1; text-align: center; padding: 5px 0; font-size: 12px; color: var(--u-ink-2); }
+  .seg span.on { background: var(--u-accent-soft); color: var(--u-accent-ink); font-weight: 600; }
+  .prog { display: flex; justify-content: space-between; font-size: 12px; color: var(--u-ink-2); }
+  .track { height: 4px; background: var(--u-surface-3); border-radius: 2px; overflow: hidden; }
+  .track i { display: block; height: 100%; width: 45.6%; background: var(--u-chart-1); }
+  .qlist { overflow: hidden; flex: 1; }
+  .qrow { display: grid; grid-template-columns: 30px minmax(0,1fr); gap: 2px 6px; padding: 8px 12px 8px 10px; border-bottom: 1px solid var(--u-line); position: relative; }
+  .qrow .pos { grid-row: 1 / 3; color: var(--u-ink-3); font-size: 11px; padding-top: 1px; }
+  .qrow .subj { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qrow .meta { display: flex; align-items: center; gap: 6px; color: var(--u-ink-2); font-size: 12px; }
+  .qrow .meta .chip { flex-shrink: 0; } .qrow .meta .who { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qrow.on { background: var(--u-accent-soft); }
+  .qrow.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--u-accent); }
+  .score { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--u-ink-2); }
+  .score b { width: 32px; height: 5px; background: var(--u-surface-3); border-radius: 3px; overflow: hidden; display: block; }
+  .score b i { display: block; height: 100%; background: var(--u-chart-1); }
+  /* Chips */
+  .chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
+  .chip svg { width: 10px; height: 10px; }
+  .c-r { background: var(--u-ok-soft); color: var(--u-ok); }
+  .c-nr { background: var(--u-surface-3); color: var(--u-ink-2); }
+  .c-p { background: var(--u-info-soft); color: var(--u-chart-4); }
+  .c-h { background: var(--u-warn-soft); color: var(--u-warn); }
+  .c-u { color: var(--u-ink-3); border: 1px dashed var(--u-line-strong); }
+  .c-incl { color: var(--u-ink-2); border: 1px solid var(--u-line-strong); font-weight: 500; }
+  /* Document */
+  main.doc { min-width: 0; display: flex; flex-direction: column; background: var(--u-surface); min-height: 0; }
+  .dbar { display: flex; align-items: center; gap: 10px; padding: 0 20px; height: 40px; border-bottom: 1px solid var(--u-line); background: var(--u-surface-2); color: var(--u-ink-2); font-size: 12px; }
+  .dbar .btn { height: 26px; padding: 0 10px; border: 1px solid var(--u-line-strong); border-radius: 6px; display: inline-flex; align-items: center; color: var(--u-ink); background: var(--u-surface); }
+  .scroll { overflow: hidden; flex: 1; padding: 22px 32px 40px; }
+  .col { max-width: 72ch; margin: 0 auto; }
+  h1.subj { font: 600 20px/1.75rem var(--font-sans); letter-spacing: -.01em; margin-bottom: 10px; }
+  .hdr { display: grid; grid-template-columns: 72px 1fr; gap: 1px 12px; font: 12px/1.15rem var(--font-mono); color: var(--u-ink-2); padding: 10px 12px; background: var(--u-surface-2); border: 1px solid var(--u-line); border-radius: 6px; }
+  .hdr dt { color: var(--u-ink-3); }
+  .hdr dd { color: var(--u-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--u-line); margin: 16px 0 18px; }
+  .tabs span { padding: 7px 0; color: var(--u-ink-2); font-size: 13px; }
+  .tabs span.on { color: var(--u-ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--u-accent); }
+  .tabs .mono { font-size: 11px; color: var(--u-ink-3); }
+  .body { font: 16px/1.6 var(--font-read); color: var(--u-ink); }
+  .body p { margin-bottom: .8em; }
+  mark { background: var(--u-ghost); color: inherit; box-shadow: inset 0 -1px 0 var(--u-accent); padding: 0 1px; }
+  .quote { border-left: 2px solid var(--u-line-strong); padding-left: 14px; color: var(--u-ink-2); margin-top: 6px; }
+  .quote .more { font: 12px var(--font-sans); color: var(--u-accent-ink); text-decoration: underline; }
+  /* Right column */
+  aside.side { border-left: 1px solid var(--u-line); background: var(--u-surface); display: flex; flex-direction: column; min-height: 0; }
+  .coding { padding: 14px 14px 12px; border-bottom: 1px solid var(--u-line); display: grid; gap: 10px; }
+  .lbl { font-size: 11px; font-weight: 600; color: var(--u-ink-2); text-transform: none; letter-spacing: .01em; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .cbtn { height: 34px; border-radius: 6px; border: 1px solid var(--u-line-strong); background: var(--u-surface); display: flex; align-items: center; gap: 6px; padding: 0 9px; font-weight: 600; color: var(--u-ink); }
+  .cbtn kbd { margin-left: auto; font: 11px var(--font-mono); color: var(--u-ink-2); border: 1px solid var(--u-line-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--u-surface-2); }
+  .cbtn.r-on { background: var(--u-ok-soft); color: var(--u-ok); border-color: var(--u-ok); }
+  .cbtn.p-on { background: var(--u-info-soft); color: var(--u-chart-4); border-color: var(--u-chart-4); }
+  .cbtn svg { width: 12px; height: 12px; }
+  .sugg { font-size: 12px; color: var(--u-ink-2); border: 1px dotted var(--u-line-strong); border-radius: 6px; padding: 5px 8px; }
+  .sugg a { color: var(--u-accent-ink); }
+  .note { height: 46px; border: 1px solid var(--u-line-strong); border-radius: 6px; padding: 6px 8px; color: var(--u-ink-3); font-size: 12px; background: var(--u-surface); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--u-ink-2); }
+  .check { display: inline-flex; align-items: center; gap: 6px; color: var(--u-ink); }
+  .check i { width: 14px; height: 14px; border-radius: 3px; background: var(--u-accent); display: grid; place-items: center; color: var(--u-ink-inverse); font-style: normal; font-size: 10px; }
+  .primary { height: 32px; border-radius: 6px; background: var(--u-accent); color: var(--u-ink-inverse); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .primary kbd { font: 11px var(--font-mono); opacity: .9; }
+  .ptabs { display: flex; gap: 16px; padding: 0 14px; border-bottom: 1px solid var(--u-line); }
+  .ptabs span { padding: 8px 0; color: var(--u-ink-2); }
+  .ptabs span.on { color: var(--u-ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--u-accent); }
+  .pane { padding: 10px 14px; overflow: hidden; flex: 1; }
+  .thmeta { font-size: 12px; color: var(--u-ink-2); margin-bottom: 8px; }
+  .tree { list-style: none; }
+  .tree li { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 6px; height: 28px; padding-right: 4px; position: relative; font-size: 12px; }
+  .tree li .d { color: var(--u-ink-3); font-size: 11px; }
+  .tree li .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tree li .tags { display: flex; gap: 4px; }
+  .tree li.cur { background: var(--u-accent-soft); border-radius: 4px; }
+  .tree li.cur::before { content: ""; position: absolute; left: -6px; top: 4px; bottom: 4px; width: 2px; background: var(--u-accent); }
+  .why { margin-top: 12px; border-top: 1px solid var(--u-line); padding-top: 10px; }
+  .why h3 { font-size: 11px; font-weight: 600; color: var(--u-ink-2); margin-bottom: 6px; }
+  .term { display: grid; grid-template-columns: 1fr 44px 60px; gap: 6px; align-items: center; font-size: 12px; height: 20px; }
+  .term .w { text-align: right; color: var(--u-ink-2); font-size: 11px; }
+  .term b { height: 6px; background: var(--u-chart-1); border-radius: 2px; display: block; }
+  .legend { border-top: 1px solid var(--u-line); background: var(--u-surface-2); padding: 7px 14px; font-size: 11px; color: var(--u-ink-2); line-height: 1.5; }
+  .legend kbd { font: 10px var(--font-mono); border: 1px solid var(--u-line-strong); border-radius: 3px; padding: 0 3px; background: var(--u-surface); color: var(--u-ink); }
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--u-ink); color: var(--u-ink-inverse); border-radius: 6px; padding: 8px 14px; font-size: 12px; box-shadow: var(--shadow-2, 0 4px 14px rgb(0 0 0 / .15)); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="g-r" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="currentColor"/></symbol>
+  <symbol id="g-nr" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="g-p" viewBox="0 0 10 10"><path d="M5 .8 9 2.3v2.9c0 2.2-1.6 3.6-4 4.2C2.6 8.8 1 7.4 1 5.2V2.3z" fill="currentColor"/></symbol>
+  <symbol id="g-h" viewBox="0 0 10 10"><path d="M5 1 9.4 9H.6z" fill="currentColor"/></symbol>
+  <symbol id="g-u" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2 1.4"/></symbol>
+</svg>
+<div class="app">
+  <header class="top">
+    <span class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 7.5c2.2 3.2 5 4.8 8.5 4.8s6.3-1.6 8.5-4.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6.5 6.5h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".5"/><ellipse cx="8" cy="16.5" rx="1.4" ry="1.9" fill="var(--u-accent)"/><ellipse cx="12" cy="19.5" rx="1.4" ry="1.9" fill="var(--u-accent)"/><ellipse cx="16" cy="16.5" rx="1.4" ry="1.9" fill="var(--u-accent)"/></svg>
+      winnow
+    </span>
+    <span class="matter">Review · <b>Harrow Bay Freight v. Coldwater Logistics</b></span>
+    <span class="spacer"></span>
+    <span class="iconbtn" aria-label="Theme">◐</span>
+    <span class="iconbtn" aria-label="Shortcuts">?</span>
+    <span class="avatar">RL</span>
+  </header>
+  <nav class="rail" aria-label="Main">
+    <a href="#"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg>Search</a>
+    <a href="#" class="on" aria-current="page"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="2.5" width="14" height="15" rx="2"/><path d="M6.5 7h7M6.5 10h7M6.5 13h4"/></svg>Review</a>
+    <a href="#"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2.5 16 5v4.5c0 3.6-2.6 6-6 7.5-3.4-1.5-6-3.9-6-7.5V5z"/></svg>Privilege</a>
+    <a href="#"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5zM3 6.5l7 3.5 7-3.5M10 10v7"/></svg>Produce</a>
+    <a href="#"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 17V9M8 17V4M13 17v-6M17.5 17H2.5"/></svg>Matter</a>
+  </nav>
+  <div class="work">
+    <nav class="queue" aria-label="Queue">
+      <div class="qhead">
+        <div class="seg" role="radiogroup" aria-label="Queue source"><span class="on">Batch: Penalty clause</span><span>Prioritized</span></div>
+        <div class="prog"><span><span class="mono">188</span> of <span class="mono">412</span> coded</span><span class="mono">45.6 %</span></div>
+        <div class="track"><i></i></div>
+      </div>
+      <div class="qlist" role="listbox" aria-label="Documents in batch">
+        <div class="qrow"><span class="pos mono">186</span><span class="subj">Re: Q3 lane rates for Harrow Bay</span><span class="meta"><span class="who">Priya Halvorsen · 12 Mar 2025</span><span class="chip c-nr"><svg><use href="#g-nr"/></svg>NR</span></span></div>
+        <div class="qrow"><span class="pos mono">187</span><span class="subj">Late containers, week 14 summary</span><span class="meta"><span class="who">Tomas Brennick · 14 Mar 2025</span><span class="chip c-r"><svg><use href="#g-r"/></svg>R</span><span class="chip c-h"><svg><use href="#g-h"/></svg>H</span></span></div>
+        <div class="qrow"><span class="pos mono">188</span><span class="subj">FW: Invoice HB-2291 dispute</span><span class="meta"><span class="who">Marisol Achebe · 17 Mar 2025</span><span class="chip c-r"><svg><use href="#g-r"/></svg>R</span></span></div>
+        <div class="qrow on" role="option" aria-selected="true"><span class="pos mono">189</span><span class="subj">Re: Section 9.2 penalty exposure</span><span class="meta"><span class="who">Dana Whitlock · 18 Mar 2025</span><span class="chip c-u"><svg><use href="#g-u"/></svg>Uncoded</span></span></div>
+        <div class="qrow"><span class="pos mono">190</span><span class="subj">Re: Re: Section 9.2 penalty exposure</span><span class="meta"><span class="who">Jun Okafor · 18 Mar 2025</span><span class="chip c-u"><svg><use href="#g-u"/></svg>Uncoded</span></span></div>
+        <div class="qrow"><span class="pos mono">191</span><span class="subj">Draft response to Harrow Bay notice v2</span><span class="meta"><span class="who">Dana Whitlock · 19 Mar 2025</span><span class="chip c-u"><svg><use href="#g-u"/></svg>Uncoded</span></span></div>
+        <div class="qrow"><span class="pos mono">192</span><span class="subj">Draft response to Harrow Bay notice v3</span><span class="meta"><span class="who">Dana Whitlock · 19 Mar 2025</span><span class="chip c-u"><svg><use href="#g-u"/></svg>Uncoded</span></span></div>
+        <div class="qrow"><span class="pos mono">193</span><span class="subj">Carrier delay log, March (attachment)</span><span class="meta"><span class="who">Noor Ruiz · 20 Mar 2025</span><span class="chip c-u"><svg><use href="#g-u"/></svg>Uncoded</span></span></div>
+        <div class="qrow"><span class="pos mono">194</span><span class="subj">Lunch order for Thursday ops review</span><span class="meta"><span class="who">Bea Lindqvist · 20 Mar 2025</span><span class="chip c-u"><svg><use href="#g-u"/></svg>Uncoded</span></span></div>
+        <div class="qrow"><span class="pos mono">195</span><span class="subj">Re: Harrow Bay call notes</span><span class="meta"><span class="who">Tomas Brennick · 21 Mar 2025</span><span class="chip c-u"><svg><use href="#g-u"/></svg>Uncoded</span></span></div>
+        <div class="qrow"><span class="pos mono">196</span><span class="subj">Port of Ellery congestion update</span><span class="meta"><span class="who">Priya Halvorsen · 21 Mar 2025</span><span class="chip c-u"><svg><use href="#g-u"/></svg>Uncoded</span></span></div>
+        <div class="qrow"><span class="pos mono">197</span><span class="subj">Re: Credit memo for HB-2291</span><span class="meta"><span class="who">Marisol Achebe · 24 Mar 2025</span><span class="chip c-u"><svg><use href="#g-u"/></svg>Uncoded</span></span></div>
+        <div class="qrow"><span class="pos mono">198</span><span class="subj">IT: VPN maintenance window</span><span class="meta"><span class="who">Helpdesk · 24 Mar 2025</span><span class="chip c-u"><svg><use href="#g-u"/></svg>Uncoded</span></span></div>
+      </div>
+    </nav>
+    <main class="doc" aria-label="Document">
+      <div class="dbar"><span class="mono">WIN-DOC-004812</span><span>·</span><span><span class="mono">189</span> / <span class="mono">412</span></span><span class="spacer"></span><span>Family of <span class="mono">2</span> · Thread of <span class="mono">6</span> · Held by <span class="mono">3</span> custodians</span><span class="btn">Open in Search</span></div>
+      <div class="scroll"><div class="col">
+        <h1 class="subj">Re: Section 9.2 penalty exposure</h1>
+        <dl class="hdr">
+          <dt>From</dt><dd>Dana Whitlock &lt;dana.whitlock@coldwater.example&gt;</dd>
+          <dt>To</dt><dd>Jun Okafor &lt;jun.okafor@coldwater.example&gt;</dd>
+          <dt>Cc</dt><dd>Legal &lt;legal@coldwater.example&gt;, Tomas Brennick &lt;tomas.brennick@coldwater.example&gt;</dd>
+          <dt>Date</dt><dd>2025-03-18 16:42 UTC</dd>
+          <dt>Hash</dt><dd>sha256 3f9c0e…a1d4 · Message-ID &lt;7c21.ops@coldwater.example&gt;</dd>
+        </dl>
+        <div class="tabs" role="tablist"><span class="on" role="tab" aria-selected="true">Message</span><span role="tab">delay_log_march.csv <span class="mono">text</span></span></div>
+        <div class="body">
+          <p>Jun, thanks for pulling the numbers together. Before we answer Harrow Bay I want us to agree on what the <mark>penalty clause</mark> actually costs us, because their notice reads Section 9.2 more broadly than we do.</p>
+          <p>By my count we missed the delivery window on eleven containers between January and early March. Seven of those were the Port of Ellery backlog, which we flagged to them in writing on 4 February. The other four are on us: two were the reefer units we rebooked late, and two sat at the Dunmore yard for a weekend because nobody released them.</p>
+          <p>If the clause applies per container, the exposure is roughly what their notice says. If it applies per shipment, as we have always read it, it is about a third of that. I'd rather not put a number in writing until we have talked it through with counsel, so please keep the attached log internal for now.</p>
+          <p>Can you check whether invoice HB-2291 already netted out the credit we promised on the first two delays? If it did, our <mark>shipment delays</mark> summary should say so.</p>
+          <div class="quote">
+            <p>On 17 Mar 2025, Jun Okafor wrote:<br>Attached is the March delay log. Harrow Bay's notice cites Section 9.2 and asks for a response by the 28th…</p>
+            <span class="more">Show 22 quoted lines</span>
+          </div>
+        </div>
+      </div></div>
+    </main>
+    <aside class="side" aria-label="Coding">
+      <div class="coding">
+        <span class="lbl">Responsiveness</span>
+        <div class="pair" role="radiogroup" aria-label="Responsiveness">
+          <span class="cbtn r-on" role="radio" aria-checked="true"><svg><use href="#g-r"/></svg>Responsive<kbd>r</kbd></span>
+          <span class="cbtn" role="radio" aria-checked="false"><svg style="color:var(--u-ink-2)"><use href="#g-nr"/></svg>Not responsive<kbd>n</kbd></span>
+        </div>
+        <div class="pair">
+          <span class="cbtn" aria-pressed="false"><svg style="color:var(--u-chart-4)"><use href="#g-p"/></svg>Privileged<kbd>p</kbd></span>
+          <span class="cbtn" aria-pressed="false"><svg style="color:var(--u-warn)"><use href="#g-h"/></svg>Hot<kbd>h</kbd></span>
+        </div>
+        <div class="sugg">? Possibly privileged: counsel address in Cc and phrase “talked it through with counsel”. <a href="#">See Why</a></div>
+        <div class="note">Note (press / to write)</div>
+        <div class="row"><span class="check"><i>✓</i>Apply to family (2 docs)<span class="mono" style="color:var(--u-ink-3)">&nbsp;f</span></span><span>Unsaved</span></div>
+        <div class="primary">Save &amp; next <kbd>Enter</kbd></div>
+      </div>
+      <div class="ptabs" role="tablist"><span class="on" role="tab" aria-selected="true">Thread <span class="mono">6</span></span><span role="tab">Near-dups <span class="mono">2</span></span><span role="tab">Why</span></div>
+      <div class="pane">
+        <p class="thmeta">6 messages · 2 inclusive · linked by Message-ID</p>
+        <ul class="tree" role="tree" aria-label="Thread">
+          <li style="padding-left:0"><span class="d mono">17 Mar</span><span class="n">Jun Okafor</span><span class="tags"><span class="chip c-r"><svg><use href="#g-r"/></svg>R</span></span></li>
+          <li class="cur" style="padding-left:12px" aria-current="true"><span class="d mono">18 Mar</span><span class="n">Dana Whitlock</span><span class="tags"><span class="chip c-incl">Incl.</span><span class="chip c-u">Uncoded</span></span></li>
+          <li style="padding-left:24px"><span class="d mono">18 Mar</span><span class="n">Jun Okafor</span><span class="tags"><span class="chip c-u">Uncoded</span></span></li>
+          <li style="padding-left:36px"><span class="d mono">19 Mar</span><span class="n">Ines Marlowe (counsel)</span><span class="tags"><span class="chip c-incl">Incl.</span><span class="chip c-p"><svg><use href="#g-p"/></svg>P·AC</span></span></li>
+          <li style="padding-left:12px"><span class="d mono">18 Mar</span><span class="n">Tomas Brennick</span><span class="tags"><span class="chip c-nr"><svg><use href="#g-nr"/></svg>NR</span></span></li>
+          <li style="padding-left:24px"><span class="d mono">20 Mar</span><span class="n">Dana Whitlock (fwd)</span><span class="tags"><span class="chip c-u">Uncoded</span></span></li>
+        </ul>
+        <div class="why">
+          <h3>Why ranked here · score <span class="mono">0.82</span></h3>
+          <div class="term"><span>penalty clause</span><span class="w mono">+0.41</span><b style="width:100%"></b></div>
+          <div class="term"><span>section 9.2</span><span class="w mono">+0.33</span><b style="width:80%"></b></div>
+          <div class="term"><span>delivery window</span><span class="w mono">+0.22</span><b style="width:54%"></b></div>
+          <div class="term"><span>hb-2291</span><span class="w mono">+0.18</span><b style="width:44%"></b></div>
+          <div class="term"><span>lunch</span><span class="w mono">−0.09</span><b style="width:22%;opacity:.55"></b></div>
+        </div>
+      </div>
+      <p class="legend"><kbd>j</kbd>/<kbd>k</kbd> move · <kbd>r</kbd> <kbd>n</kbd> <kbd>p</kbd> <kbd>h</kbd> code · <kbd>f</kbd> family · <kbd>/</kbd> note · <kbd>Enter</kbd> save &amp; next · <kbd>?</kbd> all keys</p>
+    </aside>
+  </div>
+</div>
+<div class="toast" role="status">Coded WIN-DOC-004811 Responsive · family of 3</div>
+</body>
+</html>

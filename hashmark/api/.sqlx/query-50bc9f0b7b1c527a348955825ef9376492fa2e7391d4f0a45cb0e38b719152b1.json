@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE label_groups g SET name = u.name, position = u.position\n           FROM UNNEST($2::int8[], $3::text[], $4::int4[]) AS u(id, name, position)\n           WHERE g.id = u.id AND g.code_window_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array",
+        "TextArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "50bc9f0b7b1c527a348955825ef9376492fa2e7391d4f0a45cb0e38b719152b1"
+}

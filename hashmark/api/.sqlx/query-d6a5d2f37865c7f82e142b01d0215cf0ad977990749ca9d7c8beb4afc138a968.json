@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT label_id, label_group_id FROM instance_labels WHERE instance_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "label_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "label_group_id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "d6a5d2f37865c7f82e142b01d0215cf0ad977990749ca9d7c8beb4afc138a968"
+}

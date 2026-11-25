@@ -1,0 +1,82 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.id, i.match_id, i.button_id, b.name AS code_name, b.color_token, i.toggle, i.exclusive_group,\n                  i.t_ms, i.start_ms, i.end_ms, i.notes\n           FROM instances i JOIN buttons b ON b.id = i.button_id\n           WHERE i.id = ANY($1) ORDER BY i.start_ms, i.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "match_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "button_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "code_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "color_token",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "toggle",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "exclusive_group",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "t_ms",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "start_ms",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "end_ms",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "notes",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "c70aa9646f8a77afd26a8b62dc2fb611e591b65a3fb59bd81b8b3bae925a1065"
+}

@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.name, p.updated_at, COUNT(pi.id) AS \"clip_count!\",\n                  COALESCE(SUM(pi.end_ms - pi.start_ms), 0)::int8 AS \"total_duration_ms!\"\n           FROM playlists p LEFT JOIN playlist_items pi ON pi.playlist_id = p.id\n           GROUP BY p.id ORDER BY p.updated_at DESC, p.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "clip_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "total_duration_ms!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "c8f6952655f1120f7976f123c79396c5959b869ccd66e94222520163ac511214"
+}

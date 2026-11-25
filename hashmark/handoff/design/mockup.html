@@ -1,0 +1,110 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hashmark Code screen</title>
+<link rel="stylesheet" href="../../web/src/tokens.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--u-bg);color:var(--u-ink);font:13px/20px "Inter Variable",Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+.num{font-family:"JetBrains Mono Variable","JetBrains Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+h1,.brand{font-family:"Space Grotesk Variable","Space Grotesk",system-ui,sans-serif}
+.top{height:44px;display:flex;align-items:center;gap:20px;padding:0 16px;background:var(--u-surface);border-bottom:1px solid var(--u-line)}
+.brand{font-weight:700;font-size:17px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
+.mark{display:flex;align-items:flex-end;gap:2px;height:16px}.mark i{width:3px;background:var(--u-accent);border-radius:1px}
+.nav{display:flex;gap:4px}.nav a{padding:4px 10px;border-radius:4px;color:var(--u-ink-2)}.nav a.on{background:var(--u-accent-soft);color:var(--u-accent-ink)}
+.crumb{color:var(--u-ink-2)}.crumb b{color:var(--u-ink);font-weight:600}
+.seg{display:flex;background:var(--u-surface-2);border-radius:6px;padding:2px}.seg span{padding:2px 12px;border-radius:4px;color:var(--u-ink-2)}.seg .on{background:var(--u-surface);color:var(--u-ink);box-shadow:var(--shadow-1,0 1px 2px #0003)}
+.sp{flex:1}.saved{color:var(--u-ink-3);font-size:12px}
+.ws{flex:1;display:flex;flex-direction:column;min-height:0;padding:12px;gap:12px}
+.row{display:flex;gap:12px;flex:1;min-height:0}
+.panel{background:var(--u-surface);border:1px solid var(--u-line);border-radius:8px}
+.player{flex:1;display:flex;flex-direction:column;min-width:0}
+.stage{flex:1;position:relative;margin:8px;border-radius:6px;overflow:hidden;background:var(--u-pitch-grass);min-height:0}
+.stage svg{position:absolute;inset:0;width:100%;height:100%}
+.chip{position:absolute;background:rgb(0 0 0/.62);color:#fff;border-radius:4px;padding:2px 8px}
+.tr{height:44px;display:flex;align-items:center;gap:6px;padding:0 12px;border-top:1px solid var(--u-line)}
+.btn{height:28px;min-width:28px;border-radius:4px;border:1px solid var(--u-line-strong);background:var(--u-surface-2);color:var(--u-ink);display:grid;place-items:center;font-size:12px;padding:0 8px}
+.btn.p{background:var(--u-accent);border-color:var(--u-accent);color:var(--u-ink-inverse);width:36px;height:32px}
+.tc{margin-left:8px;font-size:13px}.tc span{color:var(--u-ink-3)}
+.cw{width:380px;display:flex;flex-direction:column;padding:12px;gap:10px;min-height:0}
+.cw h2{margin:0;font-size:13px;font-weight:600;display:flex;justify-content:space-between}
+.cw h2 small{font-weight:400;color:var(--u-ink-3)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cb{height:52px;border-radius:4px;background:var(--code);color:var(--u-code-ink);padding:6px 8px;position:relative;font-weight:600;font-size:13px;line-height:15px;box-shadow:inset 0 0 0 1px rgb(0 0 0/.28)}
+.cb .k{position:absolute;right:6px;bottom:4px;font-size:11px;font-weight:500;background:rgb(0 0 0/.18);border-radius:3px;padding:0 4px;line-height:16px}
+.cb .n{position:absolute;right:6px;top:4px;font-size:10px;font-weight:500}
+.cb.act{outline:2px solid var(--u-playhead);outline-offset:1px}
+.cb.act .k{background:var(--u-playhead);color:#fff}
+.cb.lb{background:transparent;color:var(--u-ink);box-shadow:none;border:2px solid var(--code)}
+.cb.lb.sel{background:var(--code);color:var(--u-code-ink)}
+.gl{color:var(--u-ink-3);font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.tl{height:296px;display:flex;flex-direction:column;overflow:hidden}
+.ruler{height:24px;display:flex;border-bottom:1px solid var(--u-line)}
+.hd{white-space:nowrap;width:144px;flex:none;background:var(--u-lane-head);border-right:1px solid var(--u-line);padding:0 8px;display:flex;align-items:center;gap:6px;font-size:12px}
+.hd i{width:10px;height:10px;border-radius:2px;background:var(--code)}.hd em{margin-left:auto;font-style:normal;color:var(--u-ink-3)}
+.track{flex:1;position:relative}
+.lane{height:32px;display:flex;border-bottom:1px solid var(--u-line)}
+.lane:nth-child(odd) .track{background:var(--u-lane-bg)}.lane:nth-child(even) .track{background:var(--u-lane-alt)}
+.bar{position:absolute;top:5px;height:22px;border-radius:2px;background:var(--code);color:var(--u-code-ink);font-size:11px;padding:0 5px;line-height:22px;overflow:hidden;white-space:nowrap;box-shadow:inset 0 0 0 1px rgb(0 0 0/.28)}
+.bar.sel{outline:2px solid var(--u-accent);outline-offset:1px}
+.tick{position:absolute;top:0;bottom:0;border-left:1px solid var(--u-ruler-tick);padding:5px 0 0 4px;font-size:10px;color:var(--u-ink-3);height:24px;line-height:14px}
+.ph{position:absolute;top:0;bottom:0;width:2px;background:var(--u-playhead);z-index:3}
+.ph:before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top:9px solid var(--u-playhead);border-bottom:0}
+.selr{position:absolute;top:0;bottom:0;background:var(--u-selection)}
+.lane .ph:before{display:none}.lanes{flex:1;position:relative;overflow:hidden}
+</style></head><body>
+<div class="top"><div class="brand"><span class="mark"><i style="height:6px"></i><i style="height:11px"></i><i style="height:16px"></i></span>hashmark</div>
+<div class="nav"><a>Sessions</a><a>Playlists</a><a>Code windows</a></div>
+<div class="crumb">Sessions / <b>Harbor FC v Northside</b></div><div class="seg"><span class="on">Code</span><span>Analyze</span></div>
+<div class="sp"></div><span class="saved">Saved</span><div class="btn">Light</div></div>
+<div class="ws"><div class="row">
+<div class="panel player"><div class="stage">
+<svg viewBox="0 0 1050 680" preserveAspectRatio="xMidYMid slice" fill="none" stroke="var(--u-pitch-line)" stroke-width="3">
+<g fill="var(--u-pitch-grass-alt)" stroke="none"><rect x="150" width="150" height="680"/><rect x="450" width="150" height="680"/><rect x="750" width="150" height="680"/></g>
+<rect x="30" y="30" width="990" height="620"/><path d="M525 30V650"/><circle cx="525" cy="340" r="90"/>
+<rect x="30" y="140" width="165" height="400"/><rect x="855" y="140" width="165" height="400"/><rect x="30" y="236" width="55" height="208"/><rect x="965" y="236" width="55" height="208"/>
+<g stroke="rgb(0 0 0/.55)" stroke-width="2">
+<g fill="var(--u-pitch-home)"><circle cx="90" cy="340" r="13"/><circle cx="260" cy="170" r="13"/><circle cx="270" cy="300" r="13"/><circle cx="265" cy="400" r="13"/><circle cx="255" cy="520" r="13"/><circle cx="430" cy="220" r="13"/><circle cx="455" cy="340" r="13"/><circle cx="440" cy="470" r="13"/><circle cx="610" cy="190" r="13"/><circle cx="640" cy="330" r="13"/><circle cx="600" cy="500" r="13"/></g>
+<g fill="var(--u-pitch-away)" stroke-dasharray="4 3"><circle cx="960" cy="340" r="13"/><circle cx="800" cy="190" r="13"/><circle cx="790" cy="310" r="13"/><circle cx="795" cy="410" r="13"/><circle cx="800" cy="500" r="13"/><circle cx="700" cy="250" r="13"/><circle cx="690" cy="360" r="13"/><circle cx="710" cy="450" r="13"/><circle cx="560" cy="260" r="13"/><circle cx="570" cy="390" r="13"/><circle cx="520" cy="330" r="13"/></g></g>
+<circle cx="632" cy="344" r="19" stroke="var(--u-playhead)" stroke-width="3"/><circle cx="650" cy="352" r="8" fill="var(--u-pitch-ball)" stroke="#000" stroke-width="2"/></svg>
+<span class="chip num" style="left:10px;top:10px;font-size:20px">34:12.560</span><span class="chip" style="right:10px;top:10px">2nd half</span>
+<span class="chip" style="left:10px;bottom:10px;font-size:12px"><b style="color:var(--u-pitch-home)">&#9679;</b> Harbor FC &nbsp; <b style="color:var(--u-pitch-away)">&#9679;</b> Northside</span></div>
+<div class="tr"><div class="btn">|&lt;</div><div class="btn">&lt;</div><div class="btn p">&#9654;</div><div class="btn">&gt;</div><div class="btn">&gt;|</div><div class="btn num">1x</div>
+<div class="tc num">34:12.560 <span>/ 94:12.000</span></div><div class="sp"></div><div class="btn">Follow</div><div class="btn num">?</div></div></div>
+<div class="panel cw"><h2>Football match <small>Edit</small></h2>
+<div class="gl">Events</div><div class="grid">
+<div class="cb" style="--code:var(--u-code-1)">Pass<span class="n num">x142</span><span class="k num">Q</span></div>
+<div class="cb" style="--code:var(--u-code-2)">Shot<span class="n num">x14</span><span class="k num">S</span></div>
+<div class="cb" style="--code:var(--u-code-3)">Tackle<span class="n num">x21</span><span class="k num">T</span></div>
+<div class="cb" style="--code:var(--u-code-4)">Foul<span class="n num">x9</span><span class="k num">F</span></div>
+<div class="cb" style="--code:var(--u-code-5)">Corner<span class="n num">x6</span><span class="k num">C</span></div>
+<div class="cb" style="--code:var(--u-code-6)">Turnover<span class="n num">x18</span><span class="k num">V</span></div>
+<div class="cb act" style="--code:var(--u-code-7)">Poss. Home<span class="k num">0:42</span></div>
+<div class="cb" style="--code:var(--u-code-8)">Poss. Away<span class="k num">B</span></div>
+<div class="cb" style="--code:var(--u-code-9)">Set piece<span class="k num">Shift+1</span></div></div>
+<div class="gl">Zone</div><div class="grid">
+<div class="cb lb sel" style="--code:var(--u-code-2)">Right<span class="k num">1</span></div>
+<div class="cb lb" style="--code:var(--u-code-2)">Centre<span class="k num">2</span></div>
+<div class="cb lb" style="--code:var(--u-code-2)">Left<span class="k num">3</span></div></div>
+<div class="gl">Outcome</div><div class="grid">
+<div class="cb lb sel" style="--code:var(--u-code-10)">On target<span class="k num">8</span></div>
+<div class="cb lb" style="--code:var(--u-code-10)">Off target<span class="k num">9</span></div>
+<div class="cb lb" style="--code:var(--u-code-10)">Blocked<span class="k num">0</span></div></div>
+</div></div>
+<div class="panel tl"><div class="ruler"><div class="hd" style="background:var(--u-surface);color:var(--u-ink-3)">8 lanes</div><div class="track" id="rul"></div></div><div class="lanes" id="lanes"></div></div>
+</div>
+<script>
+// timeline spans 30:00..40:00 ; px width computed from track
+const lanes=[["Pass",1,[[.5,1.1],[1.4,2],[2.6,3.1],[3.9,4.4],[5.2,5.8],[6.4,6.9],[7.8,8.3]]],
+["Shot",2,[[2.2,3.2,"Shot"],[6.9,7.8,"Shot"]]],["Tackle",3,[[1,1.5],[4.5,5],[8.6,9.1]]],["Foul",4,[[3.4,3.8]]],
+["Poss. Home",7,[[0.3,2.6,"Possession Home"],[5,6.3,"Possession Home"],[7.6,9.4,"Possession Home"]]],
+["Poss. Away",8,[[2.7,4.9,"Possession Away"],[6.4,7.5,"Possession Away"]]],["Turnover",6,[[2.5,2.9],[6.3,6.7]]],["Corner",5,[[7.8,8.5,"Corner"]]]];
+const total=10,L=document.getElementById("lanes"),R=document.getElementById("rul");
+const pct=v=>(v/total*100)+"%";
+for(let m=0;m<=10;m++){const t=document.createElement("div");t.className="tick num";t.style.left=pct(m)+"";t.textContent=(30+m)+":00";R.appendChild(t)}
+const ph=pct(4.2);
+R.insertAdjacentHTML("beforeend",`<div class="ph" style="left:${ph}"></div>`);
+lanes.forEach(([n,c,b],i)=>{const d=document.createElement("div");d.className="lane";
+d.innerHTML=`<div class="hd" style="--code:var(--u-code-${c})"><i></i>${n}<em class="num">${b.length*(n=="Pass"?20:2)}</em></div><div class="track">`+
+(i==1?`<div class="selr" style="left:${pct(2.2)};width:${pct(1)}"></div>`:"")+
+b.map((x,j)=>`<div class="bar${i==1&&j==0?" sel":""}" style="--code:var(--u-code-${c});left:${pct(x[0])};width:${pct(x[1]-x[0])}">${x[2]||""}</div>`).join("")+
+(i==4||i==0?`<div class="ph" style="left:${ph}"></div>`:`<div class="ph" style="left:${ph}"></div>`)+`</div>`;L.appendChild(d)});
+</script></body></html>

@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.id, i.button_id, b.name AS code_name, i.t_ms, b.sim_event AS \"sim_event!\"\n           FROM instances i JOIN buttons b ON b.id = i.button_id\n           WHERE i.match_id = $1 AND b.sim_event IS NOT NULL ORDER BY i.t_ms, i.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "button_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "code_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "t_ms",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "sim_event!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "862f7e93bbd80f340c89a7957a585ea6fe19503f2ab7ce25b4d2b44dc4d720bf"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO instance_labels (instance_id, label_id, label_group_id) SELECT * FROM UNNEST($1::int8[], $2::int8[], $3::int8[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8Array",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "96a562537b23f39f13d4ebc0add43172da6304e62d6edcc1219979a8ec452b7b"
+}

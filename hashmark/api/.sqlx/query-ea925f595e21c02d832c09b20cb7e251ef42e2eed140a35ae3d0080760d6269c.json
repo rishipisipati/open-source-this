@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE label_groups SET archived_at = now() WHERE code_window_id = $1 AND archived_at IS NULL AND id <> ALL($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ea925f595e21c02d832c09b20cb7e251ef42e2eed140a35ae3d0080760d6269c"
+}

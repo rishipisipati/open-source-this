@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, start_ms, end_ms FROM instances\n           WHERE match_id = $1 AND exclusive_group = $2 AND ($3::int8 IS NULL OR id <> $3)\n           ORDER BY start_ms",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "start_ms",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "end_ms",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "4f804376220a201b0ac9457cb2e45b71187cf7562adc325b1650ed3a435ce314"
+}
