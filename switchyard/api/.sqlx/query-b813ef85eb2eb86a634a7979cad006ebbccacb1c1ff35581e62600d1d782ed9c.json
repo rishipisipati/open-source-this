@@ -1,0 +1,94 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.external_id, p.display_name AS \"name!\", p.email, p.phone, p.attributes,\n                  p.attributes->>'plan' AS plan, p.attributes->>'country' AS country, p.timezone, p.signed_up_at,\n                  p.created_at, p.last_event_at,\n                  (SELECT count(*) FROM events e WHERE e.profile_id = p.id AND e.name = 'session_start'\n                     AND e.ts >= now() - interval '7 days') AS \"sessions_7d!\"\n           FROM profiles p WHERE p.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "external_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "phone",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "attributes",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "plan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "country",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "timezone",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "signed_up_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "last_event_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 12,
+        "name": "sessions_7d!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      null,
+      null,
+      false,
+      true,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "b813ef85eb2eb86a634a7979cad006ebbccacb1c1ff35581e62600d1d782ed9c"
+}

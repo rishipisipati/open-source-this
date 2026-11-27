@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO event_types (name, total, last_seen_at)\n         SELECT * FROM UNNEST($1::text[], $2::int8[], $3::timestamptz[])\n         ON CONFLICT (name) DO UPDATE SET total = event_types.total + EXCLUDED.total,\n             last_seen_at = greatest(event_types.last_seen_at, EXCLUDED.last_seen_at)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int8Array",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d08e202081c5a9e3d577a2f3a025917f1ce59c622c498afcbbc7e72e2ccdd4c5"
+}

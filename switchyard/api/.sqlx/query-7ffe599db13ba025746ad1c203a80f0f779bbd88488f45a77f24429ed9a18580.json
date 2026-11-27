@@ -1,0 +1,82 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.id AS enrollment_id, e.journey_id, j.name AS journey_name, e.version, e.status,\n                  e.node_id AS current_node_id,\n                  coalesce((SELECT n->>'title' FROM jsonb_array_elements(v.graph->'nodes') n\n                            WHERE n->>'id' = e.node_id LIMIT 1), e.node_id) AS \"current_node_title!\",\n                  e.holdout_arm, e.entered_at, e.completed_at, e.converted_at\n           FROM enrollments e\n           JOIN journeys j ON j.id = e.journey_id\n           JOIN journey_versions v ON v.journey_id = e.journey_id AND v.version = e.version\n           WHERE e.profile_id = $1\n           ORDER BY e.entered_at DESC, e.id DESC LIMIT 50",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "enrollment_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "journey_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "journey_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "current_node_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "current_node_title!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "holdout_arm",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "entered_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "completed_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "converted_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "7ffe599db13ba025746ad1c203a80f0f779bbd88488f45a77f24429ed9a18580"
+}

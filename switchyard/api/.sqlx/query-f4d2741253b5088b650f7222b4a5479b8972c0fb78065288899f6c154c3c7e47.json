@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE journeys SET name = $2, draft_graph = $3, draft_revision = draft_revision + 1, updated_at = now(), updated_by = $5\n         WHERE id = $1 AND draft_revision::int8 = $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Jsonb",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f4d2741253b5088b650f7222b4a5479b8972c0fb78065288899f6c154c3c7e47"
+}

@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.id AS enrollment_id, e.version, v.graph\n         FROM enrollments e JOIN journey_versions v ON v.journey_id = e.journey_id AND v.version = e.version\n         WHERE e.profile_id = $1 AND e.journey_id = $2\n         ORDER BY e.entered_at DESC, e.id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "enrollment_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "graph",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "f39ec661d4bd3f126faab771e003626559a7db468a9a7b4dc9b2e56e4acb37f6"
+}

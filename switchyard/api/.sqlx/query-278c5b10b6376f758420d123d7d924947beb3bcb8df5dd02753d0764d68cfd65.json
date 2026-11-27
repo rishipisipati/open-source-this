@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE outbox SET status = 'sent', sent_at = now()\n         WHERE id IN (SELECT id FROM outbox WHERE status = 'queued' ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "278c5b10b6376f758420d123d7d924947beb3bcb8df5dd02753d0764d68cfd65"
+}

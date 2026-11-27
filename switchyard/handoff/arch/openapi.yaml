@@ -1,0 +1,1199 @@
+# BASE CONTRACT from the starter template. ARCH: copy to openapi.yaml (scripts/init.sh does this),
+# then add domain tags, paths and schemas. Keep the auth paths, security scheme, Problem schema and
+# shared responses unchanged: the API, the Prism mock, the web client and the tests rely on them.
+openapi: 3.1.0
+info:
+  title: Switchyard API
+  version: 0.1.0
+  description: |
+    Conventions:
+    - JSON everywhere. Timestamps are RFC3339 UTC. Money is integer minor units (`*_cents`).
+    - Errors are `application/problem+json` (RFC 9457) with an optional `errors` map
+      (field -> messages) on 422.
+    - Counts are non-negative integers. Rates, shares and uplift are fractions with 4 decimals
+      (0.1493 = 14.93 %), always computed by the API; the UI only formats them.
+    - Every non-GET request must carry an `Origin` header matching the app origin (CSRF).
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8080
+    description: Local docker compose
+security:
+  - session: []
+tags:
+  - name: auth
+    description: Sign-in and session.
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password; sets the session cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: admin@example.com
+              password: correct-horse-battery
+      responses:
+        '200':
+          description: Signed in. Sets the HttpOnly session cookie (SameSite=Lax, Secure outside localhost).
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Delete the server-side session and clear the cookie.
+      responses:
+        '204':
+          description: Signed out.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current user (used on app load to decide sign-in vs app).
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/journeys:
+    get:
+      operationId: listJourneys
+      summary: All journeys with status and 7-day results (entered/converted cohort, daily sparkline).
+      responses:
+        '200':
+          description: Journeys, most recently updated first.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/JourneyListItem'}}
+              example:
+              - id: 1
+                name: Onboarding
+                status: live
+                live_version: 3
+                has_unpublished_changes: false
+                entered_7d: 2741
+                converted_7d: 512
+                entered_daily: [410, 388, 402, 371, 395, 380, 395]
+                updated_at: '2026-11-24T16:02:11Z'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      operationId: createJourney
+      summary: Create a draft journey (empty graph unless one is given, e.g. the starter graph).
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/JourneyCreate'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/JourneyOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/journeys/{id}:
+    parameters: [{$ref: '#/components/parameters/IdPath'}]
+    get:
+      operationId: getJourney
+      summary: Journey with its draft graph, draft validation and live state.
+      responses:
+        '200': {$ref: '#/components/responses/JourneyOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      operationId: saveJourneyDraft
+      summary: Save name + draft graph. Invalid graphs are saved (issues returned); stale revision is 409.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/JourneyUpdate'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/JourneyOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/journeys/{id}/publish:
+    parameters: [{$ref: '#/components/parameters/IdPath'}]
+    post:
+      operationId: publishJourney
+      summary: Validate the saved draft and freeze it as the next immutable version; new entries use it.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RevisionRequest'}}}}
+      responses:
+        '201':
+          description: Published. Draft (non-paused) journeys become live; paused journeys stay paused.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PublishResult'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/GraphInvalid'}
+  /api/journeys/{id}/status:
+    parameters: [{$ref: '#/components/parameters/IdPath'}]
+    post:
+      operationId: setJourneyStatus
+      summary: Pause (live -> paused; entries stop, enrollments stay in place) or resume (paused -> live). Else 409.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string, enum: [live, paused]}}}}}
+      responses:
+        '200': {$ref: '#/components/responses/JourneyOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/journeys/{id}/versions/{version}:
+    parameters: [{$ref: '#/components/parameters/IdPath'}, {name: version, in: path, required: true, schema: {type: integer, minimum: 1}}]
+    get:
+      operationId: getJourneyVersion
+      summary: One immutable version with its graph (read-only canvas view).
+      responses:
+        '200':
+          description: The version.
+          content: {application/json: {schema: {$ref: '#/components/schemas/JourneyVersion'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/journeys/{id}/simulate:
+    parameters: [{$ref: '#/components/parameters/IdPath'}]
+    post:
+      operationId: simulateJourney
+      summary: Dry-run a DRAFT graph (unsaved edits ok) over real events of the last 14 days or the seeded simulator.
+      description: Same step engine as the live runner; writes nothing. trace_profile_id adds that profile's trace.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SimulateRequest'}}}}
+      responses:
+        '200':
+          description: Simulation result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SimulationResult'}
+              example:
+                ran: true
+                validation: {valid: true, issues: []}
+                meta: {window_from: '2026-11-12T10:15:00Z', window_to: '2026-11-26T10:15:00Z', events_replayed: 118402, profiles_total: 4812, profiles_replayed: 4812, elapsed_ms: 142}
+                totals: {entered: 1204, converted: 301, sent: 1022, suppressed: 61, deferred: 87}
+                nodes: [{node_id: hold, entered: 1204, sent: 0, suppressed: 0, deferred: 0, in_progress: 0}]
+                edges: [{from: hold, port: treat, to: welcome, count: 1083, share: 0.8995}]
+                suppression_reasons: [{reason: frequency_cap, count: 44}]
+                holdouts:
+                - node_id: hold
+                  treat: {profiles: 1083, converted: 287, rate: 0.265}
+                  held: {profiles: 121, converted: 14, rate: 0.1157}
+                  uplift: {estimate: 0.1493, ci_low: 0.0742, ci_high: 0.2047, confidence: 0.95, method: newcombe_wilson, sufficient_data: true}
+                trace_candidates: [{profile_id: 17, name: Ada Lovelace, end_node_id: done}]
+                trace: null
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/segments:
+    get:
+      operationId: listSegments
+      summary: All segments with rules and current audience count.
+      responses:
+        '200':
+          description: Segments by name.
+          content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Segment'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      operationId: createSegment
+      summary: Create a segment.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SegmentInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/SegmentOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/segments/{id}:
+    parameters: [{$ref: '#/components/parameters/IdPath'}]
+    put:
+      operationId: updateSegment
+      summary: Replace a segment's name, description and rules (live journeys see it on next evaluation).
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SegmentInput'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/SegmentOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/segments/preview:
+    post:
+      operationId: previewSegment
+      summary: Evaluate DRAFT rules now; audience count plus 10 sample profiles.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [rules], properties: {rules: {$ref: '#/components/schemas/RuleGroup'}}}}}
+      responses:
+        '200':
+          description: Audience.
+          content: {application/json: {schema: {$ref: '#/components/schemas/SegmentPreview'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/templates:
+    get:
+      operationId: listTemplates
+      summary: Templates (full bodies; the set is small), optionally one channel.
+      parameters: [{name: channel, in: query, required: false, schema: {$ref: '#/components/schemas/Channel'}}]
+      responses:
+        '200':
+          description: Templates by name.
+          content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Template'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      operationId: createTemplate
+      summary: Create a template (syntax checked; 422 with line info on parse errors).
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TemplateInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/TemplateOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/templates/{id}:
+    parameters: [{$ref: '#/components/parameters/IdPath'}]
+    put:
+      operationId: updateTemplate
+      summary: Replace a template. Channel is fixed after creation (409 if changed while in use).
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TemplateInput'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/TemplateOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/templates/preview:
+    post:
+      operationId: previewTemplate
+      summary: Render a DRAFT subject/body against one profile on the server.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TemplatePreviewRequest'}}}}
+      responses:
+        '200':
+          description: Rendered text, or render errors with positions (ok=false). Unknown profile is 404.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TemplatePreview'}
+              example: {ok: false, subject: null, body: null, errors: [{field: body, line: 1, column: 7, message: unknown variable 'frist_name'}]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/guardrails:
+    get:
+      operationId: getGuardrails
+      summary: Delivery guardrails applied by simulation and the live runner.
+      responses: {'200': {$ref: '#/components/responses/GuardrailsOk'}, '401': {$ref: '#/components/responses/Unauthorized'}}
+    put:
+      operationId: putGuardrails
+      summary: Replace the guardrails.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/GuardrailsInput'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/GuardrailsOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/profiles:
+    get:
+      operationId: listProfiles
+      summary: Search (q = case-insensitive substring of name, email or external id) and page profiles.
+      parameters:
+      - {name: q, in: query, schema: {type: string, maxLength: 100}}
+      - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+      - {name: page_size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200':
+          description: One page.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ProfilePage'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/profiles/{id}:
+    parameters: [{$ref: '#/components/parameters/IdPath'}]
+    get:
+      operationId: getProfile
+      summary: Profile with attributes, last 20 events, journey memberships and last 50 outbox items.
+      responses:
+        '200':
+          description: Profile detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfileDetail'}
+              example:
+                profile:
+                  id: 17
+                  external_id: u_0017
+                  name: Ada Lovelace
+                  email: ada@example.com
+                  phone: null
+                  plan: pro
+                  country: GB
+                  timezone: Europe/London
+                  signed_up_at: '2026-11-02T09:12:00Z'
+                  sessions_7d: 4
+                  attributes: {plan: pro, country: GB}
+                  created_at: '2026-11-02T09:12:00Z'
+                  last_event_at: '2026-11-25T18:40:00Z'
+                recent_events: [{id: 90311, name: session_start, ts: '2026-11-25T18:40:00Z', props: {}}]
+                memberships:
+                - enrollment_id: 3301
+                  journey_id: 1
+                  journey_name: Onboarding
+                  version: 3
+                  status: active
+                  current_node_id: wait1
+                  current_node_title: Wait for purchase
+                  holdout_arm: treat
+                  entered_at: '2026-11-24T09:00:00Z'
+                  completed_at: null
+                  converted_at: null
+                outbox:
+                - id: 5120
+                  journey_id: 1
+                  journey_name: Onboarding
+                  node_id: msg1
+                  template_id: 1
+                  template_name: 'Welcome #1'
+                  channel: email
+                  status: suppressed
+                  reason: frequency_cap
+                  reason_text: 'Frequency cap 2 / 24 h hit by ''Welcome #1'' at 09:02'
+                  created_at: '2026-11-24T09:05:00Z'
+                  sent_at: null
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/profiles/{id}/trace:
+    parameters: [{$ref: '#/components/parameters/IdPath'}, {name: journey_id, in: query, required: true, schema: {$ref: '#/components/schemas/Id'}}]
+    get:
+      operationId: getProfileTrace
+      summary: Live explain-trace of the profile's latest enrollment in a journey (404 if never entered).
+      responses:
+        '200':
+          description: Trace.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Trace'}
+              example:
+                source: live
+                profile_id: 17
+                profile_name: Ada Lovelace
+                journey_id: 1
+                version: 3
+                steps:
+                - at: '2026-11-24T09:00:00Z'
+                  node_id: split1
+                  node_type: split
+                  node_title: Is engaged pro?
+                  outcome: branched
+                  port: 'no'
+                  text: Went to no
+                  predicates: [{text: plan = 'pro' passed, passed: true}, {text: sessions_7d = 2 < 3 failed, passed: false}]
+                  reason: null
+                  caused_by_outbox_id: null
+                  deferred_until: null
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/events:
+    post:
+      operationId: ingestEvents
+      summary: Batch ingest (1..1000). Upserts profiles by external id; live runner picks events up next tick.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/EventBatch'}}}}
+      responses:
+        '202':
+          description: Stored. Duplicates (same client_id) are counted, not re-stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IngestResult'}
+              example: {accepted: 1, duplicates: 0, profiles_created: 0}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/catalog:
+    get:
+      operationId: getCatalog
+      summary: Known event names and profile attribute keys (for rule builder, trigger and wait selects).
+      responses:
+        '200':
+          description: Catalog.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Catalog'}
+              example: {events: [signup, session_start, add_to_cart, purchase, plan_upgraded], attributes: [{key: plan, type: string}]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: switchyard_session
+      description: Opaque server-side session token; HttpOnly, SameSite=Lax, sliding 12 h expiry (7 days absolute).
+
+  parameters:
+    IdPath: {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, bad query string).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: No valid session, or bad credentials on login.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/unauthorized
+            title: Not signed in
+            status: 401
+            detail: Email or password is incorrect.
+    Forbidden:
+      description: Not allowed (includes the CSRF Origin rejection).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/not-found
+            title: Not found
+            status: 404
+            detail: Thing 9999 does not exist.
+    Conflict:
+      description: State conflict (stale version, duplicate, invalid transition).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: Request is well-formed JSON but fails validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/validation
+            title: Validation failed
+            status: 422
+            detail: One or more fields are invalid.
+            errors:
+              email:
+                - Enter a valid email address.
+    TooManyRequests:
+      description: Too many sign-in attempts.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/rate-limited
+            title: Too many attempts
+            status: 429
+            detail: Try again in 60 seconds.
+    JourneyOk:
+      description: The journey (draft graph + its validation).
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Journey'}
+          example:
+            id: 2
+            name: Cart abandonment
+            status: draft
+            live_version: null
+            revision: 1
+            has_unpublished_changes: true
+            active_enrollments: 0
+            graph:
+              goal: null
+              nodes: [{id: entry, type: entry, title: Added to cart, position: {x: 0, y: 0}, config: {segment_id: null, trigger_event: add_to_cart, re_entry: after_exit}}]
+              edges: []
+            versions: []
+            validation:
+              valid: false
+              issues:
+              - code: port_unconnected
+                severity: error
+                node_id: entry
+                port: out
+                message: Added to cart has no next step
+            updated_at: '2026-11-26T10:00:00Z'
+    SegmentOk:
+      description: The segment.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Segment'}}}
+    TemplateOk:
+      description: The template.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Template'}}}
+    GuardrailsOk:
+      description: Current guardrails.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Guardrails'}
+          example:
+            frequency_cap: {enabled: true, max_messages: 2, window_hours: 24}
+            quiet_hours: {enabled: true, start: '22:00', end: '08:00', channels: [sms, push]}
+            default_timezone: UTC
+            updated_at: '2026-11-20T08:00:00Z'
+    GraphInvalid:
+      description: Draft graph has errors (pinned to node ids); nothing published.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+            - {$ref: '#/components/schemas/Problem'}
+            - {type: object, required: [validation], properties: {validation: {$ref: '#/components/schemas/GraphValidation'}}}
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC3339 UTC.
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: object
+          description: Field path -> human-readable messages (422 only).
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+    User:
+      type: object
+      required: [id, email, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+    Name: {type: string, minLength: 1, maxLength: 80}
+    Channel: {type: string, enum: [email, sms, push]}
+    EventName: {type: string, pattern: '^[a-z][a-z0-9_]{0,63}$'}
+    NodeId: {type: string, pattern: '^[A-Za-z0-9_-]{1,32}$'}
+    Port:
+      type: string
+      description: 'Output port. entry/message/delay: out; split: yes|no; wait: event|timeout; holdout: treat|held.'
+      enum: [out, 'yes', 'no', event, timeout, treat, held]
+    Duration:
+      type: object
+      required: [amount, unit]
+      properties: {amount: {type: integer, minimum: 1, maximum: 10000}, unit: {type: string, enum: [minutes, hours, days]}}
+    Graph:
+      type: object
+      description: |
+        Journey graph. Rules (checked by the API): exactly one entry; every node reachable from it; no
+        cycles; every output port of a node has exactly one edge; exit has none; ids unique; <= 100 nodes.
+        goal: conversion = goal event within N days of entry; null disables conversion and uplift.
+      required: [goal, nodes, edges]
+      properties:
+        goal:
+          oneOf:
+          - {type: 'null'}
+          - type: object
+            required: [event, within_days]
+            properties: {event: {$ref: '#/components/schemas/EventName'}, within_days: {type: integer, minimum: 1, maximum: 30}}
+        nodes: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/GraphNode'}}
+        edges: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/Edge'}}
+      examples:
+      - goal: null
+        nodes:
+        - {id: entry, type: entry, title: Signed up, position: {x: 0, y: 0}, config: {segment_id: null, trigger_event: signup, re_entry: never}}
+        - {id: done, type: exit, title: Done, position: {x: 200, y: 0}, config: {reason: completed}}
+        edges: [{from: entry, port: out, to: done}]
+    Edge:
+      type: object
+      description: From a node's output port to another node's single input. (from, port) is unique.
+      required: [from, port, to]
+      properties: {from: {$ref: '#/components/schemas/NodeId'}, port: {$ref: '#/components/schemas/Port'}, to: {$ref: '#/components/schemas/NodeId'}}
+    GraphNode:
+      oneOf:
+      - {$ref: '#/components/schemas/EntryNode'}
+      - {$ref: '#/components/schemas/MessageNode'}
+      - {$ref: '#/components/schemas/DelayNode'}
+      - {$ref: '#/components/schemas/SplitNode'}
+      - {$ref: '#/components/schemas/WaitNode'}
+      - {$ref: '#/components/schemas/HoldoutNode'}
+      - {$ref: '#/components/schemas/ExitNode'}
+    NodeType: {type: string, enum: [entry, message, delay, split, wait, holdout, exit]}
+    NodeCommon:
+      type: object
+      required: [id, type, title, position, config]
+      properties:
+        id: {$ref: '#/components/schemas/NodeId'}
+        type: {$ref: '#/components/schemas/NodeType'}
+        title: {$ref: '#/components/schemas/Name'}
+        position: {type: object, required: [x, y], properties: {x: {type: number}, y: {type: number}}}
+    EntryNode:
+      description: 'Enters on trigger_event while in segment (null segment = everyone). Null trigger = enters when the segment first matches (checked hourly). Port: out.'
+      allOf:
+      - {$ref: '#/components/schemas/NodeCommon'}
+      - type: object
+        properties:
+          type: {const: entry}
+          config:
+            type: object
+            required: [segment_id, trigger_event, re_entry]
+            properties:
+              segment_id: {oneOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+              trigger_event: {oneOf: [{$ref: '#/components/schemas/EventName'}, {type: 'null'}]}
+              re_entry: {type: string, enum: [never, after_exit]}
+    MessageNode:
+      allOf:
+      - {$ref: '#/components/schemas/NodeCommon'}
+      - type: object
+        properties: {type: {const: message}, config: {type: object, required: [template_id], properties: {template_id: {$ref: '#/components/schemas/Id'}}}}
+    DelayNode:
+      allOf: [{$ref: '#/components/schemas/NodeCommon'}, {type: object, properties: {type: {const: delay}, config: {$ref: '#/components/schemas/Duration'}}}]
+    SplitNode:
+      allOf:
+      - {$ref: '#/components/schemas/NodeCommon'}
+      - type: object
+        properties: {type: {const: split}, config: {type: object, required: [rule], properties: {rule: {$ref: '#/components/schemas/RuleGroup'}}}}
+    WaitNode:
+      description: 'Waits for event up to timeout. Ports: event (arrived), timeout. Labels are display only.'
+      allOf:
+      - {$ref: '#/components/schemas/NodeCommon'}
+      - type: object
+        properties:
+          type: {const: wait}
+          config:
+            type: object
+            required: [event, timeout, event_label, timeout_label]
+            properties:
+              event: {$ref: '#/components/schemas/EventName'}
+              timeout: {$ref: '#/components/schemas/Duration'}
+              event_label: {type: string, maxLength: 20}
+              timeout_label: {type: string, maxLength: 20}
+    HoldoutNode:
+      description: 'Deterministic split: held if hash(profile_id, journey_id, seed) % 10000 < percent*100. Ports: treat, held.'
+      allOf:
+      - {$ref: '#/components/schemas/NodeCommon'}
+      - type: object
+        properties:
+          type: {const: holdout}
+          config:
+            type: object
+            required: [percent, seed]
+            properties: {percent: {type: integer, minimum: 1, maximum: 50}, seed: {type: integer, minimum: 0, maximum: 2147483647}}
+    ExitNode:
+      allOf:
+      - {$ref: '#/components/schemas/NodeCommon'}
+      - {type: object, properties: {type: {const: exit}, config: {type: object, required: [reason], properties: {reason: {type: string, maxLength: 40}}}}}
+    RuleGroup:
+      type: object
+      description: Top-level AND/OR group; conditions may include ONE level of nested groups.
+      required: [combinator, conditions]
+      properties:
+        combinator: {$ref: '#/components/schemas/Combinator'}
+        conditions:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            oneOf:
+            - {$ref: '#/components/schemas/Condition'}
+            - type: object
+              required: [kind, combinator, conditions]
+              properties:
+                kind: {const: group}
+                combinator: {$ref: '#/components/schemas/Combinator'}
+                conditions: {type: array, minItems: 1, maxItems: 20, items: {$ref: '#/components/schemas/Condition'}}
+    Combinator: {type: string, enum: [and, or]}
+    Condition: {oneOf: [{$ref: '#/components/schemas/AttributeCondition'}, {$ref: '#/components/schemas/EventCountCondition'}]}
+    AttributeCondition:
+      type: object
+      description: Attribute = hot column (email, first_name, timezone, signed_up_at) or attributes key. Dates compare as RFC3339.
+      required: [kind, attribute, operator, value]
+      properties:
+        kind: {const: attribute}
+        attribute: {type: string, maxLength: 64}
+        operator: {type: string, enum: [eq, neq, gt, gte, lt, lte, contains, in, exists, not_exists]}
+        value:
+          description: Null for exists/not_exists; array of strings for in.
+          type: [string, number, boolean, array, 'null']
+          items: {type: string}
+    EventCountCondition:
+      type: object
+      description: Count of the event in the rolling window [t - within_days*24h, t].
+      required: [kind, event, operator, count, within_days]
+      properties:
+        kind: {const: event_count}
+        event: {$ref: '#/components/schemas/EventName'}
+        operator: {type: string, enum: [gte, lte, eq]}
+        count: {type: integer, minimum: 0}
+        within_days: {type: integer, minimum: 1, maximum: 90}
+    GraphValidation:
+      type: object
+      required: [valid, issues]
+      properties:
+        valid:
+          type: boolean
+          description: True when there are no error-severity issues (warnings allowed).
+        issues:
+          type: array
+          items:
+            type: object
+            required: [code, severity, node_id, port, message]
+            properties:
+              code:
+                type: string
+                enum: [no_entry, multiple_entries, unreachable, cycle, port_unconnected, port_multiple, bad_port, dangling_edge, entry_has_input, unknown_segment, unknown_template, unknown_event, bad_config, too_many_nodes]
+              severity: {type: string, enum: [error, warning]}
+              node_id: {oneOf: [{$ref: '#/components/schemas/NodeId'}, {type: 'null'}]}
+              port: {oneOf: [{$ref: '#/components/schemas/Port'}, {type: 'null'}]}
+              message: {type: string}
+    JourneyStatus: {type: string, enum: [draft, live, paused]}
+    JourneySummary:
+      type: object
+      required: [id, name, status, live_version, has_unpublished_changes, updated_at]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        name: {$ref: '#/components/schemas/Name'}
+        status: {$ref: '#/components/schemas/JourneyStatus'}
+        live_version: {type: [integer, 'null']}
+        has_unpublished_changes: {type: boolean}
+        updated_at: {$ref: '#/components/schemas/Timestamp'}
+    JourneyListItem:
+      description: converted_7d counts conversions of the profiles that entered in the last 7 days; entered_daily is 7 UTC days, oldest first.
+      allOf:
+      - {$ref: '#/components/schemas/JourneySummary'}
+      - type: object
+        required: [entered_7d, converted_7d, entered_daily]
+        properties: {entered_7d: {type: integer}, converted_7d: {type: integer}, entered_daily: {type: array, minItems: 7, maxItems: 7, items: {type: integer}}}
+    Journey:
+      description: revision = draft revision, sent back on save/publish (optimistic concurrency). versions newest first.
+      allOf:
+      - {$ref: '#/components/schemas/JourneySummary'}
+      - type: object
+        required: [revision, active_enrollments, graph, validation, versions]
+        properties:
+          versions: {type: array, items: {$ref: '#/components/schemas/JourneyVersionSummary'}}
+          revision: {type: integer}
+          active_enrollments: {type: integer}
+          graph: {$ref: '#/components/schemas/Graph'}
+          validation: {$ref: '#/components/schemas/GraphValidation'}
+    JourneyCreate: {type: object, required: [name], properties: {name: {$ref: '#/components/schemas/Name'}, graph: {$ref: '#/components/schemas/Graph'}}}
+    JourneyUpdate:
+      type: object
+      required: [name, graph, revision]
+      properties: {name: {$ref: '#/components/schemas/Name'}, graph: {$ref: '#/components/schemas/Graph'}, revision: {type: integer}}
+    RevisionRequest: {type: object, required: [revision], properties: {revision: {type: integer}}}
+    JourneyVersionSummary:
+      type: object
+      required: [version, published_at, published_by, node_count, active_enrollments]
+      properties:
+        version: {type: integer, minimum: 1}
+        published_at: {$ref: '#/components/schemas/Timestamp'}
+        published_by: {type: string}
+        node_count: {type: integer}
+        active_enrollments: {type: integer}
+      examples: [{version: 3, published_at: '2026-11-20T09:00:00Z', published_by: Demo Admin, node_count: 6, active_enrollments: 212}]
+    JourneyVersion:
+      allOf: [{$ref: '#/components/schemas/JourneyVersionSummary'}, {type: object, required: [graph], properties: {graph: {$ref: '#/components/schemas/Graph'}}}]
+    PublishResult:
+      type: object
+      description: previous_version_active = enrollments that stay pinned to older versions until they exit.
+      required: [journey_id, status, version, previous_version_active]
+      properties:
+        journey_id: {$ref: '#/components/schemas/Id'}
+        status: {$ref: '#/components/schemas/JourneyStatus'}
+        version: {$ref: '#/components/schemas/JourneyVersionSummary'}
+        previous_version_active: {type: integer}
+      examples:
+      - journey_id: 1
+        status: live
+        version: {version: 4, published_at: '2026-11-26T10:15:00Z', published_by: Demo Admin, node_count: 6, active_enrollments: 0}
+        previous_version_active: 212
+    SimulateRequest:
+      type: object
+      required: [graph, source]
+      properties:
+        graph: {$ref: '#/components/schemas/Graph'}
+        source:
+          oneOf:
+          - {type: object, required: [kind], properties: {kind: {const: real}}}
+          - type: object
+            required: [kind, profiles, seed]
+            properties: {kind: {const: simulator}, profiles: {type: integer, minimum: 10, maximum: 5000}, seed: {type: integer, minimum: 0, maximum: 2147483647}}
+        trace_profile_id:
+          description: Real profile id (real source) or simulator profile index 1..N.
+          type: [integer, 'null']
+    SuppressionReason:
+      type: string
+      description: frequency_cap; no_contact (no email/phone for channel); unsubscribed (attribute unsubscribed = true); render_error.
+      enum: [frequency_cap, no_contact, unsubscribed, render_error]
+    SimulationResult:
+      type: object
+      description: |
+        ran=false when errors make the graph unrunnable (no entry, cycle); counts are then empty.
+        profiles_replayed < profiles_total only when a deterministic sample was used. Node deferred = sends
+        held by quiet hours (they send later); in_progress = still at the node when the window ended.
+        Edge share = count / source node entered. uplift is null without a goal or with an empty arm;
+        sufficient_data=false when an arm has < 30 profiles.
+      required: [ran, validation, meta, totals, nodes, edges, suppression_reasons, holdouts, trace_candidates, trace]
+      properties:
+        ran: {type: boolean}
+        validation: {$ref: '#/components/schemas/GraphValidation'}
+        meta:
+          type: object
+          required: [window_from, window_to, events_replayed, profiles_total, profiles_replayed, elapsed_ms]
+          properties:
+            window_from: {$ref: '#/components/schemas/Timestamp'}
+            window_to: {$ref: '#/components/schemas/Timestamp'}
+            events_replayed: {type: integer}
+            profiles_total: {type: integer}
+            profiles_replayed: {type: integer}
+            elapsed_ms: {type: integer}
+        totals:
+          type: object
+          required: [entered, converted, sent, suppressed, deferred]
+          properties: {entered: {type: integer}, converted: {type: integer}, sent: {type: integer}, suppressed: {type: integer}, deferred: {type: integer}}
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [node_id, entered, sent, suppressed, deferred, in_progress]
+            properties:
+              node_id: {$ref: '#/components/schemas/NodeId'}
+              entered: {type: integer}
+              sent: {type: integer}
+              suppressed: {type: integer}
+              deferred: {type: integer}
+              in_progress: {type: integer}
+        edges:
+          type: array
+          items: {allOf: [{$ref: '#/components/schemas/Edge'}, {type: object, required: [count, share], properties: {count: {type: integer}, share: {type: number}}}]}
+        suppression_reasons:
+          type: array
+          items: {type: object, required: [reason, count], properties: {reason: {$ref: '#/components/schemas/SuppressionReason'}, count: {type: integer}}}
+        holdouts:
+          type: array
+          items:
+            type: object
+            required: [node_id, treat, held, uplift]
+            properties:
+              node_id: {$ref: '#/components/schemas/NodeId'}
+              treat: {$ref: '#/components/schemas/HoldoutArm'}
+              held: {$ref: '#/components/schemas/HoldoutArm'}
+              uplift:
+                oneOf:
+                - {type: 'null'}
+                - type: object
+                  required: [estimate, ci_low, ci_high, confidence, method, sufficient_data]
+                  properties:
+                    estimate: {type: number}
+                    ci_low: {type: number}
+                    ci_high: {type: number}
+                    confidence: {const: 0.95}
+                    method: {const: newcombe_wilson}
+                    sufficient_data: {type: boolean}
+        trace_candidates:
+          type: array
+          maxItems: 25
+          items:
+            type: object
+            required: [profile_id, name, end_node_id]
+            properties: {profile_id: {type: integer}, name: {type: string}, end_node_id: {$ref: '#/components/schemas/NodeId'}}
+        trace: {oneOf: [{$ref: '#/components/schemas/Trace'}, {type: 'null'}]}
+    HoldoutArm: {type: object, required: [profiles, converted, rate], properties: {profiles: {type: integer}, converted: {type: integer}, rate: {type: number}}}
+    Trace:
+      type: object
+      required: [source, profile_id, profile_name, journey_id, version, steps]
+      properties:
+        source: {type: string, enum: [simulated, live]}
+        profile_id: {type: integer}
+        profile_name: {type: string}
+        journey_id: {$ref: '#/components/schemas/Id'}
+        version:
+          description: Null for a simulated draft.
+          type: [integer, 'null']
+        steps: {type: array, items: {$ref: '#/components/schemas/TraceStep'}}
+    TraceStep:
+      type: object
+      description: |
+        text is the human line ("Deferred until 08:00 (Europe/Berlin)"). reason is set on suppressed steps;
+        caused_by_outbox_id (live only) is the outbox item that used up the frequency cap.
+      required: [at, node_id, node_type, node_title, outcome, port, text, predicates, reason, caused_by_outbox_id, deferred_until]
+      properties:
+        at: {$ref: '#/components/schemas/Timestamp'}
+        node_id: {$ref: '#/components/schemas/NodeId'}
+        node_type: {$ref: '#/components/schemas/NodeType'}
+        node_title: {type: string}
+        outcome: {type: string, enum: [entered, sent, suppressed, deferred, delayed, waiting, branched, timed_out, exited, converted]}
+        port: {oneOf: [{$ref: '#/components/schemas/Port'}, {type: 'null'}]}
+        text: {type: string}
+        predicates: {type: array, items: {type: object, required: [text, passed], properties: {text: {type: string}, passed: {type: boolean}}}}
+        reason: {oneOf: [{$ref: '#/components/schemas/SuppressionReason'}, {type: 'null'}]}
+        caused_by_outbox_id: {type: [integer, 'null']}
+        deferred_until: {oneOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+    SegmentInput:
+      type: object
+      required: [name, rules]
+      properties:
+        name: {$ref: '#/components/schemas/Name'}
+        description: {type: [string, 'null'], maxLength: 200}
+        rules: {$ref: '#/components/schemas/RuleGroup'}
+    Segment:
+      allOf:
+      - {$ref: '#/components/schemas/SegmentInput'}
+      - type: object
+        required: [id, description, profile_count, updated_at]
+        properties: {id: {$ref: '#/components/schemas/Id'}, profile_count: {type: integer}, updated_at: {$ref: '#/components/schemas/Timestamp'}}
+      examples:
+      - id: 2
+        name: Engaged pro
+        description: Pro plan, 3+ sessions in 7 days
+        rules:
+          combinator: and
+          conditions: [{kind: attribute, attribute: plan, operator: eq, value: pro}, {kind: event_count, event: session_start, operator: gte, count: 3, within_days: 7}]
+        profile_count: 612
+        updated_at: '2026-11-18T12:00:00Z'
+    SegmentPreview:
+      type: object
+      required: [count, total_profiles, sample]
+      properties: {count: {type: integer}, total_profiles: {type: integer}, sample: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/ProfileSummary'}}}
+    TemplateInput:
+      type: object
+      required: [name, channel, subject, body]
+      properties:
+        name: {$ref: '#/components/schemas/Name'}
+        channel: {$ref: '#/components/schemas/Channel'}
+        subject:
+          description: Email subject or push title; must be null for sms.
+          type: [string, 'null']
+          maxLength: 200
+        body: {type: string, minLength: 1, maxLength: 10000}
+    Template:
+      allOf:
+      - {$ref: '#/components/schemas/TemplateInput'}
+      - {type: object, required: [id, updated_at], properties: {id: {$ref: '#/components/schemas/Id'}, updated_at: {$ref: '#/components/schemas/Timestamp'}}}
+      examples:
+      - id: 1
+        name: 'Welcome #1'
+        channel: email
+        subject: 'Welcome, {{ first_name | default: "there" }}'
+        body: 'Hi {{ first_name | default: "there" }}, your workspace is ready.'
+        updated_at: '2026-11-15T09:00:00Z'
+    TemplatePreviewRequest:
+      type: object
+      required: [channel, subject, body, profile_id]
+      properties:
+        channel: {$ref: '#/components/schemas/Channel'}
+        subject: {type: [string, 'null']}
+        body: {type: string}
+        profile_id: {$ref: '#/components/schemas/Id'}
+    TemplatePreview:
+      type: object
+      required: [ok, subject, body, errors]
+      properties:
+        ok: {type: boolean}
+        subject: {type: [string, 'null']}
+        body: {type: [string, 'null']}
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, line, column, message]
+            properties: {field: {type: string, enum: [subject, body]}, line: {type: integer}, column: {type: integer}, message: {type: string}}
+    GuardrailsInput:
+      type: object
+      description: |
+        Cap = max messages (queued + sent, all journeys and channels) per profile per rolling window.
+        Quiet hours are in the profile's timezone (default_timezone if none); sends inside are deferred to the end.
+      required: [frequency_cap, quiet_hours, default_timezone]
+      properties:
+        frequency_cap:
+          type: object
+          required: [enabled, max_messages, window_hours]
+          properties: {enabled: {type: boolean}, max_messages: {type: integer, minimum: 1, maximum: 50}, window_hours: {type: integer, minimum: 1, maximum: 168}}
+        quiet_hours:
+          type: object
+          required: [enabled, start, end, channels]
+          properties:
+            enabled: {type: boolean}
+            start: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+            end: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+            channels: {type: array, uniqueItems: true, items: {$ref: '#/components/schemas/Channel'}}
+        default_timezone: {type: string}
+    Guardrails:
+      allOf:
+      - {$ref: '#/components/schemas/GuardrailsInput'}
+      - {type: object, required: [updated_at], properties: {updated_at: {$ref: '#/components/schemas/Timestamp'}}}
+    ProfileSummary:
+      type: object
+      required: [id, external_id, name, email, plan, country, timezone, signed_up_at, sessions_7d]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        external_id: {type: string}
+        name: {type: string}
+        email: {type: [string, 'null']}
+        plan: {type: [string, 'null']}
+        country: {type: [string, 'null']}
+        timezone: {type: string}
+        signed_up_at: {oneOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+        sessions_7d: {type: integer}
+      examples:
+      - id: 17
+        external_id: u_0017
+        name: Ada Lovelace
+        email: ada@example.com
+        plan: pro
+        country: GB
+        timezone: Europe/London
+        signed_up_at: '2026-11-02T09:12:00Z'
+        sessions_7d: 4
+    ProfilePage:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ProfileSummary'}}
+        total: {type: integer}
+        page: {type: integer}
+        page_size: {type: integer}
+    ProfileDetail:
+      type: object
+      required: [profile, recent_events, memberships, outbox]
+      properties:
+        profile:
+          allOf:
+          - {$ref: '#/components/schemas/ProfileSummary'}
+          - type: object
+            required: [phone, attributes, created_at, last_event_at]
+            properties:
+              phone: {type: [string, 'null']}
+              attributes: {type: object}
+              created_at: {$ref: '#/components/schemas/Timestamp'}
+              last_event_at: {oneOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+        recent_events: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/Event'}}
+        memberships:
+          type: array
+          items:
+            type: object
+            required: [enrollment_id, journey_id, journey_name, version, status, current_node_id, current_node_title, holdout_arm, entered_at, completed_at, converted_at]
+            properties:
+              enrollment_id: {$ref: '#/components/schemas/Id'}
+              journey_id: {$ref: '#/components/schemas/Id'}
+              journey_name: {type: string}
+              version: {type: integer}
+              status: {type: string, enum: [active, completed]}
+              current_node_id: {$ref: '#/components/schemas/NodeId'}
+              current_node_title: {type: string}
+              holdout_arm: {type: [string, 'null'], enum: [treat, held, null]}
+              entered_at: {$ref: '#/components/schemas/Timestamp'}
+              completed_at: {type: [string, 'null'], format: date-time}
+              converted_at: {type: [string, 'null'], format: date-time}
+        outbox: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/OutboxItem'}}
+    OutboxItem:
+      type: object
+      required: [id, journey_id, journey_name, node_id, template_id, template_name, channel, status, reason, reason_text, created_at, sent_at]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        journey_id: {$ref: '#/components/schemas/Id'}
+        journey_name: {type: string}
+        node_id: {$ref: '#/components/schemas/NodeId'}
+        template_id: {type: [integer, 'null']}
+        template_name: {type: string}
+        channel: {$ref: '#/components/schemas/Channel'}
+        status: {type: string, enum: [queued, sent, suppressed]}
+        reason: {oneOf: [{$ref: '#/components/schemas/SuppressionReason'}, {type: 'null'}]}
+        reason_text: {type: [string, 'null']}
+        created_at: {$ref: '#/components/schemas/Timestamp'}
+        sent_at: {type: [string, 'null'], format: date-time}
+    Event:
+      type: object
+      required: [id, name, ts, props]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        name: {$ref: '#/components/schemas/EventName'}
+        ts: {$ref: '#/components/schemas/Timestamp'}
+        props: {type: object}
+    EventBatch:
+      type: object
+      description: profile = external id (unknown creates it); ts defaults to now (90 d past..5 min future); traits merge into the profile; client_id dedupes.
+      required: [events]
+      properties:
+        events:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: object
+            required: [profile, name]
+            properties:
+              profile: {type: string, minLength: 1, maxLength: 128}
+              name: {$ref: '#/components/schemas/EventName'}
+              ts: {$ref: '#/components/schemas/Timestamp'}
+              props: {type: object}
+              traits: {type: object}
+              client_id: {type: string, maxLength: 64}
+    IngestResult:
+      type: object
+      required: [accepted, duplicates, profiles_created]
+      properties: {accepted: {type: integer}, duplicates: {type: integer}, profiles_created: {type: integer}}
+    Catalog:
+      type: object
+      description: Event names seen (by name) and profile attribute keys with their inferred type.
+      required: [events, attributes]
+      properties:
+        events: {type: array, items: {$ref: '#/components/schemas/EventName'}}
+        attributes:
+          type: array
+          items: {type: object, required: [key, type], properties: {key: {type: string}, type: {type: string, enum: [string, number, boolean, timestamp]}}}

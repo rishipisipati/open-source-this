@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.id, o.journey_id, j.name AS journey_name, o.node_id, o.template_id, o.template_name, o.channel,\n                o.status, o.reason, o.reason_text, o.created_at, o.sent_at\n         FROM outbox o JOIN journeys j ON j.id = o.journey_id\n         WHERE o.profile_id = $1 ORDER BY o.created_at DESC, o.id DESC LIMIT 50",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "journey_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "journey_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "node_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "template_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "template_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "channel",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "reason_text",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "sent_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "e8438ecb2204e47147f0b5098ec7c31fd03186606a9f9e7ba863e5098b442b3e"
+}

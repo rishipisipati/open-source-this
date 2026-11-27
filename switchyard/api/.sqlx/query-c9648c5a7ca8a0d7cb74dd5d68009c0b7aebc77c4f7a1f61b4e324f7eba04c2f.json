@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE enrollments e SET status = u.status, node_id = u.node_id, wake_at = u.wake_at, waiting_event = u.waiting_event,\n                  holdout_arm = u.holdout_arm, completed_at = u.completed_at, converted_at = u.converted_at, updated_at = now()\n           FROM UNNEST($1::int8[], $2::text[], $3::text[], $4::timestamptz[], $5::text[], $6::text[], $7::timestamptz[], $8::timestamptz[])\n             AS u(id, status, node_id, wake_at, waiting_event, holdout_arm, completed_at, converted_at)\n           WHERE e.id = u.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray",
+        "TextArray",
+        "TimestamptzArray",
+        "TextArray",
+        "TextArray",
+        "TimestamptzArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c9648c5a7ca8a0d7cb74dd5d68009c0b7aebc77c4f7a1f61b4e324f7eba04c2f"
+}

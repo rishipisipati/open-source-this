@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT cap_enabled, cap_max_messages, cap_window_hours, quiet_enabled, quiet_start, quiet_end,\n                quiet_channels, default_timezone, updated_at FROM guardrails WHERE id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cap_enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "cap_max_messages",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "cap_window_hours",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "quiet_enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "quiet_start",
+        "type_info": "Time"
+      },
+      {
+        "ordinal": 5,
+        "name": "quiet_end",
+        "type_info": "Time"
+      },
+      {
+        "ordinal": 6,
+        "name": "quiet_channels",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 7,
+        "name": "default_timezone",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "c26cdb2910f553c7e35f691b0eb99b76190944eea3ffe36b03486137c6757802"
+}

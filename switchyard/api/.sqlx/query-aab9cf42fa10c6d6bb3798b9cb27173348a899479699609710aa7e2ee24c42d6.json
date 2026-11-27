@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (key) key AS \"key!\", t AS \"t!\"\n           FROM (SELECT kv.key, jsonb_typeof(kv.value) AS t, count(*) AS n\n                 FROM profiles p, jsonb_each(p.attributes) kv\n                 WHERE jsonb_typeof(kv.value) IN ('string', 'number', 'boolean')\n                 GROUP BY 1, 2) s\n           ORDER BY key, n DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "t!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "aab9cf42fa10c6d6bb3798b9cb27173348a899479699609710aa7e2ee24c42d6"
+}

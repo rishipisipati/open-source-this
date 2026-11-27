@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE journeys SET status = $2, updated_at = now(), updated_by = $3 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aefaa369ea75e2b310599150e8cc405759bdf1a448aa3bb3d8860f983e05dd08"
+}

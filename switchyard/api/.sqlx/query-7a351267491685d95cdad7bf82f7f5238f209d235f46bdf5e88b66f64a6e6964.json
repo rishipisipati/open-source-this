@@ -1,0 +1,78 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE guardrails SET cap_enabled = $1, cap_max_messages = $2, cap_window_hours = $3, quiet_enabled = $4,\n                quiet_start = $5, quiet_end = $6, quiet_channels = $7, default_timezone = $8, updated_at = now(), updated_by = $9\n         WHERE id\n         RETURNING cap_enabled, cap_max_messages, cap_window_hours, quiet_enabled, quiet_start, quiet_end,\n                   quiet_channels, default_timezone, updated_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cap_enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "cap_max_messages",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "cap_window_hours",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "quiet_enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "quiet_start",
+        "type_info": "Time"
+      },
+      {
+        "ordinal": 5,
+        "name": "quiet_end",
+        "type_info": "Time"
+      },
+      {
+        "ordinal": 6,
+        "name": "quiet_channels",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 7,
+        "name": "default_timezone",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "Int4",
+        "Int4",
+        "Bool",
+        "Time",
+        "Time",
+        "TextArray",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "7a351267491685d95cdad7bf82f7f5238f209d235f46bdf5e88b66f64a6e6964"
+}

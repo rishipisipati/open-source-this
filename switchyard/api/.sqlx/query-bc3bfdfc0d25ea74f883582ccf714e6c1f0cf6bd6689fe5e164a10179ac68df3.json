@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT status, draft_revision, live_version, draft_graph FROM journeys WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "draft_revision",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "live_version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "draft_graph",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "bc3bfdfc0d25ea74f883582ccf714e6c1f0cf6bd6689fe5e164a10179ac68df3"
+}

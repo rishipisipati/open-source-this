@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (EXISTS (SELECT 1 FROM journeys j, jsonb_array_elements(j.draft_graph->'nodes') n\n                          WHERE n->>'type' = 'message' AND n->'config'->>'template_id' = $1::int8::text)\n               OR EXISTS (SELECT 1 FROM journey_versions v, jsonb_array_elements(v.graph->'nodes') n\n                          WHERE n->>'type' = 'message' AND n->'config'->>'template_id' = $1::int8::text)) AS \"used!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "used!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "882dd3eaf82dba34dd406f27e3f9a374e941c0be10ac0090e7e7d635546d93c5"
+}

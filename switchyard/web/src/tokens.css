@@ -1,0 +1,272 @@
+/*
+  SWITCHYARD design tokens (Tailwind 4): ballast-grey neutrals, signal-teal accent, rail-yard node colours.
+  Template token NAMES are kept; node/flow/canvas tokens are product additions.
+  Theming: raw --u-* variables hold the values (light on :root, dark via prefers-color-scheme
+  unless data-theme="light", or forced with data-theme="dark"; see stores/theme.svelte.ts and
+  public/theme-init.js). The @theme tokens reference them, so utilities such as bg-surface /
+  text-ink / border-line follow the theme automatically.
+  Fonts: @fontsource-variable/instrument-sans + @fontsource-variable/jetbrains-mono (import in main.ts).
+  Contrast: ink, ink-2, ink-3 and accent-ink clear 4.5:1 on surface, surface-2 and bg in both themes.
+*/
+
+:root {
+  color-scheme: light;
+  --u-bg: #f3f4f1;
+  --u-surface: #ffffff;
+  --u-surface-2: #ebece8;
+  --u-surface-3: #dfe1db;
+  --u-line: #d5d8d1;
+  --u-line-strong: #aeb4ab;
+  --u-ink: #14181a;
+  --u-ink-2: #3f474a;
+  --u-ink-3: #575f62;
+  --u-ink-inverse: #ffffff;
+  --u-accent: #0a6c78;
+  --u-accent-hover: #07555f;
+  --u-accent-soft: #d6edf0;
+  --u-accent-ink: #054852;
+  --u-ok: #1d7a46;
+  --u-ok-soft: #ddf2e5;
+  --u-ok-ink: #14582f;
+  --u-warn: #a15c00;
+  --u-warn-soft: #fcefd6;
+  --u-warn-ink: #7a4500;
+  --u-danger: #c4302b;
+  --u-danger-soft: #fbe1df;
+  --u-danger-ink: #9c1f1b;
+  --u-info-soft: #e1ebf6;
+  --u-info-ink: #1d4a7a;
+  --u-chart-1: #0a6c78;
+  --u-chart-2: #c2410c;
+  --u-chart-3: #4f46b8;
+  --u-chart-4: #a3330f;
+  --u-focus: #0a6c78;
+  --u-grid: #e2e4de;
+  --u-shadow-rgb: 20 24 26;
+  --u-ghost: rgb(10 108 120 / 0.12);
+  --u-node-entry: #1d7a46;   --u-node-entry-soft: #ddf2e5;
+  --u-node-message: #2f5bd3; --u-node-message-soft: #e3eafc;
+  --u-node-delay: #4f5a6b;   --u-node-delay-soft: #e6e9ee;
+  --u-node-split: #9a5700;   --u-node-split-soft: #fcefd6;
+  --u-node-wait: #7e22ce;    --u-node-wait-soft: #f1e6fb;
+  --u-node-holdout: #be185d; --u-node-holdout-soft: #fbe4ee;
+  --u-node-exit: #3f474a;    --u-node-exit-soft: #e3e5e1;
+  --u-flow: #0a6c78;
+  --u-flow-soft: rgb(10 108 120 / 0.22);
+  --u-edge: #8d958b;
+  --u-edge-idle: #c3c8bf;
+  --u-suppressed: #b4432a;
+  --u-suppressed-soft: #fbe5de;
+  --u-canvas-bg: #f3f4f1;
+  --u-canvas-dot: #c9cdc5;
+  --u-selection: rgb(10 108 120 / 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --u-bg: #0e1213;
+    --u-surface: #151a1b;
+    --u-surface-2: #1c2224;
+    --u-surface-3: #262e30;
+    --u-line: #29312f;
+    --u-line-strong: #3d4745;
+    --u-ink: #e8ecea;
+    --u-ink-2: #b2bab7;
+    --u-ink-3: #8f9895;
+    --u-ink-inverse: #0e1213;
+    --u-accent: #4fc0cf;
+    --u-accent-hover: #7ad3de;
+    --u-accent-soft: #11333a;
+    --u-accent-ink: #b5e8ee;
+    --u-ok: #4cc58a;
+    --u-ok-soft: #12301f;
+    --u-ok-ink: #a6e6c4;
+    --u-warn: #f0a93a;
+    --u-warn-soft: #3a2a0c;
+    --u-warn-ink: #f8d08e;
+    --u-danger: #f0766d;
+    --u-danger-soft: #3b1916;
+    --u-danger-ink: #f8b4ae;
+    --u-info-soft: #172433;
+    --u-info-ink: #a9c8ec;
+    --u-chart-1: #4fc0cf;
+    --u-chart-2: #fb923c;
+    --u-chart-3: #a5a0f2;
+    --u-chart-4: #f0766d;
+    --u-focus: #7ad3de;
+    --u-grid: #1e2526;
+    --u-shadow-rgb: 0 0 0;
+    --u-ghost: rgb(79 192 207 / 0.16);
+    --u-node-entry: #4cc58a;   --u-node-entry-soft: #12301f;
+    --u-node-message: #7c9cf5; --u-node-message-soft: #1c2747;
+    --u-node-delay: #9eabbd;   --u-node-delay-soft: #232a34;
+    --u-node-split: #f0a93a;   --u-node-split-soft: #3a2a0c;
+    --u-node-wait: #c084fc;    --u-node-wait-soft: #2c1a42;
+    --u-node-holdout: #f472b6; --u-node-holdout-soft: #40152c;
+    --u-node-exit: #b2bab7;    --u-node-exit-soft: #232a2a;
+    --u-flow: #4fc0cf;
+    --u-flow-soft: rgb(79 192 207 / 0.28);
+    --u-edge: #6c7774;
+    --u-edge-idle: #353e3c;
+    --u-suppressed: #f08a6b;
+    --u-suppressed-soft: #3d1f17;
+    --u-canvas-bg: #0b0f10;
+    --u-canvas-dot: #2a3331;
+    --u-selection: rgb(79 192 207 / 0.12);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --u-bg: #0e1213;
+  --u-surface: #151a1b;
+  --u-surface-2: #1c2224;
+  --u-surface-3: #262e30;
+  --u-line: #29312f;
+  --u-line-strong: #3d4745;
+  --u-ink: #e8ecea;
+  --u-ink-2: #b2bab7;
+  --u-ink-3: #8f9895;
+  --u-ink-inverse: #0e1213;
+  --u-accent: #4fc0cf;
+  --u-accent-hover: #7ad3de;
+  --u-accent-soft: #11333a;
+  --u-accent-ink: #b5e8ee;
+  --u-ok: #4cc58a;
+  --u-ok-soft: #12301f;
+  --u-ok-ink: #a6e6c4;
+  --u-warn: #f0a93a;
+  --u-warn-soft: #3a2a0c;
+  --u-warn-ink: #f8d08e;
+  --u-danger: #f0766d;
+  --u-danger-soft: #3b1916;
+  --u-danger-ink: #f8b4ae;
+  --u-info-soft: #172433;
+  --u-info-ink: #a9c8ec;
+  --u-chart-1: #4fc0cf;
+  --u-chart-2: #fb923c;
+  --u-chart-3: #a5a0f2;
+  --u-chart-4: #f0766d;
+  --u-focus: #7ad3de;
+  --u-grid: #1e2526;
+  --u-shadow-rgb: 0 0 0;
+  --u-ghost: rgb(79 192 207 / 0.16);
+  --u-node-entry: #4cc58a;   --u-node-entry-soft: #12301f;
+  --u-node-message: #7c9cf5; --u-node-message-soft: #1c2747;
+  --u-node-delay: #9eabbd;   --u-node-delay-soft: #232a34;
+  --u-node-split: #f0a93a;   --u-node-split-soft: #3a2a0c;
+  --u-node-wait: #c084fc;    --u-node-wait-soft: #2c1a42;
+  --u-node-holdout: #f472b6; --u-node-holdout-soft: #40152c;
+  --u-node-exit: #b2bab7;    --u-node-exit-soft: #232a2a;
+  --u-flow: #4fc0cf;
+  --u-flow-soft: rgb(79 192 207 / 0.28);
+  --u-edge: #6c7774;
+  --u-edge-idle: #353e3c;
+  --u-suppressed: #f08a6b;
+  --u-suppressed-soft: #3d1f17;
+  --u-canvas-bg: #0b0f10;
+  --u-canvas-dot: #2a3331;
+  --u-selection: rgb(79 192 207 / 0.12);
+}
+
+@theme inline {
+  --color-bg: var(--u-bg);
+  --color-surface: var(--u-surface);
+  --color-surface-2: var(--u-surface-2);
+  --color-surface-3: var(--u-surface-3);
+  --color-line: var(--u-line);
+  --color-line-strong: var(--u-line-strong);
+  --color-ink: var(--u-ink);
+  --color-ink-2: var(--u-ink-2);
+  --color-ink-3: var(--u-ink-3);
+  --color-ink-inverse: var(--u-ink-inverse);
+  --color-accent: var(--u-accent);
+  --color-accent-hover: var(--u-accent-hover);
+  --color-accent-soft: var(--u-accent-soft);
+  --color-accent-ink: var(--u-accent-ink);
+  --color-ok: var(--u-ok);
+  --color-ok-soft: var(--u-ok-soft);
+  --color-ok-ink: var(--u-ok-ink);
+  --color-warn: var(--u-warn);
+  --color-warn-soft: var(--u-warn-soft);
+  --color-warn-ink: var(--u-warn-ink);
+  --color-danger: var(--u-danger);
+  --color-danger-soft: var(--u-danger-soft);
+  --color-danger-ink: var(--u-danger-ink);
+  --color-info-soft: var(--u-info-soft);
+  --color-info-ink: var(--u-info-ink);
+  --color-chart-1: var(--u-chart-1);
+  --color-chart-2: var(--u-chart-2);
+  --color-chart-3: var(--u-chart-3);
+  --color-chart-4: var(--u-chart-4);
+  --color-focus: var(--u-focus);
+  --color-grid: var(--u-grid);
+  --color-shadow-rgb: var(--u-shadow-rgb);
+  --color-ghost: var(--u-ghost);
+  --color-node-entry: var(--u-node-entry);
+  --color-node-entry-soft: var(--u-node-entry-soft);
+  --color-node-message: var(--u-node-message);
+  --color-node-message-soft: var(--u-node-message-soft);
+  --color-node-delay: var(--u-node-delay);
+  --color-node-delay-soft: var(--u-node-delay-soft);
+  --color-node-split: var(--u-node-split);
+  --color-node-split-soft: var(--u-node-split-soft);
+  --color-node-wait: var(--u-node-wait);
+  --color-node-wait-soft: var(--u-node-wait-soft);
+  --color-node-holdout: var(--u-node-holdout);
+  --color-node-holdout-soft: var(--u-node-holdout-soft);
+  --color-node-exit: var(--u-node-exit);
+  --color-node-exit-soft: var(--u-node-exit-soft);
+  --color-flow: var(--u-flow);
+  --color-flow-soft: var(--u-flow-soft);
+  --color-edge: var(--u-edge);
+  --color-edge-idle: var(--u-edge-idle);
+  --color-suppressed: var(--u-suppressed);
+  --color-suppressed-soft: var(--u-suppressed-soft);
+  --color-canvas-bg: var(--u-canvas-bg);
+  --color-canvas-dot: var(--u-canvas-dot);
+  --color-selection: var(--u-selection);
+  --shadow-1: 0 1px 2px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-2: 0 4px 14px rgb(var(--u-shadow-rgb) / 0.12), 0 1px 3px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-3: 0 16px 40px rgb(var(--u-shadow-rgb) / 0.22), 0 2px 6px rgb(var(--u-shadow-rgb) / 0.1);
+}
+
+@theme {
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --text-2xs: 0.6875rem;  /* 11 node meta, axis */
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;     /* 12 */
+  --text-xs--line-height: 1.0625rem;
+  --text-sm: 0.8125rem;   /* 13 base for dense UI */
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem; /* 15 */
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    /* 18 */
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.375rem;    /* 22 page titles */
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;    /* 28 */
+  --text-2xl--line-height: 2.125rem;
+
+  --spacing: 0.25rem; /* 4px grid: p-2 = 8px */
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-node: 8px;
+
+  --ease-out-quick: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duration-flow: 600ms; /* edge thickness transition on live count change */
+}
+
+@layer base {
+  html { background: var(--u-bg); color: var(--u-ink); font-family: var(--font-sans); font-size: 16px; }
+  body { font-size: var(--text-sm); line-height: 1.25rem; -webkit-font-smoothing: antialiased; }
+  .num, [data-num] { font-family: var(--font-mono); font-variant-numeric: tabular-nums slashed-zero; letter-spacing: -0.01em; }
+  :focus-visible { outline: 2px solid var(--u-focus); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+}

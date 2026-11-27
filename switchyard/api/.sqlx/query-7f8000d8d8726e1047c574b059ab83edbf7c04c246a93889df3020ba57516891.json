@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM profiles p\n           WHERE ($1::text IS NULL OR lower(p.display_name || ' ' || coalesce(p.email, '') || ' ' || p.external_id) LIKE $1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7f8000d8d8726e1047c574b059ab83edbf7c04c246a93889df3020ba57516891"
+}

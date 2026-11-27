@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO events (profile_id, name, ts, props, client_id, processed_at)\n           SELECT p, n, t, pr, c, CASE WHEN $6 THEN now() END\n           FROM UNNEST($1::int8[], $2::text[], $3::timestamptz[], $4::jsonb[], $5::text[]) AS u(p, n, t, pr, c)\n           ON CONFLICT (client_id) WHERE client_id IS NOT NULL DO NOTHING\n           RETURNING name, ts",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "ts",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray",
+        "TimestamptzArray",
+        "JsonbArray",
+        "TextArray",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "ee65203fc13c1247bdb14db8ace13b9b544645dc9496cfc9fb864f48322c9645"
+}

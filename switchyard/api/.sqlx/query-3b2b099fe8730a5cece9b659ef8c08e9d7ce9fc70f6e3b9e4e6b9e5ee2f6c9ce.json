@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.version, v.published_at, coalesce(u.name, 'Unknown') AS \"published_by!\", v.graph,\n                  coalesce(jsonb_array_length(v.graph->'nodes'), 0)::int8 AS \"node_count!\",\n                  (SELECT count(*) FROM enrollments e\n                   WHERE e.journey_id = v.journey_id AND e.version = v.version AND e.status = 'active') AS \"active_enrollments!\"\n           FROM journey_versions v LEFT JOIN users u ON u.id = v.published_by\n           WHERE v.journey_id = $1 AND v.version = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "published_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "published_by!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "graph",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 4,
+        "name": "node_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "active_enrollments!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "3b2b099fe8730a5cece9b659ef8c08e9d7ce9fc70f6e3b9e4e6b9e5ee2f6c9ce"
+}

@@ -1,0 +1,95 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.id, e.journey_id, e.version, e.profile_id, e.status, e.node_id, e.wake_at, e.waiting_event,\n                  e.holdout_arm, e.entered_at, e.completed_at, e.converted_at,\n                  (SELECT coalesce(max(s.seq) + 1, 0) FROM enrollment_steps s WHERE s.enrollment_id = e.id) AS \"next_seq!\"\n           FROM enrollments e JOIN journeys j ON j.id = e.journey_id\n           WHERE e.status = 'active' AND e.wake_at <= $1 AND j.status = 'live'\n           ORDER BY e.wake_at LIMIT $2 FOR UPDATE OF e SKIP LOCKED",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "journey_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "profile_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "node_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "wake_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "waiting_event",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "holdout_arm",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "entered_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "completed_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "converted_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 12,
+        "name": "next_seq!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "64b557b8c5c8701e4ed0a346f48f13ceb10ec1f1d7e546efaeec56d8a2a38357"
+}

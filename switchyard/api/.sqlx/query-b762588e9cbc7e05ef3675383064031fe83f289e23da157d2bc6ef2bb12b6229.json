@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH u AS (\n               SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],\n                                    $7::timestamptz[], $8::jsonb[], $9::timestamptz[])\n                 AS u(ext, email, phone, first_name, last_name, tz, signed_up_at, attrs, last_event_at))\n           INSERT INTO profiles (external_id, email, phone, first_name, last_name, timezone, signed_up_at, attributes, last_event_at)\n           SELECT ext, email, phone, first_name, last_name, coalesce(tz, 'UTC'), signed_up_at, attrs, last_event_at FROM u\n           ON CONFLICT (external_id) DO UPDATE SET\n               email = coalesce(EXCLUDED.email, profiles.email),\n               phone = coalesce(EXCLUDED.phone, profiles.phone),\n               first_name = coalesce(EXCLUDED.first_name, profiles.first_name),\n               last_name = coalesce(EXCLUDED.last_name, profiles.last_name),\n               timezone = coalesce((SELECT u.tz FROM u WHERE u.ext = EXCLUDED.external_id LIMIT 1), profiles.timezone),\n               signed_up_at = coalesce(EXCLUDED.signed_up_at, profiles.signed_up_at),\n               attributes = profiles.attributes || EXCLUDED.attributes,\n               last_event_at = greatest(profiles.last_event_at, EXCLUDED.last_event_at),\n               updated_at = now()\n           RETURNING id, external_id, (xmax = 0) AS \"inserted!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "external_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "inserted!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TimestamptzArray",
+        "JsonbArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "b762588e9cbc7e05ef3675383064031fe83f289e23da157d2bc6ef2bb12b6229"
+}

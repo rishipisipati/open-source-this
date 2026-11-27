@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO enrollment_steps (enrollment_id, seq, at, node_id, outcome, port, detail)\n         SELECT * FROM UNNEST($1::int8[], $2::int4[], $3::timestamptz[], $4::text[], $5::text[], $6::text[], $7::jsonb[])\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int4Array",
+        "TimestamptzArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "JsonbArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "24ff4f0e5fe851e9ace633abbd209b6635e033f4c28b128beb3931ac5bbb478a"
+}

@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT j.id, j.name, j.status, j.live_version, j.draft_graph, j.draft_revision, j.updated_at,\n                  (v.graph IS DISTINCT FROM j.draft_graph) AS \"has_unpublished_changes!\"\n           FROM journeys j\n           LEFT JOIN journey_versions v ON v.journey_id = j.id AND v.version = j.live_version\n           ORDER BY j.updated_at DESC, j.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "live_version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "draft_graph",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 5,
+        "name": "draft_revision",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "has_unpublished_changes!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "78b0542d6209a50cbdba59923ee96bd2d8cc358ba53878aa7f7b05050efdb787"
+}
