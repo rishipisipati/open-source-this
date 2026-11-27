@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO trip_stops (trip_id, day_index, position, place_id, pinned_start_min)\n         SELECT $1, * FROM UNNEST($2::int2[], $3::int2[], $4::int8[], $5::int2[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int2Array",
+        "Int2Array",
+        "Int8Array",
+        "Int2Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8cd1250fed3877f4dcf311a52f3606190fd33354d440476d0ae5a146bbe2f449"
+}

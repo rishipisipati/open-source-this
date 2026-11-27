@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE trips SET plan_version = plan_version + 1, plan_saved_at = now(), updated_at = now()\n         WHERE id = $1 AND plan_version = $2 RETURNING plan_version",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "plan_version",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9dd6f121b23d14bffd61cf2f04b4b87dc7729ce92d7da090e59e0425373b6c3b"
+}

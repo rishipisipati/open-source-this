@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE trips SET stay_place_id = NULL, updated_at = now() WHERE stay_place_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "48c34dc330a92197df2bd9dd69ff619e73b18fc769976da991743411c6bc9f2e"
+}

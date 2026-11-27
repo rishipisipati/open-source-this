@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, trip_id, name, color_index, earliest_start_min, max_walk_m FROM trip_members\n         WHERE trip_id = ANY($1) ORDER BY trip_id, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "trip_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "color_index",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 4,
+        "name": "earliest_start_min",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 5,
+        "name": "max_walk_m",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "03ff657a37a4144d6b318c80d5d16ee10b303d3f8e73bb766d2aed010fe2eaf3"
+}

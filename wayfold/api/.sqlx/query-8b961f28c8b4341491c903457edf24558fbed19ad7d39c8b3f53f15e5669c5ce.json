@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT day_index, place_id, pinned_start_min FROM trip_stops WHERE trip_id = $1 ORDER BY day_index, position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "day_index",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 1,
+        "name": "place_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "pinned_start_min",
+        "type_info": "Int2"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "8b961f28c8b4341491c903457edf24558fbed19ad7d39c8b3f53f15e5669c5ce"
+}

@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, name, polygon, label_x, label_y FROM districts ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "polygon",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 3,
+        "name": "label_x",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "label_y",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "64985700c564e198a9574fee81e12b53f22e8f15ae032ced79a8a8d2eb7e58e5"
+}

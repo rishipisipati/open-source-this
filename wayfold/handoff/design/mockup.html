@@ -1,0 +1,173 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Wayfold Planner mockup</title>
+<style>
+:root{color-scheme:light;--u-bg:#f1efe7;--u-surface:#fbfaf6;--u-surface-2:#ebe8de;--u-surface-3:#dfdbcf;--u-line:#d8d4c6;--u-line-strong:#b4af9d;--u-ink:#1c2330;--u-ink-2:#434a57;--u-ink-3:#565c6a;--u-ink-inverse:#ffffff;--u-accent:#ad4309;--u-accent-hover:#8f3708;--u-accent-soft:#f7e4d6;--u-accent-ink:#843208;--u-ok:#1d6f43;--u-ok-soft:#dcefe2;--u-warn:#8a5200;--u-warn-soft:#f6e8c8;--u-danger:#b42823;--u-danger-soft:#f8dcd8;--u-info-soft:#e1e8f0;--u-chart-1:#2d5aa8;--u-chart-2:#b5470d;--u-chart-3:#0f766e;--u-chart-4:#7a3a8c;--u-focus:#1f4fbf;--u-grid:#e4e0d4;--u-shadow-rgb:28 35 48;--u-ghost:rgb(181 71 13 / 0.14);--u-map-land:#f6f3ea;--u-map-water:#cfe0e6;--u-map-water-line:#9fbcc8;--u-map-park:#d9e3c6;--u-map-district-a:#eee9da;--u-map-district-b:#e8e8d6;--u-map-district-c:#ede6d8;--u-map-district-d:#e6e8e0;--u-map-district-line:#c9c3b0;--u-map-road:#fffdf8;--u-map-road-casing:#c8c2ae;--u-map-road-major:#f3dcb9;--u-map-road-major-casing:#b99a6c;--u-map-label:#5a5546;--u-map-label-water:#3c5f70;--u-member-1:#2457c5;--u-member-2:#0e7466;--u-member-3:#8a3c9b;--u-member-4:#c0245f;--u-member-5:#53700f;--u-member-6:#855a00;--u-day-1:#3b5ba5;--u-day-2:#b5470d;--u-day-3:#2a7d6b;--u-day-4:#8a3c9b;--u-day-5:#a07a00;--u-day-6:#c0245f;--u-day-7:#4d5a68;--u-kind-stay:#2b3442;--u-kind-sight:#5a4a9e;--u-kind-food:#a85a10;--u-kind-activity:#1f7a5c;--u-kind-night:#6b2f6f;--u-sev-info:#2457c5;--u-sev-warn:#8a5200;--u-sev-error:#b42823;--u-lane:#f6f4ec;--u-lane-alt:#efece2;--u-lane-head:#e6e2d6;--u-card:#fffefb;--u-drop:#b5470d;}:root[data-theme=dark]{color-scheme:dark;--u-bg:#12151b;--u-surface:#181c24;--u-surface-2:#1f242d;--u-surface-3:#29303b;--u-line:#2c333e;--u-line-strong:#444d5c;--u-ink:#ece9e0;--u-ink-2:#b9bcc2;--u-ink-3:#9399a4;--u-ink-inverse:#12151b;--u-accent:#f08a4b;--u-accent-hover:#f6a370;--u-accent-soft:#3a2214;--u-accent-ink:#f7b88f;--u-ok:#5cc790;--u-ok-soft:#12301f;--u-warn:#eeb24a;--u-warn-soft:#3a2a0c;--u-danger:#f2786f;--u-danger-soft:#3b1916;--u-info-soft:#172433;--u-chart-1:#7ea2f5;--u-chart-2:#f08a4b;--u-chart-3:#3fcdb8;--u-chart-4:#d08be0;--u-focus:#9db7fa;--u-grid:#1f242c;--u-shadow-rgb:0 0 0;--u-ghost:rgb(240 138 75 / 0.18);--u-map-land:#1a1f27;--u-map-water:#14252f;--u-map-water-line:#28424f;--u-map-park:#1d2b24;--u-map-district-a:#1e242d;--u-map-district-b:#1c2530;--u-map-district-c:#212630;--u-map-district-d:#1d2229;--u-map-district-line:#35404f;--u-map-road:#343c49;--u-map-road-casing:#11141a;--u-map-road-major:#55483a;--u-map-road-major-casing:#11141a;--u-map-label:#a9a597;--u-map-label-water:#7ba0b2;--u-member-1:#7ea2f5;--u-member-2:#3fcdb8;--u-member-3:#d08be0;--u-member-4:#f27aa5;--u-member-5:#a6c957;--u-member-6:#e2b94a;--u-day-1:#8aa8f0;--u-day-2:#f08a4b;--u-day-3:#4fcbb0;--u-day-4:#d08be0;--u-day-5:#e2b94a;--u-day-6:#f27aa5;--u-day-7:#a3aebb;--u-kind-stay:#d5d9e0;--u-kind-sight:#a99cf0;--u-kind-food:#f0a15a;--u-kind-activity:#5ccfa4;--u-kind-night:#d08be0;--u-sev-info:#7ea2f5;--u-sev-warn:#eeb24a;--u-sev-error:#f2786f;--u-lane:#161a21;--u-lane-alt:#1b2028;--u-lane-head:#222833;--u-card:#202630;--u-drop:#f08a4b;}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--u-bg);color:var(--u-ink);font:13px/20px "Instrument Sans Variable","Instrument Sans",ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+.serif,h1,h2,h3{font-family:"Fraunces Variable",Fraunces,Georgia,serif;font-weight:560;letter-spacing:-.01em}
+.num{font-family:"JetBrains Mono Variable","JetBrains Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums slashed-zero;letter-spacing:-.02em}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{display:grid;grid-template-rows:48px 1fr;height:900px;width:1440px}
+.top{display:flex;align-items:center;gap:20px;padding:0 16px;background:var(--u-surface);border-bottom:1px solid var(--u-line)}
+.logo{display:flex;align-items:center;gap:8px;font-family:Fraunces,Georgia,serif;font-size:19px;font-weight:600}
+.nav{display:flex;gap:4px;margin-left:12px}
+.nav a{padding:6px 10px;border-radius:5px;color:var(--u-ink-2);text-decoration:none}
+.nav a[aria-current]{background:var(--u-surface-3);color:var(--u-ink);font-weight:600}
+.sp{flex:1}
+.main{display:grid;grid-template-columns:320px 1fr;min-height:0}
+.panel{background:var(--u-surface);border-right:1px solid var(--u-line);padding:16px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+.eyebrow{font-size:11px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:var(--u-ink-3);font-weight:600}
+h1{font-size:24px;line-height:30px}
+.meta{color:var(--u-ink-2);margin-top:2px}
+.party{display:flex;gap:8px;flex-wrap:wrap}
+.av{display:inline-flex;align-items:center;gap:6px;padding:2px 10px 2px 3px;border:1px solid var(--u-line);border-radius:999px;background:var(--u-surface-2);color:var(--u-ink)}
+.dot{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--u-ink-inverse)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:1px 9px;border-radius:999px;border:1px solid var(--u-line-strong);color:var(--u-ink-2);background:var(--u-surface)}
+.chip.on{background:var(--u-accent-soft);border-color:var(--u-accent);color:var(--u-accent-ink);font-weight:600}
+.sat{display:grid;gap:10px}
+.satrow{display:grid;grid-template-columns:62px 1fr 34px;align-items:center;gap:8px}
+.bar{height:10px;border-radius:2px;background:var(--u-surface-3);position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:2px}
+.least{font-size:11px;color:var(--u-ink-3)}
+.confl{display:grid;gap:6px;list-style:none;padding:0}
+.confl li{display:grid;grid-template-columns:18px 1fr;gap:8px;padding:8px;border-radius:5px;background:var(--u-surface-2);border:1px solid var(--u-line)}
+.confl li.w{background:var(--u-warn-soft)}.confl li.e{background:var(--u-danger-soft)}
+.confl b{display:block;font-weight:600}
+.ic{width:16px;height:16px;margin-top:2px}
+.stage{display:grid;grid-template-rows:1fr 292px;min-width:0;min-height:0}
+.mapwrap{position:relative;overflow:hidden;background:var(--u-map-water)}
+.mapwrap svg{display:block;width:100%;height:100%}
+.tools{position:absolute;top:12px;right:12px;display:grid;gap:4px}
+.tools button{width:32px;height:32px;border-radius:5px;border:1px solid var(--u-line-strong);background:var(--u-surface);box-shadow:var(--shadow-1);font-size:16px;line-height:1}
+.legend{position:absolute;left:12px;bottom:12px;display:flex;gap:10px;align-items:center;padding:6px 10px;border-radius:5px;background:var(--u-surface);border:1px solid var(--u-line);box-shadow:var(--shadow-1);font-size:12px}
+.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.tl{background:var(--u-surface-2);border-top:1px solid var(--u-line-strong);display:flex;flex-direction:column;min-height:0}
+.tlbar{display:flex;align-items:center;gap:12px;padding:0 12px;height:44px;border-bottom:1px solid var(--u-line);background:var(--u-surface)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:5px;border:1px solid var(--u-line-strong);background:var(--u-surface);font-weight:600}
+.btn.pri{background:var(--u-accent);border-color:var(--u-accent);color:var(--u-ink-inverse)}
+kbd{font:600 11px/16px "JetBrains Mono",monospace;padding:0 5px;border-radius:3px;border:1px solid var(--u-line-strong);background:var(--u-surface-2);color:var(--u-ink-2)}
+.btn.pri kbd{background:transparent;border-color:currentColor;color:inherit}
+.unsaved{display:flex;align-items:center;gap:6px;color:var(--u-warn);font-weight:600}
+.unsaved:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--u-warn)}
+.eval{color:var(--u-ink-2);display:flex;align-items:center;gap:6px}
+.eval b{color:var(--u-ink)}
+.lanes{flex:1;display:grid;grid-template-rows:repeat(3,1fr);min-height:0}
+.lane{display:grid;grid-template-columns:132px 1fr;border-bottom:1px solid var(--u-line);background:var(--u-lane)}
+.lane:nth-child(even){background:var(--u-lane-alt)}
+.lh{background:var(--u-lane-head);padding:8px 12px;display:flex;flex-direction:column;justify-content:center;border-right:1px solid var(--u-line)}
+.lh .d{display:flex;align-items:center;gap:8px;font-weight:600}
+.badge{width:22px;height:22px;border-radius:4px;color:var(--u-ink-inverse);display:grid;place-items:center;font-weight:700;font-size:12px}
+.lh small{color:var(--u-ink-2);font-size:12px}
+.lh.sel{box-shadow:inset 3px 0 0 var(--u-accent)}
+.track{display:flex;align-items:center;gap:0;padding:0 12px;overflow:hidden}
+.card{width:146px;height:56px;flex:none;background:var(--u-card);border:1px solid var(--u-line-strong);border-left-width:4px;border-radius:5px;padding:4px 8px;display:grid;box-shadow:var(--shadow-1);position:relative}
+.card .t{display:flex;justify-content:space-between;color:var(--u-ink-2);font-size:12px}
+.card .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.sel{outline:2px solid var(--u-accent);outline-offset:2px}
+.card.err{border-color:var(--u-danger);background:var(--u-danger-soft)}
+.card.warn{border-color:var(--u-warn)}
+.cm{position:absolute;top:-8px;right:-6px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;color:var(--u-ink-inverse)}
+.leg{flex:none;width:54px;text-align:center;color:var(--u-ink-3);font-size:11px;line-height:14px;position:relative}
+.leg:before{content:"";display:block;height:0;border-top:2px dotted var(--u-line-strong);margin:0 4px 3px}
+.drop{width:146px;height:56px;border:2px dashed var(--u-drop);border-radius:5px;background:var(--u-ghost);flex:none;margin-left:8px}
+</style></head><body>
+<div class="app">
+<header class="top">
+ <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--u-accent)" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Wayfold</div>
+ <nav class="nav"><a>Trips</a><a aria-current="page">Planner</a><a>Discover</a><a>Party</a><a>Places</a></nav>
+ <span class="sp"></span><span style="color:var(--u-ink-2)">brand@portcalloway.example</span>
+ <button class="btn" style="font-weight:500">Theme</button>
+</header>
+<div class="main">
+<aside class="panel" aria-label="Trip intent">
+ <div><div class="eyebrow">Trip &middot; 3 days &middot; balanced pace</div><h1>Slow food weekend</h1><div class="meta num">Fri 14 &ndash; Sun 16 Mar &middot; $240/day &middot; walk</div></div>
+ <div><div class="eyebrow" style="margin-bottom:6px">Party</div><div class="party">
+  <span class="av"><span class="dot" style="background:var(--u-member-1)">M</span>Mara</span>
+  <span class="av"><span class="dot" style="background:var(--u-member-2);border-radius:4px">J</span>Joss</span></div></div>
+ <div><div class="eyebrow" style="margin-bottom:6px">Shared intent</div><div class="chips"><span class="chip on">food 3</span><span class="chip on">markets 3</span><span class="chip on">coffee 2</span><span class="chip on">art 2</span><span class="chip">views 1</span><span class="chip">local 1</span></div></div>
+ <div><div class="eyebrow" style="margin-bottom:8px">Satisfaction</div><div class="sat" role="list">
+  <div class="satrow" role="listitem"><span><span style="color:var(--u-member-1);font-weight:600">Mara</span></span><div class="bar"><i style="width:86%;background:var(--u-member-1)"></i></div><b class="num">86</b></div>
+  <div class="satrow" role="listitem"><span><span style="color:var(--u-member-2);font-weight:600">Joss</span></span><div class="bar"><i style="width:71%;background:var(--u-member-2)"></i></div><b class="num">71</b></div>
+  <div class="least">Joss is least happy. The solver raises this first.</div></div></div>
+ <div><div class="eyebrow" style="margin-bottom:8px">Conflicts &middot; 2</div>
+ <ul class="confl" aria-label="Conflicts">
+  <li class="e"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="var(--u-sev-error)" stroke-width="2"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5v4M8 11v.5"/></svg><div><b>Closed on arrival</b>Lantern Museum opens 10:00; you arrive 09:37 (Day 1).</div></li>
+  <li class="w"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="var(--u-sev-warn)" stroke-width="2" stroke-linejoin="round"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.5"/></svg><div><b>Over budget by $18</b>Day 2 spend is $258 of $240.</div></li></ul></div>
+</aside>
+<section class="stage">
+<div class="mapwrap">
+<svg viewBox="0 0 1120 560" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Map of Port Calloway with Day 2 route highlighted">
+ <defs><clipPath id="land"><path id="lp" d="M0 0H1120V380C1040 400 980 450 900 470C820 490 760 440 680 455C600 470 540 520 440 510C340 500 300 450 220 455C140 460 60 500 0 470Z"/></clipPath></defs>
+ <rect width="1120" height="560" fill="var(--u-map-water)"/>
+ <path d="M0 0H1120V380C1040 400 980 450 900 470C820 490 760 440 680 455C600 470 540 520 440 510C340 500 300 450 220 455C140 460 60 500 0 470Z" fill="var(--u-map-land)" stroke="var(--u-map-water-line)" stroke-width="6"/>
+ <g clip-path="url(#land)" stroke="var(--u-map-district-line)" stroke-width="1.5">
+  <polygon points="0,0 300,0 280,240 0,260" fill="var(--u-map-district-a)"/>
+  <polygon points="300,0 590,0 570,230 280,240" fill="var(--u-map-district-b)"/>
+  <polygon points="590,0 860,0 850,250 570,230" fill="var(--u-map-district-c)"/>
+  <polygon points="860,0 1120,0 1120,270 850,250" fill="var(--u-map-district-d)"/>
+  <polygon points="0,260 280,240 300,560 0,560" fill="var(--u-map-district-c)"/>
+  <polygon points="280,240 570,230 590,560 300,560" fill="var(--u-map-district-a)"/>
+  <polygon points="570,230 850,250 880,560 590,560" fill="var(--u-map-district-d)"/>
+  <polygon points="850,250 1120,270 1120,560 880,560" fill="var(--u-map-district-b)"/>
+  <ellipse cx="170" cy="120" rx="80" ry="46" fill="var(--u-map-park)" stroke="none"/>
+ </g>
+ <g clip-path="url(#land)" fill="none" stroke-linecap="round">
+  <path d="M0 400C160 380 300 400 440 395S760 380 1120 340" stroke="var(--u-map-road-major-casing)" stroke-width="9"/><path d="M0 400C160 380 300 400 440 395S760 380 1120 340" stroke="var(--u-map-road-major)" stroke-width="6"/>
+  <path d="M430 0C440 120 420 260 450 520" stroke="var(--u-map-road-casing)" stroke-width="6"/><path d="M430 0C440 120 420 260 450 520" stroke="var(--u-map-road)" stroke-width="3.5"/>
+  <path d="M0 250C250 235 600 240 1120 262" stroke="var(--u-map-road-casing)" stroke-width="6"/><path d="M0 250C250 235 600 240 1120 262" stroke="var(--u-map-road)" stroke-width="3.5"/>
+  <path d="M740 0C735 150 760 300 800 480" stroke="var(--u-map-road-casing)" stroke-width="5"/><path d="M740 0C735 150 760 300 800 480" stroke="var(--u-map-road)" stroke-width="3"/>
+ </g>
+ <g font-family="Instrument Sans Variable,Instrument Sans,sans-serif" font-size="12" font-weight="600" letter-spacing="2" fill="var(--u-map-label)" text-anchor="middle">
+  <text x="150" y="40">OLD QUAY</text><text x="440" y="40" >SALTWICK</text><text x="720" y="40">MARKET HILL</text><text x="990" y="40">NORTH FIELD</text>
+  <text x="140" y="330">KILN ROW</text><text x="520" y="480">CORMORANT BAY</text><text x="730" y="300">THE ARCADES</text><text x="1000" y="320">EASTHAVEN</text></g>
+ <text x="820" y="535" font-size="13" font-style="italic" letter-spacing="4" fill="var(--u-map-label-water)" text-anchor="middle" font-family="Fraunces,Georgia,serif">Calloway Sound</text>
+ <!-- other days, faint -->
+ <g fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity=".38">
+  <polyline points="205,215 330,150 470,205 560,330" stroke="var(--u-day-1)"/>
+  <polyline points="905,150 840,310 960,400" stroke="var(--u-day-3)"/></g>
+ <!-- day 2 -->
+ <polyline points="470,300 585,168 700,215 760,345 640,420" fill="none" stroke="var(--u-map-label)" stroke-width="8" stroke-opacity=".0"/>
+ <polyline points="470,300 585,168 700,215 760,345 640,420" fill="none" stroke="var(--u-day-2)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+ <g fill="var(--u-day-2)" stroke="var(--u-surface)" stroke-width="1.5"><path d="M528 232l8 5-8 5z" /><path d="M640 190l-8 5 8 5z" transform="rotate(25 640 195)"/></g>
+ <g font-family="Instrument Sans Variable,Instrument Sans,sans-serif" font-size="12" font-weight="700" text-anchor="middle">
+  <!-- other-day pins -->
+  <g opacity=".6"><circle cx="205" cy="215" r="9" fill="var(--u-kind-sight)"/><circle cx="330" cy="150" r="9" fill="var(--u-kind-food)"/><circle cx="470" cy="205" r="9" fill="var(--u-kind-food)"/><circle cx="560" cy="330" r="9" fill="var(--u-kind-activity)"/><circle cx="905" cy="150" r="9" fill="var(--u-kind-sight)"/><circle cx="840" cy="310" r="9" fill="var(--u-kind-food)"/><circle cx="960" cy="400" r="9" fill="var(--u-kind-stay)"/></g>
+  <g stroke="var(--u-surface)" stroke-width="2">
+   <circle cx="470" cy="300" r="13" fill="var(--u-kind-food)"/>
+   <circle cx="585" cy="168" r="13" fill="var(--u-kind-sight)"/>
+   <circle cx="700" cy="215" r="13" fill="var(--u-kind-food)"/>
+   <circle cx="760" cy="345" r="13" fill="var(--u-kind-activity)"/>
+   <circle cx="640" cy="420" r="13" fill="var(--u-kind-food)"/></g>
+  <circle cx="585" cy="168" r="21" fill="none" stroke="var(--u-accent)" stroke-width="3"/><circle cx="585" cy="168" r="28" fill="var(--u-ghost)"/>
+  <g fill="var(--u-ink-inverse)" stroke="none"><text x="470" y="304">1</text><text x="585" y="172">2</text><text x="700" y="219">3</text><text x="760" y="349">4</text><text x="640" y="424">5</text></g>
+  <g fill="var(--u-ink)"><rect x="520" y="104" width="130" height="22" rx="4" fill="var(--u-surface)" stroke="var(--u-line-strong)"/><text x="585" y="120" font-weight="600">Tidehall Gallery</text></g>
+ </g>
+ 
+ 
+</svg>
+<div class="tools"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">&minus;</button><button aria-label="Fit all" style="font-size:12px">Fit</button></div>
+<div class="legend"><span style="font-weight:600;color:var(--u-ink-2)">Legs</span><span><i style="background:var(--u-day-1)"></i>Day 1</span><span><i style="background:var(--u-day-2)"></i>Day 2</span><span><i style="background:var(--u-day-3)"></i>Day 3</span><span class="num" style="color:var(--u-ink-3)">2 km</span></div>
+</div>
+<div class="tl" role="region" aria-label="Day timeline">
+ <div class="tlbar"><button class="btn">Fold <kbd>F</kbd></button><button class="btn pri">Save plan <kbd>Ctrl S</kbd></button><span class="unsaved">Unsaved changes</span><span class="sp"></span>
+  <span class="eval" role="status"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--u-ok)" stroke-width="2"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>Checked just now <b>&middot; 2 conflicts</b></span>
+  <span class="num" style="color:var(--u-ink-2)">Total $706 &middot; 14 stops &middot; 9.8 km</span></div>
+ <div class="lanes">
+  <div class="lane"><div class="lh"><div class="d"><span class="badge" style="background:var(--u-day-1)">1</span>Fri 14 Mar</div><small class="num">4 stops &middot; $212</small></div><div class="track">
+   <div class="card" style="border-left-color:var(--u-day-1)"><div class="t"><b class="num">08:40</b><span class="num">45m</span></div><div class="n">Harbour Market</div></div><div class="leg num">12 min<br>0.9 km</div>
+   <div class="card err" style="border-left-color:var(--u-day-1)"><span class="cm" style="background:var(--u-sev-error)">!</span><div class="t"><b class="num">09:37</b><span class="num">90m</span></div><div class="n">Lantern Museum</div></div><div class="leg num">8 min<br>0.6 km</div>
+   <div class="card" style="border-left-color:var(--u-day-1)"><div class="t"><b class="num">11:15</b><span class="num">75m</span></div><div class="n">Saltwick Bistro</div></div><div class="leg num">15 min<br>1.1 km</div>
+   <div class="card" style="border-left-color:var(--u-day-1)"><div class="t"><b class="num">12:45</b><span class="num">60m</span></div><div class="n">Pier Walk</div></div></div></div>
+  <div class="lane"><div class="lh sel"><div class="d"><span class="badge" style="background:var(--u-day-2)">2</span>Sat 15 Mar</div><small class="num">5 stops &middot; $258</small></div><div class="track">
+   <div class="card" style="border-left-color:var(--u-day-2)"><div class="t"><b class="num">09:30</b><span class="num">40m</span></div><div class="n">Copperline Coffee</div></div><div class="leg num">14 min<br>1.0 km</div>
+   <div class="card sel" style="border-left-color:var(--u-day-2)" tabindex="0"><div class="t"><b class="num">10:24</b><span class="num">100m</span></div><div class="n">Tidehall Gallery</div></div><div class="leg num">9 min<br>0.7 km</div>
+   <div class="card" style="border-left-color:var(--u-day-2)"><div class="t"><b class="num">12:13</b><span class="num">80m</span></div><div class="n">Ropewalk Kitchen</div></div><div class="leg num">10 min<br>0.8 km</div>
+   <div class="card warn" style="border-left-color:var(--u-day-2)"><span class="cm" style="background:var(--u-sev-warn)">$</span><div class="t"><b class="num">13:43</b><span class="num">90m</span></div><div class="n">Kiln Row Studios</div></div><div class="leg num">16 min<br>1.2 km</div>
+   <div class="card" style="border-left-color:var(--u-day-2)"><div class="t"><b class="num">19:00</b><span class="num">120m</span></div><div class="n">Anchor &amp; Rye</div></div></div></div>
+  <div class="lane"><div class="lh"><div class="d"><span class="badge" style="background:var(--u-day-3)">3</span>Sun 16 Mar</div><small class="num">4 stops &middot; $236</small></div><div class="track">
+   <div class="card" style="border-left-color:var(--u-day-3)"><div class="t"><b class="num">10:00</b><span class="num">60m</span></div><div class="n">Arcade Flower Hall</div></div><div class="leg num">11 min<br>0.8 km</div>
+   <div class="card" style="border-left-color:var(--u-day-3)"><div class="t"><b class="num">11:20</b><span class="num">45m</span></div><div class="n">Sunday Bakehouse</div></div><div class="leg num">13 min<br>1.0 km</div>
+   <div class="card" style="border-left-color:var(--u-day-3)"><div class="t"><b class="num">13:30</b><span class="num">90m</span></div><div class="n">Easthaven Baths</div></div><span class="drop" aria-label="Drop here"></span></div></div>
+ </div></div>
+</section></div></div></body></html>

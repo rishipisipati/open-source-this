@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO member_interests (member_id, tag, weight)\n         SELECT $1, * FROM UNNEST($2::text[], $3::int2[])\n         ON CONFLICT (member_id, tag) DO UPDATE SET weight = EXCLUDED.weight",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "TextArray",
+        "Int2Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e19c1fdaad6982b34ab066fa559d0adbe28fe4c0efe5862c2e473c2e061335f5"
+}

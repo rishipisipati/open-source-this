@@ -44,6 +44,7 @@ Each project is built in a single automated run:
 | [**Winnow**](winnow/) | Legal e-discovery review | Your evidence stays in your own Postgres and disk with no per-gigabyte fees; email threads, exact and near-duplicates and privilege suggestions each show why; a prioritized review queue with a built-in recall check you can defend; Rust + Tantivy + Svelte 5 + Postgres |
 | [**Hashmark**](hashmark/) | Sports video analysis (live coding + timeline) | Browser-based and self-hosted, footage stays on your disk; hotkey coding on a multi-lane timeline with server-normalised instances; every matrix cell and sorter result explains itself; a built-in match simulator with ground truth that scores your coding (precision/recall/offset) to train analysts; Rust + Svelte 5 + Postgres |
 | [**Switchyard**](switchyard/) | Lifecycle messaging / journey builder | Live dry-run of your unsaved journey against your real profiles and last 14 days of events; every branch, suppression and quiet-hours deferral explains itself per profile; one Rust engine for simulation and the live runner, holdout uplift with a confidence interval; Rust + Svelte 5 + Postgres |
+| [**Wayfold**](wayfold/) | Trip planning & intent-driven travel search for travel brands | Explainable ranking of your own inventory (per-traveler score breakdowns), a drag-and-drop day timeline where every move is re-checked live by the server (hours, travel time, budget, pace), and a group solver that makes the least-happy traveler happier first; Rust + Svelte 5 + Postgres |
 
 Every project runs the same way:
 

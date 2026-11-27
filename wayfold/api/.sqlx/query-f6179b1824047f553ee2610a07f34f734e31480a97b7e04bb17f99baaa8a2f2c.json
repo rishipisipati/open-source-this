@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COUNT(*) AS \"n!\" FROM places p\n           WHERE ($1::text IS NULL OR p.name ILIKE $1)\n             AND (cardinality($2::text[]) = 0 OR p.kind = ANY($2))\n             AND ($3::int8 IS NULL OR p.district_id = $3)\n             AND (cardinality($4::text[]) = 0 OR p.tags && $4)\n             AND ($5::int2 IS NULL OR p.price_level <= $5)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "Int8",
+        "TextArray",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f6179b1824047f553ee2610a07f34f734e31480a97b7e04bb17f99baaa8a2f2c"
+}

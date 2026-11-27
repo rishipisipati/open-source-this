@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE places SET name = $2, kind = $3, district_id = $4, lat = $5, lon = $6, tags = $7, price_level = $8,\n                typical_cost_cents = $9, duration_min = $10, rating_tenths = $11, updated_at = now()\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Text",
+        "Int8",
+        "Float8",
+        "Float8",
+        "TextArray",
+        "Int2",
+        "Int4",
+        "Int2",
+        "Int2"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1838d945acd032a4f4ebe287f8858cb0320fd80dddf1087242df44ee17d7ba00"
+}

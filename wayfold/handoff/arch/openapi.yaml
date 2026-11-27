@@ -1,0 +1,1191 @@
+# BASE CONTRACT from the starter template. ARCH: copy to openapi.yaml (scripts/init.sh does this),
+# then add domain tags, paths and schemas. Keep the auth paths, security scheme, Problem schema and
+# shared responses unchanged: the API, the Prism mock, the web client and the tests rely on them.
+openapi: 3.1.0
+info:
+  title: Wayfold API
+  version: 0.1.0
+  description: |
+    Conventions:
+    - JSON everywhere. Timestamps are RFC3339 UTC. Money is integer minor units (`*_cents`).
+    - Errors are `application/problem+json` (RFC 9457) with an optional `errors` map
+      (field -> messages) on 422.
+    - Every non-GET request must carry an `Origin` header matching the app origin (CSRF).
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8080
+    description: Local docker compose
+security:
+  - session: []
+tags:
+  - name: auth
+    description: Sign-in and session.
+  - name: map
+    description: City geometry for the SVG map.
+  - name: places
+    description: The brand's catalog (Places screen).
+  - name: trips
+    description: Trips and their settings.
+  - name: party
+    description: Trip members and interest weights.
+  - name: plan
+    description: Saved plan, live evaluation, Fold solver and ranking (pure Rust domain).
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password; sets the session cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: admin@example.com
+              password: correct-horse-battery
+      responses:
+        '200':
+          description: Signed in. Sets the HttpOnly session cookie (SameSite=Lax, Secure outside localhost).
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Delete the server-side session and clear the cookie.
+      responses:
+        '204':
+          description: Signed out.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current user (used on app load to decide sign-in vs app).
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/map:
+    get:
+      tags: [map]
+      operationId: getMap
+      summary: City geometry for the SVG map (coast, districts with label points, roads, parks) in local metres.
+      responses:
+        '200':
+          description: Static seed geometry. Cacheable (Cache-Control max-age=3600).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MapData'}
+              example:
+                city: Port Calloway
+                width_m: 12400
+                height_m: 9800
+                projection: {origin_lat: 40.19, origin_lon: -70.08, m_per_deg_lat: 110574, m_per_deg_lon: 85020}
+                coast: [[0, 0], [12400, 0], [12400, 6100], [0, 9800]]
+                districts:
+                  - id: 1
+                    name: Old Harbour
+                    polygon: [[5200, 3000], [7400, 3000], [7400, 5200], [5200, 5200]]
+                    label: [6300, 4100]
+                roads:
+                  - {id: 1, name: Shore Road, class: main, line: [[400, 5200], [11800, 5600]]}
+                parks: []
+                water_label: [10200, 8600]
+        '401': {$ref: '#/components/responses/Unauthorized'}
+
+  /api/places:
+    get:
+      tags: [places]
+      operationId: listPlaces
+      summary: Catalog list with search and filters (Places table, stay picker).
+      parameters:
+        - {$ref: '#/components/parameters/Q'}
+        - {$ref: '#/components/parameters/Kinds'}
+        - {$ref: '#/components/parameters/DistrictId'}
+        - {$ref: '#/components/parameters/Tags'}
+        - {$ref: '#/components/parameters/MaxPrice'}
+        - name: sort
+          in: query
+          description: Sort key; a leading '-' sorts descending.
+          schema:
+            type: string
+            enum: [name, -name, kind, -kind, district, -district, price, -price, rating, -rating, duration, -duration, updated, -updated]
+            default: name
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200':
+          description: One page of places.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlaceList'}
+              example:
+                total: 1
+                items:
+                  - &placeTidehall
+                    id: 12
+                    name: Tidehall Gallery
+                    kind: sight
+                    district_id: 1
+                    district_name: Old Harbour
+                    lat: 40.1512
+                    lon: -70.0061
+                    x_m: 6290
+                    y_m: 4310
+                    tags: [art, architecture, design]
+                    price_level: 1
+                    typical_cost_cents: 1400
+                    duration_min: 75
+                    rating_tenths: 46
+                    hours:
+                      - []
+                      - [{open_min: 600, close_min: 1080}]
+                      - [{open_min: 600, close_min: 1080}]
+                      - [{open_min: 600, close_min: 1080}]
+                      - [{open_min: 600, close_min: 1260}]
+                      - [{open_min: 540, close_min: 1080}]
+                      - [{open_min: 540, close_min: 1020}]
+                    updated_at: '2026-11-02T15:40:00Z'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    post:
+      tags: [places]
+      operationId: createPlace
+      summary: Add a place to the catalog.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PlaceInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/PlaceOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/places/{placeId}:
+    parameters:
+      - {$ref: '#/components/parameters/PlaceId'}
+    patch:
+      tags: [places]
+      operationId: updatePlace
+      summary: Partial update; `hours`, when present, replaces the whole week.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PlacePatch'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/PlaceOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [places]
+      operationId: deletePlace
+      summary: Delete a place; removes it from every saved plan (bumps those plans' versions).
+      responses:
+        '204':
+          description: Deleted.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/trips:
+    get:
+      tags: [trips]
+      operationId: listTrips
+      summary: The signed-in user's trips as cards, most recently updated first.
+      responses:
+        '200':
+          description: Trip cards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TripList'}
+              example:
+                items:
+                  - id: 1
+                    title: Slow food weekend
+                    start_date: '2026-03-13'
+                    end_date: '2026-03-15'
+                    days: 3
+                    members:
+                      - {id: 1, name: Joss, color_index: 1}
+                    stop_count: 11
+                    conflict_count: 2
+                    stay_name: Harbour Lantern Inn
+                    updated_at: '2026-11-20T09:12:00Z'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [trips]
+      operationId: createTrip
+      summary: Create a trip with an empty plan (version 1) and no members.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TripInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/TripOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/trips/{tripId}:
+    parameters:
+      - {$ref: '#/components/parameters/TripId'}
+    get:
+      tags: [trips]
+      operationId: getTrip
+      summary: Trip settings, members and shared intent (Planner panel, Party).
+      responses:
+        '200': {$ref: '#/components/responses/TripOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [trips]
+      operationId: updateTrip
+      summary: Update settings. Lowering `days` drops stops on removed days and bumps the plan version.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TripPatch'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/TripOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [trips]
+      operationId: deleteTrip
+      summary: Delete the trip, its party and its plan.
+      responses:
+        '204':
+          description: Deleted.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/trips/{tripId}/members:
+    parameters:
+      - {$ref: '#/components/parameters/TripId'}
+    post:
+      tags: [party]
+      operationId: createMember
+      summary: Add a traveler (max 6 per trip; 409 when full).
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MemberInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/MemberOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/trips/{tripId}/members/{memberId}:
+    parameters:
+      - {$ref: '#/components/parameters/TripId'}
+      - {$ref: '#/components/parameters/MemberId'}
+    patch:
+      tags: [party]
+      operationId: updateMember
+      summary: Partial update; `interests` merges (only the listed tags change). Used by the InterestGrid.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MemberPatch'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/MemberOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [party]
+      operationId: deleteMember
+      summary: Remove a traveler and their interests.
+      responses:
+        '204':
+          description: Deleted.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/trips/{tripId}/plan:
+    parameters:
+      - {$ref: '#/components/parameters/TripId'}
+    get:
+      tags: [plan]
+      operationId: getPlan
+      summary: Saved layout, its version and a fresh evaluation of it (Planner load, Reload after 409).
+      responses:
+        '200': {$ref: '#/components/responses/PlanOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [plan]
+      operationId: savePlan
+      summary: Replace the saved layout atomically if `version` matches; returns the new version.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SavePlanRequest'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/PlanOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StalePlan'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/trips/{tripId}/rank:
+    parameters:
+      - {$ref: '#/components/parameters/TripId'}
+    get:
+      tags: [plan]
+      operationId: rankPlaces
+      summary: Places ranked for this party with explainable score breakdown (Discover). Excludes stays.
+      parameters:
+        - {$ref: '#/components/parameters/Q'}
+        - {$ref: '#/components/parameters/Kinds'}
+        - {$ref: '#/components/parameters/DistrictId'}
+        - {$ref: '#/components/parameters/Tags'}
+        - {$ref: '#/components/parameters/MaxPrice'}
+        - name: sort
+          in: query
+          schema: {type: string, enum: [match, distance, rating], default: match}
+        - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Ranked places, best first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RankResult'}
+              example:
+                total: 1
+                party_has_interests: true
+                items:
+                  - place: *placeTidehall
+                    score: 92
+                    distance_m: 1200
+                    breakdown:
+                      terms:
+                        - {key: interest, value: 95, weight: 60, points: 57}
+                        - {key: budget, value: 100, weight: 15, points: 15}
+                        - {key: distance, value: 80, weight: 15, points: 12}
+                        - {key: rating, value: 92, weight: 10, points: 8}
+                      members:
+                        - {member_id: 1, weight: 3, value: 100}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/trips/{tripId}/evaluate:
+    parameters:
+      - {$ref: '#/components/parameters/TripId'}
+    post:
+      tags: [plan]
+      operationId: evaluatePlan
+      summary: Evaluate a DRAFT layout (not saved) - legs, times, spend, conflicts, satisfaction.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/EvaluateRequest'}}}}
+      responses:
+        '200':
+          description: Evaluation of the posted layout.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Evaluation'}
+              example: &evaluationOneDay
+                days:
+                  - day_index: 0
+                    date: '2026-03-13'
+                    depart_min: 585
+                    return_min: 690
+                    spend_cents: 1400
+                    walk_m: 2400
+                    travel_min: 30
+                    stops:
+                      - place:
+                          id: 12
+                          name: Tidehall Gallery
+                          kind: sight
+                          x_m: 6290
+                          y_m: 4310
+                        arrive_min: 600
+                        start_min: 600
+                        leave_min: 675
+                        wait_min: 0
+                        pinned_start_min: 600
+                    legs:
+                      - {from_place_id: null, to_place_id: 12, mode: walk, minutes: 15, distance_m: 1200, walk_m: 1200}
+                      - {from_place_id: 12, to_place_id: null, mode: walk, minutes: 15, distance_m: 1200, walk_m: 1200}
+                conflicts:
+                  - code: early_start
+                    severity: warn
+                    day_index: 0
+                    place_id: 12
+                    member_id: 2
+                    title: "Starts before Mara's earliest start (10:15)"
+                    message: Day 1 leaves at 09:45 for the 10:00 pinned start; Mara prefers 10:15.
+                satisfaction:
+                  - {member_id: 1, score: 88}
+                  - {member_id: 2, score: 71}
+                least_happy_member_id: 2
+                stay: {id: 3, name: Harbour Lantern Inn, kind: stay, x_m: 5600, y_m: 4900}
+                totals:
+                  stops: 1
+                  spend_cents: 1400
+                  distance_m: 2400
+                  walk_m: 2400
+                  travel_min: 30
+                  errors: 0
+                  warnings: 1
+                  infos: 0
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/trips/{tripId}/solve:
+    parameters:
+      - {$ref: '#/components/parameters/TripId'}
+    post:
+      tags: [plan]
+      operationId: solvePlan
+      summary: Fold - propose a feasible layout for the party (not saved), with its evaluation and relaxed constraints.
+      requestBody: {required: false, content: {application/json: {schema: {$ref: '#/components/schemas/SolveRequest'}}}}
+      responses:
+        '200':
+          description: Proposed draft layout.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SolveResult'}
+              example:
+                layout:
+                  days:
+                    - stops:
+                        - {place_id: 12, pinned_start_min: null}
+                evaluation: *evaluationOneDay
+                relaxed:
+                  - code: daily_budget
+                    title: Daily budget
+                stats: {candidates: 60, iterations: 1840}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unsolvable'}
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: wayfold_session
+      description: Opaque server-side session token; HttpOnly, SameSite=Lax, sliding 12 h expiry (7 days absolute).
+
+  parameters:
+    TripId: {name: tripId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+    PlaceId: {name: placeId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+    MemberId: {name: memberId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+    Q:
+      name: q
+      in: query
+      description: Case-insensitive substring match on name.
+      schema: {type: string, maxLength: 100}
+    Kinds:
+      name: kind
+      in: query
+      description: Repeatable (`kind=food&kind=sight`); any of.
+      style: form
+      explode: true
+      schema: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/PlaceKind'}}
+    DistrictId: {name: district_id, in: query, schema: {$ref: '#/components/schemas/Id'}}
+    Tags:
+      name: tag
+      in: query
+      description: Repeatable; a place matches when it has ANY of the tags.
+      style: form
+      explode: true
+      schema: {type: array, maxItems: 16, items: {$ref: '#/components/schemas/Tag'}}
+    MaxPrice: {name: max_price, in: query, schema: {$ref: '#/components/schemas/PriceLevel'}}
+    Limit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 500, default: 200}
+    Offset:
+      name: offset
+      in: query
+      schema: {type: integer, minimum: 0, default: 0}
+
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, bad query string).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: No valid session, or bad credentials on login.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/unauthorized
+            title: Not signed in
+            status: 401
+            detail: Email or password is incorrect.
+    Forbidden:
+      description: Not allowed (includes the CSRF Origin rejection).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/not-found
+            title: Not found
+            status: 404
+            detail: Thing 9999 does not exist.
+    Conflict:
+      description: State conflict (stale version, duplicate, invalid transition).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: Request is well-formed JSON but fails validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/validation
+            title: Validation failed
+            status: 422
+            detail: One or more fields are invalid.
+            errors:
+              email:
+                - Enter a valid email address.
+    TooManyRequests:
+      description: Too many sign-in attempts.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/rate-limited
+            title: Too many attempts
+            status: 429
+            detail: Try again in 60 seconds.
+
+    StalePlan:
+      description: The saved plan changed since `version` was read (another tab, a trip edit or a place delete).
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example:
+            type: https://example.com/problems/stale-plan
+            title: Plan changed elsewhere
+            status: 409
+            detail: Saved version is 5; this edit was based on version 4.
+    Unsolvable:
+      description: Fold found no feasible plan even after relaxing every soft constraint, or the trip is invalid.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example:
+            type: https://example.com/problems/infeasible
+            title: No feasible plan
+            status: 422
+            detail: No open places fit these days. Raise the budget or the pace on Party.
+    PlaceOk:
+      description: The place.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Place'}
+          example: *placeTidehall
+    TripOk:
+      description: The trip with its members.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Trip'}
+          example:
+            id: 1
+            title: Slow food weekend
+            start_date: '2026-03-13'
+            end_date: '2026-03-15'
+            days: 3
+            daily_budget_cents: 21200
+            pace: balanced
+            mode: walk
+            stay_place_id: 3
+            stay_name: Harbour Lantern Inn
+            plan_version: 4
+            stop_count: 11
+            conflict_count: 2
+            intent:
+              - {tag: food, weight: 3}
+              - {tag: art, weight: 2}
+            members:
+              - &memberJoss
+                id: 1
+                name: Joss
+                color_index: 1
+                earliest_start_min: 510
+                max_walk_m: 5000
+                interests: {food: 3, art: 2, coffee: 1}
+            created_at: '2026-11-01T10:00:00Z'
+            updated_at: '2026-11-20T09:12:00Z'
+    MemberOk:
+      description: The member.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Member'}
+          example: *memberJoss
+    PlanOk:
+      description: The saved plan, its version and its evaluation.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Plan'}
+          example:
+            version: 5
+            saved_at: '2026-11-20T09:12:00Z'
+            layout:
+              days:
+                - stops:
+                    - {place_id: 12, pinned_start_min: 600}
+            evaluation: *evaluationOneDay
+
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC3339 UTC.
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: object
+          description: Field path -> human-readable messages (422 only).
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+    User:
+      type: object
+      required: [id, email, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+    # ---- Wayfold domain ----------------------------------------------------------------------
+    Tag:
+      type: string
+      enum: [art, history, food, coffee, nature, beach, nightlife, music, family, shopping, design, views, wellness, markets, architecture, local]
+    PlaceKind: {type: string, enum: [stay, sight, food, activity, night]}
+    Pace:
+      type: string
+      description: Max stops per day - relaxed 3, balanced 4, packed 6.
+      enum: [relaxed, balanced, packed]
+    Mode: {type: string, enum: [walk, transit]}
+    Severity: {type: string, enum: [error, warn, info]}
+    ConflictCode:
+      type: string
+      description: See ADR "Conflict codes". error = plan is broken; warn = a party rule is bent; info = note.
+      enum: [closed, over_budget, too_much_walking, early_start, pace_exceeded, pinned_late, late_finish, no_stay]
+    PriceLevel: {type: integer, minimum: 0, maximum: 4}
+    Cents:
+      type: integer
+      minimum: 0
+      description: Money in integer cents (USD).
+    ClockMin:
+      type: integer
+      minimum: 0
+      maximum: 1439
+      description: Local wall-clock time as minutes from midnight (510 = 08:30).
+    DayMin:
+      type: integer
+      minimum: 0
+      maximum: 2879
+      description: Minutes from midnight of the trip day; values >= 1440 are after midnight (1500 = 01:00 next day).
+    Date: {type: string, format: date}
+    XY:
+      type: array
+      description: Local projected point [x, y] in integer metres; x east, y SOUTH (SVG order) from the map origin.
+      prefixItems: [{type: integer}, {type: integer}]
+      minItems: 2
+      maxItems: 2
+    Ring:
+      type: array
+      description: Closed polygon (last point joins the first).
+      minItems: 3
+      items: {$ref: '#/components/schemas/XY'}
+    Weight: {type: integer, minimum: 0, maximum: 3}
+
+    MapData:
+      type: object
+      required: [city, width_m, height_m, projection, coast, districts, roads, parks, water_label]
+      properties:
+        city: {type: string}
+        width_m: {type: integer}
+        height_m: {type: integer}
+        projection:
+          type: object
+          description: Equirectangular; x = (lon - origin_lon) * m_per_deg_lon, y = (origin_lat - lat) * m_per_deg_lat.
+          required: [origin_lat, origin_lon, m_per_deg_lat, m_per_deg_lon]
+          properties:
+            origin_lat: {type: number}
+            origin_lon: {type: number}
+            m_per_deg_lat: {type: number}
+            m_per_deg_lon: {type: number}
+        coast: {$ref: '#/components/schemas/Ring'}
+        districts:
+          type: array
+          items:
+            type: object
+            required: [id, name, polygon, label]
+            properties:
+              id: {$ref: '#/components/schemas/Id'}
+              name: {type: string}
+              polygon: {$ref: '#/components/schemas/Ring'}
+              label: {$ref: '#/components/schemas/XY'}
+        roads:
+          type: array
+          items:
+            type: object
+            required: [id, name, class, line]
+            properties:
+              id: {$ref: '#/components/schemas/Id'}
+              name: {type: [string, 'null']}
+              class: {type: string, enum: [main, minor]}
+              line: {type: array, minItems: 2, items: {$ref: '#/components/schemas/XY'}}
+        parks:
+          type: array
+          items:
+            type: object
+            required: [id, name, polygon]
+            properties:
+              id: {$ref: '#/components/schemas/Id'}
+              name: {type: string}
+              polygon: {$ref: '#/components/schemas/Ring'}
+        water_label: {$ref: '#/components/schemas/XY'}
+
+    TimeRange:
+      type: object
+      required: [open_min, close_min]
+      properties:
+        open_min: {$ref: '#/components/schemas/ClockMin'}
+        close_min:
+          type: integer
+          minimum: 1
+          maximum: 1800
+          description: Must be > open_min; up to 1800 (06:00 next day) for late venues.
+    WeeklyHours:
+      type: array
+      description: Exactly 7 entries, Monday first; each 0 (closed), 1 or 2 non-overlapping ranges.
+      minItems: 7
+      maxItems: 7
+      items: {type: array, maxItems: 2, items: {$ref: '#/components/schemas/TimeRange'}}
+    PlaceFields:
+      type: object
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        kind: {$ref: '#/components/schemas/PlaceKind'}
+        district_id: {$ref: '#/components/schemas/Id'}
+        lat: {type: number, minimum: 40.05, maximum: 40.25}
+        lon: {type: number, minimum: -70.2, maximum: -69.9}
+        tags: {type: array, maxItems: 5, uniqueItems: true, items: {$ref: '#/components/schemas/Tag'}}
+        price_level: {$ref: '#/components/schemas/PriceLevel'}
+        typical_cost_cents:
+          allOf:
+            - {$ref: '#/components/schemas/Cents'}
+          description: Typical spend per traveler.
+        duration_min: {type: integer, minimum: 15, maximum: 600}
+        rating_tenths:
+          type: integer
+          minimum: 0
+          maximum: 50
+          description: Rating in tenths (46 = 4.6 stars).
+        hours: {$ref: '#/components/schemas/WeeklyHours'}
+    PlaceInput:
+      allOf:
+        - {$ref: '#/components/schemas/PlaceFields'}
+        - type: object
+          required: [name, kind, district_id, lat, lon, tags, price_level, typical_cost_cents, duration_min, rating_tenths, hours]
+    PlacePatch:
+      allOf:
+        - {$ref: '#/components/schemas/PlaceFields'}
+        - {type: object, minProperties: 1}
+    Place:
+      allOf:
+        - {$ref: '#/components/schemas/PlaceInput'}
+        - type: object
+          required: [id, district_name, x_m, y_m, updated_at]
+          properties:
+            id: {$ref: '#/components/schemas/Id'}
+            district_name: {type: string}
+            x_m: {type: integer}
+            y_m: {type: integer}
+            updated_at: {$ref: '#/components/schemas/Timestamp'}
+    PlaceBrief:
+      type: object
+      required: [id, name, kind, x_m, y_m]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        name: {type: string}
+        kind: {$ref: '#/components/schemas/PlaceKind'}
+        x_m: {type: integer}
+        y_m: {type: integer}
+    PlaceList:
+      type: object
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Place'}}
+        total: {type: integer}
+
+    MemberFields:
+      type: object
+      properties:
+        name: {type: string, minLength: 1, maxLength: 40}
+        color_index: {type: integer, minimum: 1, maximum: 6}
+        earliest_start_min: {$ref: '#/components/schemas/ClockMin'}
+        max_walk_m:
+          type: integer
+          minimum: 1000
+          maximum: 30000
+          description: Walking limit per day in metres (UI shows km, 1 to 30).
+        interests:
+          type: object
+          description: Tag -> weight 0..3. Responses list non-zero tags only (absent = 0). On PATCH, listed tags merge.
+          propertyNames: {$ref: '#/components/schemas/Tag'}
+          additionalProperties: {$ref: '#/components/schemas/Weight'}
+    MemberInput:
+      allOf:
+        - {$ref: '#/components/schemas/MemberFields'}
+        - type: object
+          required: [name]
+          description: Defaults - color_index next free, earliest_start_min 540, max_walk_m 8000, no interests.
+    MemberPatch:
+      allOf:
+        - {$ref: '#/components/schemas/MemberFields'}
+        - {type: object, minProperties: 1}
+    Member:
+      allOf:
+        - {$ref: '#/components/schemas/MemberFields'}
+        - type: object
+          required: [id, name, color_index, earliest_start_min, max_walk_m, interests]
+          properties: {id: {$ref: '#/components/schemas/Id'}}
+    MemberBrief:
+      type: object
+      required: [id, name, color_index]
+      properties: {id: {$ref: '#/components/schemas/Id'}, name: {type: string}, color_index: {type: integer}}
+
+    TripFields:
+      type: object
+      properties:
+        title: {type: string, minLength: 1, maxLength: 80}
+        start_date: {$ref: '#/components/schemas/Date'}
+        days: {type: integer, minimum: 1, maximum: 7}
+        daily_budget_cents:
+          allOf:
+            - {$ref: '#/components/schemas/Cents'}
+          description: Spend limit per traveler per day.
+        pace: {$ref: '#/components/schemas/Pace'}
+        mode: {$ref: '#/components/schemas/Mode'}
+        stay_place_id:
+          description: A place of kind `stay` (422 otherwise); null = no stay.
+          oneOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]
+    TripInput:
+      allOf:
+        - {$ref: '#/components/schemas/TripFields'}
+        - {type: object, required: [title, start_date, days, daily_budget_cents, pace, mode]}
+    TripPatch:
+      allOf:
+        - {$ref: '#/components/schemas/TripFields'}
+        - {type: object, minProperties: 1}
+    TripCardFields:
+      type: object
+      required: [id, title, start_date, end_date, days, stop_count, conflict_count, stay_name, updated_at]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        end_date: {$ref: '#/components/schemas/Date'}
+        stop_count: {type: integer}
+        conflict_count:
+          type: [integer, 'null']
+          description: Conflicts in the saved plan at last write; null = not checked yet (never saved).
+        stay_name: {type: [string, 'null']}
+        updated_at: {$ref: '#/components/schemas/Timestamp'}
+    TripSummary:
+      allOf:
+        - {$ref: '#/components/schemas/TripFields'}
+        - {$ref: '#/components/schemas/TripCardFields'}
+        - type: object
+          required: [members]
+          properties:
+            members: {type: array, items: {$ref: '#/components/schemas/MemberBrief'}}
+    TripList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/TripSummary'}}
+    Trip:
+      allOf:
+        - {$ref: '#/components/schemas/TripInput'}
+        - {$ref: '#/components/schemas/TripCardFields'}
+        - type: object
+          required: [stay_place_id, plan_version, intent, members, created_at]
+          properties:
+            plan_version: {type: integer, minimum: 1}
+            intent:
+              type: array
+              description: Shared intent - per tag the max weight across members, weight >= 1, sorted desc then tag.
+              items:
+                type: object
+                required: [tag, weight]
+                properties: {tag: {$ref: '#/components/schemas/Tag'}, weight: {$ref: '#/components/schemas/Weight'}}
+            members: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/Member'}}
+            created_at: {$ref: '#/components/schemas/Timestamp'}
+
+    StopInput:
+      type: object
+      required: [place_id]
+      properties:
+        place_id: {$ref: '#/components/schemas/Id'}
+        pinned_start_min:
+          description: Optional fixed start time for this stop.
+          oneOf: [{$ref: '#/components/schemas/ClockMin'}, {type: 'null'}]
+    Layout:
+      type: object
+      description: One entry per trip day (length must equal trip.days); a place appears at most once; no stays.
+      required: [days]
+      properties:
+        days:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items:
+            type: object
+            required: [stops]
+            properties:
+              stops: {type: array, maxItems: 12, items: {$ref: '#/components/schemas/StopInput'}}
+    EvaluateRequest:
+      type: object
+      required: [layout]
+      properties: {layout: {$ref: '#/components/schemas/Layout'}}
+    SavePlanRequest:
+      type: object
+      required: [version, layout]
+      properties:
+        version: {type: integer, minimum: 1}
+        layout: {$ref: '#/components/schemas/Layout'}
+    SolveRequest:
+      type: object
+      properties:
+        seed:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+          default: 0
+          description: Tie-break seed; same trip + seed -> same layout. Fold again with seed+1 for an alternative.
+    Plan:
+      type: object
+      required: [version, saved_at, layout, evaluation]
+      properties:
+        version: {type: integer, minimum: 1}
+        saved_at:
+          type: [string, 'null']
+          format: date-time
+          description: null until the first save.
+        layout: {$ref: '#/components/schemas/Layout'}
+        evaluation: {$ref: '#/components/schemas/Evaluation'}
+
+    Leg:
+      type: object
+      description: Travel between stops; a null id is the stay (first and last leg of a day).
+      required: [from_place_id, to_place_id, mode, minutes, distance_m, walk_m]
+      properties:
+        from_place_id: {type: [integer, 'null']}
+        to_place_id: {type: [integer, 'null']}
+        mode: {$ref: '#/components/schemas/Mode'}
+        minutes: {type: integer, minimum: 0}
+        distance_m: {type: integer, minimum: 0}
+        walk_m: {type: integer, minimum: 0}
+    StopEval:
+      type: object
+      required: [place, arrive_min, start_min, leave_min, wait_min, pinned_start_min]
+      properties:
+        place: {$ref: '#/components/schemas/PlaceBrief'}
+        arrive_min: {$ref: '#/components/schemas/DayMin'}
+        start_min: {$ref: '#/components/schemas/DayMin'}
+        leave_min: {$ref: '#/components/schemas/DayMin'}
+        wait_min: {type: integer, minimum: 0}
+        pinned_start_min: {type: [integer, 'null']}
+    DayEval:
+      type: object
+      required: [day_index, date, depart_min, return_min, spend_cents, walk_m, travel_min, stops, legs]
+      properties:
+        day_index: {type: integer, minimum: 0}
+        date: {$ref: '#/components/schemas/Date'}
+        depart_min: {$ref: '#/components/schemas/DayMin'}
+        return_min: {$ref: '#/components/schemas/DayMin'}
+        spend_cents: {$ref: '#/components/schemas/Cents'}
+        walk_m: {type: integer}
+        travel_min: {type: integer}
+        stops: {type: array, items: {$ref: '#/components/schemas/StopEval'}}
+        legs: {type: array, items: {$ref: '#/components/schemas/Leg'}}
+    Conflict:
+      type: object
+      required: [code, severity, day_index, place_id, member_id, title, message]
+      properties:
+        code: {$ref: '#/components/schemas/ConflictCode'}
+        severity: {$ref: '#/components/schemas/Severity'}
+        day_index: {type: [integer, 'null']}
+        place_id: {type: [integer, 'null']}
+        member_id: {type: [integer, 'null']}
+        title:
+          type: string
+          description: Ready-to-show title, e.g. "Over budget by $18".
+        message: {type: string}
+    Evaluation:
+      type: object
+      description: Sorted conflicts (severity, then day, then position). Deterministic for the same input.
+      required: [days, conflicts, satisfaction, least_happy_member_id, stay, totals]
+      properties:
+        days: {type: array, items: {$ref: '#/components/schemas/DayEval'}}
+        conflicts: {type: array, items: {$ref: '#/components/schemas/Conflict'}}
+        satisfaction:
+          type: array
+          items:
+            type: object
+            required: [member_id, score]
+            properties:
+              member_id: {$ref: '#/components/schemas/Id'}
+              score: {type: integer, minimum: 0, maximum: 100}
+        least_happy_member_id: {type: [integer, 'null']}
+        stay:
+          oneOf: [{$ref: '#/components/schemas/PlaceBrief'}, {type: 'null'}]
+        totals:
+          type: object
+          required: [stops, spend_cents, distance_m, walk_m, travel_min, errors, warnings, infos]
+          properties:
+            stops: {type: integer}
+            spend_cents: {$ref: '#/components/schemas/Cents'}
+            distance_m: {type: integer}
+            walk_m: {type: integer}
+            travel_min: {type: integer}
+            errors: {type: integer}
+            warnings: {type: integer}
+            infos: {type: integer}
+    SolveResult:
+      type: object
+      required: [layout, evaluation, relaxed, stats]
+      properties:
+        layout: {$ref: '#/components/schemas/Layout'}
+        evaluation: {$ref: '#/components/schemas/Evaluation'}
+        relaxed:
+          type: array
+          description: Soft constraints the solver had to relax, in relaxation order; empty = all met.
+          items:
+            type: object
+            required: [code, title]
+            properties:
+              code: {type: string, enum: [daily_budget, walking_limit, earliest_start, pace]}
+              title: {type: string}
+        stats:
+          type: object
+          required: [candidates, iterations]
+          properties: {candidates: {type: integer}, iterations: {type: integer}}
+
+    ScoreTerm:
+      type: object
+      required: [key, value, weight, points]
+      properties:
+        key: {type: string, enum: [interest, budget, distance, rating]}
+        value:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Term value normalised to 0..100. UI labels come from `key` (+ distance_m, rating).
+        weight: {type: integer}
+        points:
+          type: integer
+          description: value x weight / 100, apportioned by largest remainder so points sum to score.
+    RankedPlace:
+      type: object
+      required: [place, score, distance_m, breakdown]
+      properties:
+        place: {$ref: '#/components/schemas/Place'}
+        score: {type: integer, minimum: 0, maximum: 100}
+        distance_m: {type: [integer, 'null']}
+        breakdown:
+          type: object
+          required: [terms, members]
+          properties:
+            terms: {type: array, items: {$ref: '#/components/schemas/ScoreTerm'}}
+            members:
+              type: array
+              description: Per-member interest match (feeds the Interest term and the match dots).
+              items:
+                type: object
+                required: [member_id, weight, value]
+                properties:
+                  member_id: {$ref: '#/components/schemas/Id'}
+                  weight: {$ref: '#/components/schemas/Weight'}
+                  value: {type: integer, minimum: 0, maximum: 100}
+    RankResult:
+      type: object
+      required: [items, total, party_has_interests]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/RankedPlace'}}
+        total: {type: integer}
+        party_has_interests:
+          type: boolean
+          description: false -> Discover shows the "Your party has no interests yet" empty state.

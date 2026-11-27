@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT place_id, weekday, open_min, close_min FROM place_hours WHERE place_id = ANY($1)\n         ORDER BY place_id, weekday, seq",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "place_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "weekday",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "open_min",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "close_min",
+        "type_info": "Int2"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3cff7a07ef317391b0f5d0725235467ef18fd1e933ca9db2fe51cb7ff9937e45"
+}

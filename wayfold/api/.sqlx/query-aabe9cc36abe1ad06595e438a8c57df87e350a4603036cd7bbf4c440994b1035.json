@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE trips SET plan_version = plan_version + 1, updated_at = now()\n         WHERE id IN (SELECT trip_id FROM trip_stops WHERE place_id = $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aabe9cc36abe1ad06595e438a8c57df87e350a4603036cd7bbf4c440994b1035"
+}

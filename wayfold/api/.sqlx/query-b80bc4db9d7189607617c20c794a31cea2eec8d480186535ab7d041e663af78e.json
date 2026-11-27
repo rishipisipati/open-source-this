@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO map_features (kind, class, name, geometry)\n         SELECT k, c, n, g::jsonb FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[]) AS u(k, c, n, g)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b80bc4db9d7189607617c20c794a31cea2eec8d480186535ab7d041e663af78e"
+}

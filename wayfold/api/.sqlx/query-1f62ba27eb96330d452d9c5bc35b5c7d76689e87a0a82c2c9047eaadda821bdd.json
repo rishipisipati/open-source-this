@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO districts (name, polygon, label_x, label_y)\n         SELECT n, p::jsonb, x, y FROM UNNEST($1::text[], $2::text[], $3::int4[], $4::int4[]) AS u(n, p, x, y)\n         RETURNING id, name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "Int4Array",
+        "Int4Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "1f62ba27eb96330d452d9c5bc35b5c7d76689e87a0a82c2c9047eaadda821bdd"
+}

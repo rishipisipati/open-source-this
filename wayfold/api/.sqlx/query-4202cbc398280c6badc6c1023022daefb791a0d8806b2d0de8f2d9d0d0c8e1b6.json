@@ -1,0 +1,101 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.name, p.kind, p.district_id, d.name AS district_name, p.lat, p.lon, p.tags,\n                  p.price_level, p.typical_cost_cents, p.duration_min, p.rating_tenths, p.updated_at\n           FROM places p JOIN districts d ON d.id = p.district_id\n           WHERE ($1::text IS NULL OR p.name ILIKE $1)\n             AND (cardinality($2::text[]) = 0 OR p.kind = ANY($2))\n             AND ($3::int8 IS NULL OR p.district_id = $3)\n             AND (cardinality($4::text[]) = 0 OR p.tags && $4)\n             AND ($5::int2 IS NULL OR p.price_level <= $5)\n           ORDER BY\n             CASE WHEN $6 = 'name' THEN lower(p.name) END ASC,\n             CASE WHEN $6 = '-name' THEN lower(p.name) END DESC,\n             CASE WHEN $6 = 'kind' THEN p.kind END ASC,\n             CASE WHEN $6 = '-kind' THEN p.kind END DESC,\n             CASE WHEN $6 = 'district' THEN lower(d.name) END ASC,\n             CASE WHEN $6 = '-district' THEN lower(d.name) END DESC,\n             CASE WHEN $6 = 'price' THEN p.price_level END ASC,\n             CASE WHEN $6 = '-price' THEN p.price_level END DESC,\n             CASE WHEN $6 = 'rating' THEN p.rating_tenths END ASC,\n             CASE WHEN $6 = '-rating' THEN p.rating_tenths END DESC,\n             CASE WHEN $6 = 'duration' THEN p.duration_min END ASC,\n             CASE WHEN $6 = '-duration' THEN p.duration_min END DESC,\n             CASE WHEN $6 = 'updated' THEN p.updated_at END ASC,\n             CASE WHEN $6 = '-updated' THEN p.updated_at END DESC,\n             lower(p.name), p.id\n           LIMIT $7 OFFSET $8",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "district_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "district_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "lat",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 6,
+        "name": "lon",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "tags",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 8,
+        "name": "price_level",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 9,
+        "name": "typical_cost_cents",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "duration_min",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 11,
+        "name": "rating_tenths",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 12,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "Int8",
+        "TextArray",
+        "Int2",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "4202cbc398280c6badc6c1023022daefb791a0d8806b2d0de8f2d9d0d0c8e1b6"
+}

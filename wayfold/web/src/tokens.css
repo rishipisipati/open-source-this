@@ -1,0 +1,364 @@
+/*
+  Wayfold design tokens (Tailwind 4). Mood: calm, editorial travel: paper map, ink lines, one warm accent.
+  FONTS (Frontend lane: `npm i` these, import in main.ts, family names below are already first in the stacks):
+    @fontsource-variable/fraunces          -> "Fraunces Variable"          headings / display (editorial serif)
+    @fontsource-variable/instrument-sans   -> "Instrument Sans Variable"   UI text
+    @fontsource-variable/jetbrains-mono    -> "JetBrains Mono Variable"    times, costs, numbers (.num)
+  Theming: same mechanism as the template. Raw --u-* hold values (light on :root, dark via
+  prefers-color-scheme unless data-theme="light", or forced with data-theme="dark"). @theme inline maps
+  them to Tailwind utilities (bg-surface, text-ink, bg-map-water, text-member-3, border-day-2 ...).
+  Contrast (checked): ink/ink-2/ink-3/accent-ink >= 4.5:1 on bg, surface, surface-2, surface-3;
+  accent, ok, warn, danger, sev-*, member-1..6 >= 4.5:1 on surface, surface-2, card, lane, lane-alt, map-land
+  (usable as text or thin lines); day-1..7 and kind-* >= 3:1 on map land/districts/lane/card (lines, pins).
+  Colour is never the only cue: members carry an initial + shape, days carry a number badge, kinds a glyph,
+  severities an icon.
+  Semantics: --u-day-N colours route legs, lane headers and stop-card edges. --u-member-N colours avatars,
+  satisfaction bars and interest dots. --u-accent is the single warm accent (primary action, selection).
+*/
+
+:root {
+  color-scheme: light;
+  --u-bg: #f1efe7;
+  --u-surface: #fbfaf6;
+  --u-surface-2: #ebe8de;
+  --u-surface-3: #dfdbcf;
+  --u-line: #d8d4c6;
+  --u-line-strong: #b4af9d;
+  --u-ink: #1c2330;
+  --u-ink-2: #434a57;
+  --u-ink-3: #565c6a;
+  --u-ink-inverse: #ffffff;
+  --u-accent: #ad4309;
+  --u-accent-hover: #8f3708;
+  --u-accent-soft: #f7e4d6;
+  --u-accent-ink: #843208;
+  --u-ok: #1d6f43;
+  --u-ok-soft: #dcefe2;
+  --u-warn: #8a5200;
+  --u-warn-soft: #f6e8c8;
+  --u-danger: #b42823;
+  --u-danger-soft: #f8dcd8;
+  --u-info-soft: #e1e8f0;
+  --u-chart-1: #2d5aa8;
+  --u-chart-2: #b5470d;
+  --u-chart-3: #0f766e;
+  --u-chart-4: #7a3a8c;
+  --u-focus: #1f4fbf;
+  --u-grid: #e4e0d4;
+  --u-shadow-rgb: 28 35 48;
+  --u-ghost: rgb(181 71 13 / 0.14);
+  --u-map-land: #f6f3ea;
+  --u-map-water: #cfe0e6;
+  --u-map-water-line: #9fbcc8;
+  --u-map-park: #d9e3c6;
+  --u-map-district-a: #eee9da;
+  --u-map-district-b: #e8e8d6;
+  --u-map-district-c: #ede6d8;
+  --u-map-district-d: #e6e8e0;
+  --u-map-district-line: #c9c3b0;
+  --u-map-road: #fffdf8;
+  --u-map-road-casing: #c8c2ae;
+  --u-map-road-major: #f3dcb9;
+  --u-map-road-major-casing: #b99a6c;
+  --u-map-label: #5a5546;
+  --u-map-label-water: #3c5f70;
+  --u-member-1: #2457c5;
+  --u-member-2: #0e7466;
+  --u-member-3: #8a3c9b;
+  --u-member-4: #c0245f;
+  --u-member-5: #53700f;
+  --u-member-6: #855a00;
+  --u-day-1: #3b5ba5;
+  --u-day-2: #b5470d;
+  --u-day-3: #2a7d6b;
+  --u-day-4: #8a3c9b;
+  --u-day-5: #a07a00;
+  --u-day-6: #c0245f;
+  --u-day-7: #4d5a68;
+  --u-kind-stay: #2b3442;
+  --u-kind-sight: #5a4a9e;
+  --u-kind-food: #a85a10;
+  --u-kind-activity: #1f7a5c;
+  --u-kind-night: #6b2f6f;
+  --u-sev-info: #2457c5;
+  --u-sev-warn: #8a5200;
+  --u-sev-error: #b42823;
+  --u-lane: #f6f4ec;
+  --u-lane-alt: #efece2;
+  --u-lane-head: #e6e2d6;
+  --u-card: #fffefb;
+  --u-drop: #b5470d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --u-bg: #12151b;
+    --u-surface: #181c24;
+    --u-surface-2: #1f242d;
+    --u-surface-3: #29303b;
+    --u-line: #2c333e;
+    --u-line-strong: #444d5c;
+    --u-ink: #ece9e0;
+    --u-ink-2: #b9bcc2;
+    --u-ink-3: #9399a4;
+    --u-ink-inverse: #12151b;
+    --u-accent: #f08a4b;
+    --u-accent-hover: #f6a370;
+    --u-accent-soft: #3a2214;
+    --u-accent-ink: #f7b88f;
+    --u-ok: #5cc790;
+    --u-ok-soft: #12301f;
+    --u-warn: #eeb24a;
+    --u-warn-soft: #3a2a0c;
+    --u-danger: #f2786f;
+    --u-danger-soft: #3b1916;
+    --u-info-soft: #172433;
+    --u-chart-1: #7ea2f5;
+    --u-chart-2: #f08a4b;
+    --u-chart-3: #3fcdb8;
+    --u-chart-4: #d08be0;
+    --u-focus: #9db7fa;
+    --u-grid: #1f242c;
+    --u-shadow-rgb: 0 0 0;
+    --u-ghost: rgb(240 138 75 / 0.18);
+    --u-map-land: #1a1f27;
+    --u-map-water: #14252f;
+    --u-map-water-line: #28424f;
+    --u-map-park: #1d2b24;
+    --u-map-district-a: #1e242d;
+    --u-map-district-b: #1c2530;
+    --u-map-district-c: #212630;
+    --u-map-district-d: #1d2229;
+    --u-map-district-line: #35404f;
+    --u-map-road: #343c49;
+    --u-map-road-casing: #11141a;
+    --u-map-road-major: #55483a;
+    --u-map-road-major-casing: #11141a;
+    --u-map-label: #a9a597;
+    --u-map-label-water: #7ba0b2;
+    --u-member-1: #7ea2f5;
+    --u-member-2: #3fcdb8;
+    --u-member-3: #d08be0;
+    --u-member-4: #f27aa5;
+    --u-member-5: #a6c957;
+    --u-member-6: #e2b94a;
+    --u-day-1: #8aa8f0;
+    --u-day-2: #f08a4b;
+    --u-day-3: #4fcbb0;
+    --u-day-4: #d08be0;
+    --u-day-5: #e2b94a;
+    --u-day-6: #f27aa5;
+    --u-day-7: #a3aebb;
+    --u-kind-stay: #d5d9e0;
+    --u-kind-sight: #a99cf0;
+    --u-kind-food: #f0a15a;
+    --u-kind-activity: #5ccfa4;
+    --u-kind-night: #d08be0;
+    --u-sev-info: #7ea2f5;
+    --u-sev-warn: #eeb24a;
+    --u-sev-error: #f2786f;
+    --u-lane: #161a21;
+    --u-lane-alt: #1b2028;
+    --u-lane-head: #222833;
+    --u-card: #202630;
+    --u-drop: #f08a4b;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --u-bg: #12151b;
+  --u-surface: #181c24;
+  --u-surface-2: #1f242d;
+  --u-surface-3: #29303b;
+  --u-line: #2c333e;
+  --u-line-strong: #444d5c;
+  --u-ink: #ece9e0;
+  --u-ink-2: #b9bcc2;
+  --u-ink-3: #9399a4;
+  --u-ink-inverse: #12151b;
+  --u-accent: #f08a4b;
+  --u-accent-hover: #f6a370;
+  --u-accent-soft: #3a2214;
+  --u-accent-ink: #f7b88f;
+  --u-ok: #5cc790;
+  --u-ok-soft: #12301f;
+  --u-warn: #eeb24a;
+  --u-warn-soft: #3a2a0c;
+  --u-danger: #f2786f;
+  --u-danger-soft: #3b1916;
+  --u-info-soft: #172433;
+  --u-chart-1: #7ea2f5;
+  --u-chart-2: #f08a4b;
+  --u-chart-3: #3fcdb8;
+  --u-chart-4: #d08be0;
+  --u-focus: #9db7fa;
+  --u-grid: #1f242c;
+  --u-shadow-rgb: 0 0 0;
+  --u-ghost: rgb(240 138 75 / 0.18);
+  --u-map-land: #1a1f27;
+  --u-map-water: #14252f;
+  --u-map-water-line: #28424f;
+  --u-map-park: #1d2b24;
+  --u-map-district-a: #1e242d;
+  --u-map-district-b: #1c2530;
+  --u-map-district-c: #212630;
+  --u-map-district-d: #1d2229;
+  --u-map-district-line: #35404f;
+  --u-map-road: #343c49;
+  --u-map-road-casing: #11141a;
+  --u-map-road-major: #55483a;
+  --u-map-road-major-casing: #11141a;
+  --u-map-label: #a9a597;
+  --u-map-label-water: #7ba0b2;
+  --u-member-1: #7ea2f5;
+  --u-member-2: #3fcdb8;
+  --u-member-3: #d08be0;
+  --u-member-4: #f27aa5;
+  --u-member-5: #a6c957;
+  --u-member-6: #e2b94a;
+  --u-day-1: #8aa8f0;
+  --u-day-2: #f08a4b;
+  --u-day-3: #4fcbb0;
+  --u-day-4: #d08be0;
+  --u-day-5: #e2b94a;
+  --u-day-6: #f27aa5;
+  --u-day-7: #a3aebb;
+  --u-kind-stay: #d5d9e0;
+  --u-kind-sight: #a99cf0;
+  --u-kind-food: #f0a15a;
+  --u-kind-activity: #5ccfa4;
+  --u-kind-night: #d08be0;
+  --u-sev-info: #7ea2f5;
+  --u-sev-warn: #eeb24a;
+  --u-sev-error: #f2786f;
+  --u-lane: #161a21;
+  --u-lane-alt: #1b2028;
+  --u-lane-head: #222833;
+  --u-card: #202630;
+  --u-drop: #f08a4b;
+}
+
+@theme inline {
+  --color-bg: var(--u-bg);
+  --color-surface: var(--u-surface);
+  --color-surface-2: var(--u-surface-2);
+  --color-surface-3: var(--u-surface-3);
+  --color-line: var(--u-line);
+  --color-line-strong: var(--u-line-strong);
+  --color-ink: var(--u-ink);
+  --color-ink-2: var(--u-ink-2);
+  --color-ink-3: var(--u-ink-3);
+  --color-ink-inverse: var(--u-ink-inverse);
+  --color-accent: var(--u-accent);
+  --color-accent-hover: var(--u-accent-hover);
+  --color-accent-soft: var(--u-accent-soft);
+  --color-accent-ink: var(--u-accent-ink);
+  --color-ok: var(--u-ok);
+  --color-ok-soft: var(--u-ok-soft);
+  --color-warn: var(--u-warn);
+  --color-warn-soft: var(--u-warn-soft);
+  --color-danger: var(--u-danger);
+  --color-danger-soft: var(--u-danger-soft);
+  --color-info-soft: var(--u-info-soft);
+  --color-chart-1: var(--u-chart-1);
+  --color-chart-2: var(--u-chart-2);
+  --color-chart-3: var(--u-chart-3);
+  --color-chart-4: var(--u-chart-4);
+  --color-focus: var(--u-focus);
+  --color-grid: var(--u-grid);
+  --color-ghost: var(--u-ghost);
+  --color-map-land: var(--u-map-land);
+  --color-map-water: var(--u-map-water);
+  --color-map-water-line: var(--u-map-water-line);
+  --color-map-park: var(--u-map-park);
+  --color-map-district-a: var(--u-map-district-a);
+  --color-map-district-b: var(--u-map-district-b);
+  --color-map-district-c: var(--u-map-district-c);
+  --color-map-district-d: var(--u-map-district-d);
+  --color-map-district-line: var(--u-map-district-line);
+  --color-map-road: var(--u-map-road);
+  --color-map-road-casing: var(--u-map-road-casing);
+  --color-map-road-major: var(--u-map-road-major);
+  --color-map-road-major-casing: var(--u-map-road-major-casing);
+  --color-map-label: var(--u-map-label);
+  --color-map-label-water: var(--u-map-label-water);
+  --color-member-1: var(--u-member-1);
+  --color-member-2: var(--u-member-2);
+  --color-member-3: var(--u-member-3);
+  --color-member-4: var(--u-member-4);
+  --color-member-5: var(--u-member-5);
+  --color-member-6: var(--u-member-6);
+  --color-day-1: var(--u-day-1);
+  --color-day-2: var(--u-day-2);
+  --color-day-3: var(--u-day-3);
+  --color-day-4: var(--u-day-4);
+  --color-day-5: var(--u-day-5);
+  --color-day-6: var(--u-day-6);
+  --color-day-7: var(--u-day-7);
+  --color-kind-stay: var(--u-kind-stay);
+  --color-kind-sight: var(--u-kind-sight);
+  --color-kind-food: var(--u-kind-food);
+  --color-kind-activity: var(--u-kind-activity);
+  --color-kind-night: var(--u-kind-night);
+  --color-sev-info: var(--u-sev-info);
+  --color-sev-warn: var(--u-sev-warn);
+  --color-sev-error: var(--u-sev-error);
+  --color-lane: var(--u-lane);
+  --color-lane-alt: var(--u-lane-alt);
+  --color-lane-head: var(--u-lane-head);
+  --color-card: var(--u-card);
+  --color-drop: var(--u-drop);
+  --shadow-1: 0 1px 2px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-2: 0 4px 14px rgb(var(--u-shadow-rgb) / 0.12), 0 1px 3px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-3: 0 16px 40px rgb(var(--u-shadow-rgb) / 0.22), 0 2px 6px rgb(var(--u-shadow-rgb) / 0.1);
+}
+
+@theme {
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Fraunces Variable", ui-serif, Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --text-2xs: 0.6875rem;  /* 11 */
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;     /* 12 */
+  --text-xs--line-height: 1.0625rem;
+  --text-sm: 0.8125rem;   /* 13 base for dense UI */
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem; /* 15 */
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.1875rem;   /* 19, serif headings */
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.5rem;      /* 24 */
+  --text-xl--line-height: 1.875rem;
+  --text-2xl: 2rem;       /* 32 page titles */
+  --text-2xl--line-height: 2.375rem;
+  --text-3xl: 2.75rem;    /* 44 sign-in / empty hero */
+  --text-3xl--line-height: 3rem;
+
+  --spacing: 0.25rem; /* 4px grid: p-2 = 8px */
+
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 8px;
+  --radius-pill: 999px;
+
+  /* planner geometry */
+  --size-intent-panel: 20rem;
+  --size-lane-head: 4.5rem;
+  --size-stop-card: 9.5rem;   /* min card width; width scales with duration, see spec */
+  --size-timeline-h: 17rem;
+
+  --ease-out-quick: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@layer base {
+  html { background: var(--u-bg); color: var(--u-ink); font-family: var(--font-sans); font-size: 16px; }
+  body { font-size: var(--text-sm); line-height: 1.25rem; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, .serif { font-family: var(--font-serif); font-weight: 560; font-variation-settings: "opsz" 48, "SOFT" 30; letter-spacing: -0.01em; text-wrap: balance; }
+  .num, [data-num] { font-family: var(--font-mono); font-variant-numeric: tabular-nums slashed-zero; letter-spacing: -0.02em; }
+  :focus-visible { outline: 2px solid var(--u-focus); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+}

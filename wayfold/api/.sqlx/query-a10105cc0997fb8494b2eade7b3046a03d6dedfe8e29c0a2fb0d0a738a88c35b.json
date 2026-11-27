@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE trips SET title = $2, start_date = $3, days = $4, daily_budget_cents = $5, pace = $6, mode = $7,\n                stay_place_id = $8, plan_version = plan_version + CASE WHEN $9 THEN 1 ELSE 0 END, updated_at = now()\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Date",
+        "Int2",
+        "Int4",
+        "Text",
+        "Text",
+        "Int8",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a10105cc0997fb8494b2eade7b3046a03d6dedfe8e29c0a2fb0d0a738a88c35b"
+}

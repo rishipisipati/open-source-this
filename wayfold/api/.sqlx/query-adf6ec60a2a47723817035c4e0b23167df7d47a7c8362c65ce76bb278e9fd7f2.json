@@ -1,0 +1,106 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.title, t.start_date, t.days, t.daily_budget_cents, t.pace, t.mode, t.stay_place_id,\n                  s.name AS \"stay_name?\", t.plan_version, t.plan_saved_at, t.conflict_count,\n                  (SELECT COUNT(*) FROM trip_stops ts WHERE ts.trip_id = t.id) AS \"stop_count!\",\n                  t.created_at, t.updated_at\n           FROM trips t LEFT JOIN places s ON s.id = t.stay_place_id\n           WHERE t.owner_id = $1 ORDER BY t.updated_at DESC, t.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "start_date",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 3,
+        "name": "days",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 4,
+        "name": "daily_budget_cents",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "pace",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "mode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "stay_place_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "stay_name?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "plan_version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "plan_saved_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "conflict_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "stop_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 13,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 14,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "adf6ec60a2a47723817035c4e0b23167df7d47a7c8362c65ce76bb278e9fd7f2"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM trip_stops WHERE trip_id = $1 AND day_index >= $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int2"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "db6cb2ceb17f013a3cdbdf4cfcb6ab691d6c8877215e5de1762f1b31a22d18d4"
+}
