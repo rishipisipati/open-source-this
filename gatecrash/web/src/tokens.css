@@ -1,0 +1,258 @@
+/*
+  GATECRASH design tokens (Tailwind 4): bright daylight "ride" palette, navy chrome, full dark UI theme (the 3D scene stays daylight).
+  Token NAMES match the template (components use them); product tokens are appended.
+  Theming: raw --u-* variables hold the values (light on :root, dark via prefers-color-scheme
+  unless data-theme="light", or forced with data-theme="dark"; see stores/theme.svelte.ts and
+  public/theme-init.js). The @theme tokens reference them, so utilities such as bg-surface /
+  text-ink / border-line follow the theme automatically.
+  Fonts: npm i @fontsource-variable/inter @fontsource-variable/fredoka; import both in main.ts.
+  --font-sans = Inter Variable (UI), --font-display = Fredoka Variable (HUD numerals, headings, gate letters).
+  Contrast: ink, ink-2, ink-3 and accent-ink clear 4.5:1 on surface, surface-2 and bg in both themes.
+*/
+
+:root {
+  color-scheme: light;
+  --u-bg: #f3f6fb;
+  --u-surface: #ffffff;
+  --u-surface-2: #eaf0f8;
+  --u-surface-3: #dbe4f0;
+  --u-line: #d5deea;
+  --u-line-strong: #aebccd;
+  --u-ink: #12202e;
+  --u-ink-2: #3f4f61;
+  --u-ink-3: #566678;
+  --u-ink-inverse: #ffffff;
+  --u-accent: #283593;
+  --u-accent-hover: #1e2a78;
+  --u-accent-soft: #e4e8fb;
+  --u-accent-ink: #1b2570;
+  --u-ok: #17794a;
+  --u-ok-soft: #d9f2e4;
+  --u-warn: #9a5b00;
+  --u-warn-soft: #fdecd0;
+  --u-danger: #c0302a;
+  --u-danger-soft: #fbe0de;
+  --u-info-soft: #e1edf8;
+  --u-chart-1: #1d5fd1;
+  --u-chart-2: #c2410c;
+  --u-chart-3: #0b7f63;
+  --u-chart-4: #b8327a;
+  --u-focus: #283593;
+  --u-grid: #e3eaf3;
+  --u-shadow-rgb: 18 32 46;
+  --u-ghost: rgb(40 53 147 / 0.12);
+  --u-hud: rgb(255 255 255 / 0.84);
+  --u-hud-strong: rgb(255 255 255 / 0.94);
+  --u-hud-line: rgb(18 32 46 / 0.12);
+  --u-hud-ink: #12202e;
+  --u-hud-ink-2: #3f4f61;
+  --u-hud-track: rgb(18 32 46 / 0.14);
+  /* PRODUCT (theme-independent): lanes are colour-blind-safe (blue / amber / magenta / green) and always paired with
+     their letter. Label text colour per lane is chosen for >= 4.5:1 (A white 5.8, B dark 8.0, C white 5.6, D white 5.0). */
+  --lane-a: #1d5fd1; --lane-a-ink: #ffffff;
+  --lane-b: #f5a30a; --lane-b-ink: #12202e;
+  --lane-c: #b8327a; --lane-c-ink: #ffffff;
+  --lane-d: #0b7f63; --lane-d-ink: #ffffff;
+  --success: #1fa971; --fail: #e0342b; --boost: #12b5d8;
+  --pip-full: #1fa971; --pip-low: #f5a30a; --pip-broken: #8d9aad;
+
+  /* SCENE PALETTE: read by three.js through getComputedStyle(document.documentElement). Always bright daylight;
+     never changed by dark mode. Keep values as plain hex so THREE.Color can parse them. */
+  --scene-sky-top: #5fb4f0;
+  --scene-sky-bottom: #d8f0fb;
+  --scene-sun: #fff6c7;
+  --scene-hill-1: #8fd18a;   /* far */
+  --scene-hill-2: #5fb872;   /* mid */
+  --scene-hill-3: #3b9a62;   /* near */
+  --scene-pine: #1f7a55;
+  --scene-pine-shade: #176346;
+  --scene-trunk: #8a5a3a;
+  --scene-road: #4a5666;
+  --scene-road-edge: #39444f;
+  --scene-verge: #9fdc8f;
+  --scene-lane-line: #ffffff;
+  --scene-gate-frame: #f4f7fa;
+  --scene-gate-post: #c9d3de;
+  --scene-fog: #d8f0fb;
+  --scene-bike-body: #ff5a4a;
+  --scene-bike-dark: #26303d;
+  --scene-rider: #ffd23f;
+  --scene-shard-ok: #7ee2a8;
+  --scene-shard-fail: #ff8a80;
+  --scene-sign-ring: #d9262c;
+  --scene-sign-ink: #12202e;
+  --scene-face: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --u-bg: #0d121b;
+    --u-surface: #141b27;
+    --u-surface-2: #1b2433;
+    --u-surface-3: #263145;
+    --u-line: #273246;
+    --u-line-strong: #3b4a63;
+    --u-ink: #e9eef6;
+    --u-ink-2: #b4c0d1;
+    --u-ink-3: #93a1b6;
+    --u-ink-inverse: #0d121b;
+    --u-accent: #9fb0ff;
+    --u-accent-hover: #c0ccff;
+    --u-accent-soft: #1d2650;
+    --u-accent-ink: #cdd6ff;
+    --u-ok: #4cc58a;
+    --u-ok-soft: #12301f;
+    --u-warn: #f0a93a;
+    --u-warn-soft: #3a2a0c;
+    --u-danger: #f2776e;
+    --u-danger-soft: #3b1916;
+    --u-info-soft: #16263a;
+    --u-chart-1: #6ea1ff;
+    --u-chart-2: #fb923c;
+    --u-chart-3: #3ddbb0;
+    --u-chart-4: #f07cb8;
+    --u-focus: #c0ccff;
+    --u-grid: #1d2635;
+    --u-shadow-rgb: 0 0 0;
+    --u-ghost: rgb(159 176 255 / 0.16);
+    --u-hud: rgb(15 22 35 / 0.80);
+    --u-hud-strong: rgb(15 22 35 / 0.92);
+    --u-hud-line: rgb(255 255 255 / 0.16);
+    --u-hud-ink: #f1f5fb;
+    --u-hud-ink-2: #c2cddc;
+    --u-hud-track: rgb(255 255 255 / 0.20);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --u-bg: #0d121b;
+  --u-surface: #141b27;
+  --u-surface-2: #1b2433;
+  --u-surface-3: #263145;
+  --u-line: #273246;
+  --u-line-strong: #3b4a63;
+  --u-ink: #e9eef6;
+  --u-ink-2: #b4c0d1;
+  --u-ink-3: #93a1b6;
+  --u-ink-inverse: #0d121b;
+  --u-accent: #9fb0ff;
+  --u-accent-hover: #c0ccff;
+  --u-accent-soft: #1d2650;
+  --u-accent-ink: #cdd6ff;
+  --u-ok: #4cc58a;
+  --u-ok-soft: #12301f;
+  --u-warn: #f0a93a;
+  --u-warn-soft: #3a2a0c;
+  --u-danger: #f2776e;
+  --u-danger-soft: #3b1916;
+  --u-info-soft: #16263a;
+  --u-chart-1: #6ea1ff;
+  --u-chart-2: #fb923c;
+  --u-chart-3: #3ddbb0;
+  --u-chart-4: #f07cb8;
+  --u-focus: #c0ccff;
+  --u-grid: #1d2635;
+  --u-shadow-rgb: 0 0 0;
+  --u-ghost: rgb(159 176 255 / 0.16);
+  --u-hud: rgb(15 22 35 / 0.80);
+  --u-hud-strong: rgb(15 22 35 / 0.92);
+  --u-hud-line: rgb(255 255 255 / 0.16);
+  --u-hud-ink: #f1f5fb;
+  --u-hud-ink-2: #c2cddc;
+  --u-hud-track: rgb(255 255 255 / 0.20);
+}
+
+@theme inline {
+  --color-bg: var(--u-bg);
+  --color-surface: var(--u-surface);
+  --color-surface-2: var(--u-surface-2);
+  --color-surface-3: var(--u-surface-3);
+  --color-line: var(--u-line);
+  --color-line-strong: var(--u-line-strong);
+  --color-ink: var(--u-ink);
+  --color-ink-2: var(--u-ink-2);
+  --color-ink-3: var(--u-ink-3);
+  --color-ink-inverse: var(--u-ink-inverse);
+  --color-accent: var(--u-accent);
+  --color-accent-hover: var(--u-accent-hover);
+  --color-accent-soft: var(--u-accent-soft);
+  --color-accent-ink: var(--u-accent-ink);
+  --color-ok: var(--u-ok);
+  --color-ok-soft: var(--u-ok-soft);
+  --color-warn: var(--u-warn);
+  --color-warn-soft: var(--u-warn-soft);
+  --color-danger: var(--u-danger);
+  --color-danger-soft: var(--u-danger-soft);
+  --color-info-soft: var(--u-info-soft);
+  --color-chart-1: var(--u-chart-1);
+  --color-chart-2: var(--u-chart-2);
+  --color-chart-3: var(--u-chart-3);
+  --color-chart-4: var(--u-chart-4);
+  --color-focus: var(--u-focus);
+  --color-grid: var(--u-grid);
+  --color-hud: var(--u-hud);
+  --color-hud-strong: var(--u-hud-strong);
+  --color-hud-line: var(--u-hud-line);
+  --color-hud-ink: var(--u-hud-ink);
+  --color-hud-ink-2: var(--u-hud-ink-2);
+  --color-hud-track: var(--u-hud-track);
+  --color-ghost: var(--u-ghost);
+  --color-lane-a: var(--lane-a);
+  --color-lane-a-ink: var(--lane-a-ink);
+  --color-lane-b: var(--lane-b);
+  --color-lane-b-ink: var(--lane-b-ink);
+  --color-lane-c: var(--lane-c);
+  --color-lane-c-ink: var(--lane-c-ink);
+  --color-lane-d: var(--lane-d);
+  --color-lane-d-ink: var(--lane-d-ink);
+  --color-success: var(--success);
+  --color-fail: var(--fail);
+  --color-boost: var(--boost);
+  --color-pip-full: var(--pip-full);
+  --color-pip-low: var(--pip-low);
+  --color-pip-broken: var(--pip-broken);
+  --shadow-1: 0 1px 2px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-2: 0 4px 14px rgb(var(--u-shadow-rgb) / 0.12), 0 1px 3px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-3: 0 16px 40px rgb(var(--u-shadow-rgb) / 0.22), 0 2px 6px rgb(var(--u-shadow-rgb) / 0.1);
+  --shadow-hud: 0 6px 20px rgb(var(--u-shadow-rgb) / 0.18), 0 1px 3px rgb(var(--u-shadow-rgb) / 0.12);
+}
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fredoka Variable", "Nunito", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --text-2xs: 0.6875rem;  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;     --text-xs--line-height: 1.0625rem;
+  --text-sm: 0.8125rem;   --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem; --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.625rem;
+  --text-xl: 1.375rem;    --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;    --text-2xl--line-height: 2.125rem;
+  --text-hud: 1.25rem;    --text-hud--line-height: 1.5rem;     /* HUD labels, option text on gates (min) */
+  --text-hud-num: 2rem;   --text-hud-num--line-height: 2rem;   /* score, streak */
+  --text-hud-speed: 3rem; --text-hud-speed--line-height: 3rem; /* speedometer */
+  --text-gate-letter: 2.5rem; --text-gate-letter--line-height: 2.5rem;
+
+  --spacing: 0.25rem;
+
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  --ease-out-quick: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-pop: cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+@layer base {
+  html { background: var(--u-bg); color: var(--u-ink); font-family: var(--font-sans); font-size: 16px; }
+  body { font-size: var(--text-sm); line-height: 1.25rem; -webkit-font-smoothing: antialiased; }
+  .num, [data-num] { font-family: var(--font-mono); font-variant-numeric: tabular-nums slashed-zero; letter-spacing: -0.01em; }
+  .hud-num { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: 0; }
+  :focus-visible { outline: 2px solid var(--u-focus); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+}

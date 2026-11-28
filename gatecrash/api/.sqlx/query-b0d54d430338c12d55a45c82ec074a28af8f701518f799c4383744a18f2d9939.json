@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b_served, correct AS \"correct!\" FROM presentations\n           WHERE ride_id = $1 AND answered_at IS NOT NULL ORDER BY seq",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "b_served",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 1,
+        "name": "correct!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "b0d54d430338c12d55a45c82ec074a28af8f701518f799c4383744a18f2d9939"
+}

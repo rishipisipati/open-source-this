@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE items SET n_responses = n_responses + 1, n_correct = n_correct + $2 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a242a56e8f03892fc41d887e5fc15414ea3c7688b4a97f233f4068388f392a0a"
+}

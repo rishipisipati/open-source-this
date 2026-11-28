@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT bank_id, topic AS \"topic!\", count(*) AS \"count!\"\n           FROM items WHERE bank_id = ANY($1) AND topic IS NOT NULL\n           GROUP BY bank_id, topic",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bank_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "topic!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "dd1f473e315e0b52d1580c6d96f341e231c8bfc1cf841564641ab81f902fd634"
+}

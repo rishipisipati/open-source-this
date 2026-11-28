@@ -1,0 +1,95 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id, b.name, b.created_at, b.last_calibrated_at,\n                  it.item_count AS \"item_count!\", it.calibrated_count AS \"calibrated_count!\",\n                  it.response_count AS \"response_count!\",\n                  rs.ride_count AS \"ride_count!\", rs.best_theta AS \"best_theta?\", rs.best_score AS \"best_score?\",\n                  rs.last_ride_at AS \"last_ride_at?\",\n                  l.theta AS \"last_theta?\", l.se AS \"last_se?\"\n           FROM banks b\n           CROSS JOIN LATERAL (\n               SELECT count(*) AS item_count, count(*) FILTER (WHERE calibrated) AS calibrated_count,\n                      coalesce(sum(n_responses), 0)::int8 AS response_count\n               FROM items WHERE bank_id = b.id) it\n           CROSS JOIN LATERAL (\n               SELECT count(*) AS ride_count, max(theta) AS best_theta, max(score) AS best_score,\n                      max(ended_at) AS last_ride_at\n               FROM rides WHERE bank_id = b.id AND status = 'ended' AND gates >= 1) rs\n           LEFT JOIN LATERAL (\n               SELECT theta, se FROM rides\n               WHERE bank_id = b.id AND status = 'ended' AND gates >= 1\n               ORDER BY ended_at DESC, id DESC LIMIT 1) l ON true\n           WHERE b.user_id = $1 AND ($2::int8 IS NULL OR b.id = $2)\n           ORDER BY lower(b.name), b.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "last_calibrated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "item_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "calibrated_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "response_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "ride_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "best_theta?",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 9,
+        "name": "best_score?",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "last_ride_at?",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "last_theta?",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 12,
+        "name": "last_se?",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "6e1c0a6857806422d5192e4f45b3d98008afb4f2dc8c4db3e3f9f8200a308af7"
+}

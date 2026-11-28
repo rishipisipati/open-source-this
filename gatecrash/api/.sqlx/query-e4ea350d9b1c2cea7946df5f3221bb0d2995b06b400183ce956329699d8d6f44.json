@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO items (bank_id, seq, stem, options, correct, topic, explanation, prior_b, b)\n           SELECT $1, u.seq, u.stem, ARRAY[u.a, u.b, u.c, u.d], u.correct, u.topic, u.explanation, u.prior, u.prior\n           FROM UNNEST($2::int4[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::int2[],\n                       $9::text[], $10::text[], $11::float8[])\n                AS u(seq, stem, a, b, c, d, correct, topic, explanation, prior)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int2Array",
+        "TextArray",
+        "TextArray",
+        "Float8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e4ea350d9b1c2cea7946df5f3221bb0d2995b06b400183ce956329699d8d6f44"
+}

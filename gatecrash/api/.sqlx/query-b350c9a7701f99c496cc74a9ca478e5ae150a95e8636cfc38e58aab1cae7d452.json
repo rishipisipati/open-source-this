@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.id, i.b, s.last_seen AS \"last_seen?\"\n           FROM items i\n           LEFT JOIN (SELECT item_id, max(seq) AS last_seen FROM presentations WHERE ride_id = $2 GROUP BY item_id) s\n             ON s.item_id = i.id\n           WHERE i.bank_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "b",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 2,
+        "name": "last_seen?",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "b350c9a7701f99c496cc74a9ca478e5ae150a95e8636cfc38e58aab1cae7d452"
+}

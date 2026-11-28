@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (SELECT count(*) FROM items WHERE bank_id = b.id) AS \"n!\"\n           FROM banks b WHERE b.id = $1 AND b.user_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d246fcb64c81e7aa3572426413c8531f54017fdb5ebe24917d5f52ee2b2f6434"
+}

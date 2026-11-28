@@ -1,0 +1,1194 @@
+# Gatecrash contract (FROZEN). Extends the template base unchanged (auth paths, cookie scheme, Problem,
+# shared responses). Domain: banks (incl. garage), rides, progress. Read endpoints.md and ADR.md first.
+openapi: 3.1.0
+info:
+  title: Gatecrash API
+  version: 0.1.0
+  description: |
+    Conventions:
+    - JSON everywhere. Timestamps are RFC3339 UTC. Points/scores are integers; theta, b and SE are doubles.
+    - Errors are `application/problem+json` (RFC 9457) with an optional `errors` map
+      (field -> messages) on 422.
+    - Every non-GET request must carry an `Origin` header matching the app origin (CSRF).
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8080
+    description: Local docker compose
+security:
+  - session: []
+tags:
+  - name: auth
+    description: Sign-in and session.
+  - name: banks
+    description: Garage list, import, browse, recalibrate, delete.
+  - name: rides
+    description: Ride lifecycle (start, answer, quit, results).
+  - name: progress
+    description: Rating over rides per bank.
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password; sets the session cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: admin@example.com
+              password: correct-horse-battery
+      responses:
+        '200':
+          description: Signed in. Sets the HttpOnly session cookie (SameSite=Lax, Secure outside localhost).
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Delete the server-side session and clear the cookie.
+      responses:
+        '204':
+          description: Signed out.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current user (used on app load to decide sign-in vs app).
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/banks:
+    get:
+      tags: [banks]
+      operationId: listBanks
+      summary: Garage summary and bank list - every bank (by name) with rating summary, plus the latest ride. Not paginated.
+      responses:
+        '200':
+          description: Banks and the most recent ride. Feeds Garage, Banks and the Progress bank select.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BankList'}
+              example:
+                items:
+                  - id: 1
+                    name: Web & Systems Engineering
+                    item_count: 40
+                    topics:
+                      - topic: HTTP
+                        count: 12
+                    calibrated_count: 14
+                    calibrated_pct: 35
+                    response_count: 610
+                    ride_count: 4
+                    rating: 1240
+                    rating_pm: 90
+                    best_rating: 1310
+                    best_score: 2830
+                    last_ride_at: '2026-11-26T19:04:11Z'
+                    last_calibrated_at: null
+                    created_at: '2026-11-20T10:00:00Z'
+                last_ride:
+                  id: 42
+                  bank_id: 1
+                  bank_name: Web & Systems Engineering
+                  status: ended
+                  end_reason: health
+                  pips: 5
+                  health: 0
+                  score: 2830
+                  streak: 0
+                  best_streak: 7
+                  gates: 21
+                  correct_count: 16
+                  accuracy: 0.76
+                  theta: 1.2
+                  se: 0.45
+                  rating: 1240
+                  rating_pm: 90
+                  started_at: '2026-11-26T19:00:02Z'
+                  ended_at: '2026-11-26T19:04:11Z'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [banks]
+      operationId: importBank
+      summary: Import step 2 (commit) - re-validates the same file and creates the bank with all rows or nothing.
+      parameters:
+        - name: name
+          in: query
+          required: true
+          description: Bank name, 1-80 chars, unique per user (case-insensitive; 409 `name-taken`).
+          schema: {type: string, minLength: 1, maxLength: 80}
+      requestBody: {$ref: '#/components/requestBodies/BankFile'}
+      responses:
+        '201':
+          description: Bank created (one transaction).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Bank'}
+              examples:
+                bank:
+                  $ref: '#/components/examples/Bank'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '422': {$ref: '#/components/responses/ImportRejected'}
+
+  /api/banks/validate:
+    post:
+      tags: [banks]
+      operationId: validateBankImport
+      summary: Import step 1 (dry run, writes nothing). Row problems are 200 + `errors`; file-level problems are 422.
+      requestBody: {$ref: '#/components/requestBodies/BankFile'}
+      responses:
+        '200':
+          description: Report with the first 8 valid rows as preview and up to 50 row errors.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportValidation'}
+              example:
+                format: csv
+                ok: false
+                total_rows: 120
+                valid_rows: 112
+                error_rows: 8
+                topics:
+                  - topic: Acids
+                    count: 60
+                preview:
+                  - row: 1
+                    stem: What is the pH of pure water at 25 C?
+                    options: ['7', '0', '14', '1']
+                    correct: A
+                    topic: Acids
+                    difficulty: -1
+                    explanation: Pure water is neutral.
+                errors:
+                  - row: 14
+                    field: options
+                    message: need exactly 4, found 3
+                errors_more: 0
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/banks/sample.csv:
+    get:
+      tags: [banks]
+      operationId: getSampleCsv
+      summary: Sample import file (header + example rows) as an attachment.
+      responses:
+        '200':
+          description: CSV file (Content-Disposition attachment; filename gatecrash-sample.csv).
+          content:
+            text/csv:
+              schema: {type: string}
+              example: |
+                stem,option_a,option_b,option_c,option_d,correct,topic,difficulty,explanation
+                Which HTTP status means Not Found?,404,401,500,302,A,HTTP,easy,404 means Not Found.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+
+  /api/banks/{bank_id}:
+    parameters:
+      - $ref: '#/components/parameters/BankId'
+    get:
+      tags: [banks]
+      operationId: getBank
+      summary: Bank detail header (counts, topics, calibration and rating summary).
+      responses:
+        '200':
+          description: The bank.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Bank'}
+              examples:
+                bank:
+                  $ref: '#/components/examples/Bank'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      tags: [banks]
+      operationId: deleteBank
+      summary: Delete the bank with its items, rides and answers (cascade).
+      responses:
+        '204':
+          description: Deleted.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/banks/{bank_id}/items:
+    parameters:
+      - $ref: '#/components/parameters/BankId'
+    get:
+      tags: [banks]
+      operationId: listBankItems
+      summary: Items table (paginated, sortable, topic filter). Never includes options or the correct answer.
+      parameters:
+        - name: topic
+          in: query
+          description: Exact topic filter; omit for all.
+          schema: {type: string, maxLength: 60}
+        - name: sort
+          in: query
+          schema: {type: string, enum: [seq, topic, difficulty, responses, p_correct], default: seq}
+        - name: order
+          in: query
+          schema: {type: string, enum: [asc, desc], default: asc}
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: One page of items.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ItemPage'}
+              example:
+                items:
+                  - id: 101
+                    seq: 1
+                    topic: HTTP
+                    stem: Which HTTP status code means the resource was not found?
+                    difficulty: -0.82
+                    difficulty_label: easy
+                    prior_difficulty: -1
+                    calibrated: true
+                    responses: 31
+                    p_correct: 0.84
+                total: 40
+                limit: 50
+                offset: 0
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/banks/{bank_id}/recalibrate:
+    parameters:
+      - $ref: '#/components/parameters/BankId'
+    post:
+      tags: [banks]
+      operationId: recalibrateBank
+      summary: Re-estimate item difficulties from all answers in the bank (synchronous, JMLE-style).
+      responses:
+        '200':
+          description: What moved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Recalibration'}
+              example:
+                items_moved: 14
+                largest_shift: 0.4
+                mean_abs_shift: 0.12
+                calibrated_count: 14
+                responses_used: 610
+                iterations: 8
+                calibrated_at: '2026-11-27T09:30:00Z'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/banks/{bank_id}/progress:
+    parameters:
+      - $ref: '#/components/parameters/BankId'
+    get:
+      tags: [progress]
+      operationId: getBankProgress
+      summary: Progress for one bank - tiles plus finished rides with >= 1 gate, oldest first.
+      responses:
+        '200':
+          description: Progress for the bank.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BankProgress'}
+              example:
+                bank_id: 1
+                bank_name: Web & Systems Engineering
+                current_rating: 1122
+                current_rating_pm: 166
+                best_score: 130
+                ride_count: 1
+                rides:
+                  - id: 42
+                    bank_id: 1
+                    bank_name: Web & Systems Engineering
+                    status: ended
+                    end_reason: quit
+                    pips: 5
+                    health: 5
+                    score: 130
+                    streak: 1
+                    best_streak: 1
+                    gates: 1
+                    correct_count: 1
+                    accuracy: 1
+                    theta: 0.61
+                    se: 0.83
+                    rating: 1122
+                    rating_pm: 166
+                    started_at: '2026-11-26T19:00:02Z'
+                    ended_at: '2026-11-26T19:01:00Z'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/rides:
+    post:
+      tags: [rides]
+      operationId: startRide
+      summary: Start a ride (any other active ride of this user ends as `abandoned`); returns the first presentation.
+      description: 404 unknown bank; 409 `bank-too-small` when the bank has fewer than 4 items; 422 pips out of 1-10.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StartRideRequest'}
+            example:
+              bank_id: 1
+              pips: 5
+      responses:
+        '201':
+          description: Ride started.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RideStarted'}
+              example:
+                ride:
+                  id: 43
+                  bank_id: 1
+                  bank_name: Web & Systems Engineering
+                  status: active
+                  end_reason: null
+                  pips: 5
+                  health: 5
+                  score: 0
+                  streak: 0
+                  best_streak: 0
+                  gates: 0
+                  correct_count: 0
+                  accuracy: null
+                  theta: 0
+                  se: 1
+                  rating: 1000
+                  rating_pm: 200
+                  started_at: '2026-11-27T09:40:00Z'
+                  ended_at: null
+                presentation:
+                  id: 901
+                  seq: 1
+                  stem: Which HTTP status code means the resource was not found?
+                  options: ['401', '404', '500', '302']
+                  topic: HTTP
+                  difficulty_label: easy
+                  speed_limit_kmh: 110
+                  gate_distance_m: 302
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/rides/{ride_id}:
+    parameters:
+      - $ref: '#/components/parameters/RideId'
+    get:
+      tags: [rides]
+      operationId: getRide
+      summary: Ride results - state, theta trace, per-topic accuracy and answered gates (the open presentation is excluded).
+      responses:
+        '200':
+          description: Ride summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RideSummary'}
+              example:
+                ride:
+                  id: 42
+                  bank_id: 1
+                  bank_name: Web & Systems Engineering
+                  status: ended
+                  end_reason: quit
+                  pips: 5
+                  health: 5
+                  score: 130
+                  streak: 1
+                  best_streak: 1
+                  gates: 1
+                  correct_count: 1
+                  accuracy: 1
+                  theta: 0.61
+                  se: 0.83
+                  rating: 1122
+                  rating_pm: 166
+                  started_at: '2026-11-26T19:00:02Z'
+                  ended_at: '2026-11-26T19:01:00Z'
+                trace:
+                  - n: 1
+                    rating: 1122
+                    lo: 956
+                    hi: 1288
+                    correct: true
+                topics:
+                  - topic: HTTP
+                    n: 1
+                    correct: 1
+                    accuracy: 1
+                gates:
+                  - presentation_id: 901
+                    seq: 1
+                    lane: 1
+                    commit: boost
+                    correct: true
+                    correct_lane: 1
+                    points: 130
+                    early_bonus: 30
+                    explanation: 404 means Not Found.
+                    stem: Which HTTP status code means the resource was not found?
+                    options: ['401', '404', '500', '302']
+                    topic: HTTP
+                    response_ms: 4200
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/rides/{ride_id}/answers:
+    parameters:
+      - $ref: '#/components/parameters/RideId'
+    post:
+      tags: [rides]
+      operationId: answerGate
+      summary: Answer the open presentation; returns outcome, ride state and the next presentation.
+      description: |
+        Idempotent per presentation: re-sending an answered presentation_id returns the stored outcome with
+        `replayed: true` and the ride's current open presentation (no double scoring). 404 when the
+        presentation is not in this ride; 409 `not-open` when it was never answered and can no longer be
+        (ride ended or presentation superseded).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AnswerRequest'}
+            example:
+              presentation_id: 901
+              lane: 1
+              commit: boost
+              response_ms: 4200
+      responses:
+        '200':
+          description: Outcome, updated ride and the next presentation (null once the ride ended).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AnswerResult'}
+              example:
+                replayed: false
+                outcome:
+                  presentation_id: 901
+                  seq: 1
+                  lane: 1
+                  commit: boost
+                  correct: true
+                  correct_lane: 1
+                  points: 130
+                  early_bonus: 30
+                  explanation: 404 means Not Found.
+                ride:
+                  id: 43
+                  bank_id: 1
+                  bank_name: Web & Systems Engineering
+                  status: active
+                  end_reason: null
+                  pips: 5
+                  health: 5
+                  score: 130
+                  streak: 1
+                  best_streak: 1
+                  gates: 1
+                  correct_count: 1
+                  accuracy: 1
+                  theta: 0.61
+                  se: 0.83
+                  rating: 1122
+                  rating_pm: 166
+                  started_at: '2026-11-27T09:40:00Z'
+                  ended_at: null
+                next:
+                  id: 902
+                  seq: 2
+                  stem: Which SQL clause filters groups after aggregation?
+                  options: ['WHERE', 'HAVING', 'ORDER BY', 'LIMIT']
+                  topic: Databases
+                  difficulty_label: medium
+                  speed_limit_kmh: 90
+                  gate_distance_m: 284
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/rides/{ride_id}/quit:
+    parameters:
+      - $ref: '#/components/parameters/RideId'
+    post:
+      tags: [rides]
+      operationId: quitRide
+      summary: End an active ride with end_reason quit; the open presentation is discarded. Idempotent once ended.
+      responses:
+        '200':
+          description: Final ride state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Ride'}
+              examples:
+                ended:
+                  $ref: '#/components/examples/RideEnded'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: gatecrash_session
+      description: Opaque server-side session token; HttpOnly, SameSite=Lax, sliding 12 h expiry (7 days absolute).
+
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, bad query string).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: No valid session, or bad credentials on login.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/unauthorized
+            title: Not signed in
+            status: 401
+            detail: Email or password is incorrect.
+    Forbidden:
+      description: Not allowed (includes the CSRF Origin rejection).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/not-found
+            title: Not found
+            status: 404
+            detail: Thing 9999 does not exist.
+    Conflict:
+      description: State conflict (stale version, duplicate, invalid transition).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: Request is well-formed JSON but fails validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/validation
+            title: Validation failed
+            status: 422
+            detail: One or more fields are invalid.
+            errors:
+              email:
+                - Enter a valid email address.
+    TooManyRequests:
+      description: Too many sign-in attempts.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/rate-limited
+            title: Too many attempts
+            status: 429
+            detail: Try again in 60 seconds.
+
+    PayloadTooLarge:
+      description: Upload body over 1 MB (1,048,576 bytes).
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example:
+            type: https://example.com/problems/payload-too-large
+            title: File too large
+            status: 413
+            detail: Bank files are limited to 1 MB and 2,000 rows.
+    UnsupportedMediaType:
+      description: Body is neither text/csv nor application/json.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example:
+            type: https://example.com/problems/unsupported-media-type
+            title: Unsupported file type
+            status: 415
+            detail: Upload a CSV (text/csv) or JSON (application/json) file.
+    ImportRejected:
+      description: |
+        Commit refused; nothing was written. File-level problems use `detail`; row problems use the
+        `errors` map with keys `rows.<row>.<field>` (first 50), same messages as validate.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+          example:
+            type: https://example.com/problems/import-rejected
+            title: Import rejected
+            status: 422
+            detail: 8 rows need fixes. Imports are all or nothing.
+            errors:
+              rows.14.options:
+                - need exactly 4, found 3
+
+  parameters:
+    BankId:
+      name: bank_id
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/Id'}
+    RideId:
+      name: ride_id
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/Id'}
+    Limit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+    Offset:
+      name: offset
+      in: query
+      schema: {type: integer, minimum: 0, default: 0}
+
+  requestBodies:
+    BankFile:
+      required: true
+      description: |
+        Raw file body, max 1 MB and 2,000 data rows. Content-Type picks the parser.
+        CSV: UTF-8, RFC 4180, header row required (column order free, names case-insensitive):
+        stem, option_a, option_b, option_c, option_d, correct (A-D), topic?, difficulty?, explanation?.
+        `row` numbers count data rows from 1 (header excluded); JSON rows are array index + 1.
+      content:
+        text/csv:
+          schema: {type: string, maxLength: 1048576}
+          example: |
+            stem,option_a,option_b,option_c,option_d,correct,topic,difficulty,explanation
+            What is the pH of pure water at 25 C?,7,0,14,1,A,Acids,easy,Pure water is neutral.
+        application/json:
+          schema: {$ref: '#/components/schemas/BankFileJson'}
+          example:
+            items:
+              - stem: What is the pH of pure water at 25 C?
+                options:
+                  - '7'
+                  - '0'
+                  - '14'
+                  - '1'
+                correct: A
+                topic: Acids
+                difficulty: easy
+                explanation: Pure water is neutral.
+
+  examples:
+    Bank:
+      summary: A seeded bank after a few rides.
+      value:
+        id: 1
+        name: Web & Systems Engineering
+        item_count: 40
+        topics:
+          - topic: HTTP
+            count: 12
+        calibrated_count: 14
+        calibrated_pct: 35
+        response_count: 610
+        ride_count: 4
+        rating: 1240
+        rating_pm: 90
+        best_rating: 1310
+        best_score: 2830
+        last_ride_at: '2026-11-26T19:04:11Z'
+        last_calibrated_at: '2026-11-25T08:00:00Z'
+        created_at: '2026-11-20T10:00:00Z'
+    RideEnded:
+      summary: A ride ended by the player after one gate.
+      value:
+        id: 42
+        bank_id: 1
+        bank_name: Web & Systems Engineering
+        status: ended
+        end_reason: quit
+        pips: 5
+        health: 5
+        score: 130
+        streak: 1
+        best_streak: 1
+        gates: 1
+        correct_count: 1
+        accuracy: 1
+        theta: 0.61
+        se: 0.83
+        rating: 1122
+        rating_pm: 166
+        started_at: '2026-11-26T19:00:02Z'
+        ended_at: '2026-11-26T19:01:00Z'
+
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC3339 UTC.
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: object
+          description: Field path -> human-readable messages (422 only).
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+    User:
+      type: object
+      required: [id, email, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+    NullableTimestamp: {type: [string, 'null'], format: date-time}
+    Lane:
+      type: integer
+      minimum: 0
+      maximum: 3
+      description: 0..3 = A..D in displayed (presented) order.
+    LaneLetter: {type: string, enum: [A, B, C, D]}
+    Commit:
+      type: string
+      enum: [boost, timeout]
+      description: boost = player committed; timeout = gate arrived first, current lane counted.
+    Options:
+      type: array
+      minItems: 4
+      maxItems: 4
+      items: {type: string, minLength: 1, maxLength: 80}
+    Rating:
+      type: integer
+      minimum: 200
+      maximum: 1800
+      description: clamp(round(1000 + 200 * theta), 200, 1800).
+    RatingPm:
+      type: integer
+      minimum: 0
+      description: Plus/minus band, round(200 * SE).
+    DifficultyLabel:
+      type: string
+      enum: [easy, medium, hard]
+      description: easy b < -0.5, hard b > 0.5, else medium.
+    TopicCount:
+      type: object
+      required: [topic, count]
+      properties:
+        topic: {type: string}
+        count: {type: integer}
+    Bank:
+      type: object
+      description: Same shape for lists and detail. Rating fields are null until a ride with >= 1 gate ends.
+      required: [id, name, item_count, topics, calibrated_count, calibrated_pct, response_count, ride_count, rating, rating_pm, best_rating, best_score, last_ride_at, last_calibrated_at, created_at]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        name: {type: string, maxLength: 80}
+        item_count: {type: integer}
+        topics:
+          type: array
+          description: Distinct topics, most items first.
+          items: {$ref: '#/components/schemas/TopicCount'}
+        calibrated_count: {type: integer}
+        calibrated_pct: {type: integer, minimum: 0, maximum: 100}
+        response_count: {type: integer}
+        ride_count:
+          type: integer
+          description: Finished rides with at least one gate.
+        rating:
+          type: [integer, 'null']
+          description: Rating after the latest finished ride.
+        rating_pm: {type: [integer, 'null']}
+        best_rating: {type: [integer, 'null']}
+        best_score: {type: [integer, 'null']}
+        last_ride_at: {$ref: '#/components/schemas/NullableTimestamp'}
+        last_calibrated_at: {$ref: '#/components/schemas/NullableTimestamp'}
+        created_at: {$ref: '#/components/schemas/Timestamp'}
+    BankList:
+      type: object
+      description: Garage summary - all banks (by name) and the most recent ride of any bank.
+      required: [items, last_ride]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Bank'}
+        last_ride:
+          oneOf:
+            - $ref: '#/components/schemas/Ride'
+            - type: 'null'
+    Item:
+      type: object
+      description: Item row for the bank table. Options and the correct answer are never listed.
+      required: [id, seq, topic, stem, difficulty, difficulty_label, prior_difficulty, calibrated, responses, p_correct]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        seq:
+          type: integer
+          description: Import order (row number).
+        topic: {type: [string, 'null']}
+        stem: {type: string}
+        difficulty:
+          type: number
+          description: Current logit b.
+        difficulty_label: {$ref: '#/components/schemas/DifficultyLabel'}
+        prior_difficulty:
+          type: number
+          description: Imported logit b (calibration prior).
+        calibrated:
+          type: boolean
+          description: Last recalibration used >= 20 responses for this item.
+        responses: {type: integer}
+        p_correct: {type: [number, 'null'], minimum: 0, maximum: 1}
+    ItemPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Item'}
+        total: {type: integer}
+        limit: {type: integer}
+        offset: {type: integer}
+    Recalibration:
+      type: object
+      required: [items_moved, largest_shift, mean_abs_shift, calibrated_count, responses_used, iterations, calibrated_at]
+      properties:
+        items_moved:
+          type: integer
+          description: Items whose b changed by more than 0.05.
+        largest_shift: {type: number}
+        mean_abs_shift: {type: number}
+        calibrated_count: {type: integer}
+        responses_used: {type: integer}
+        iterations: {type: integer}
+        calibrated_at: {$ref: '#/components/schemas/Timestamp'}
+    ImportRow:
+      type: object
+      required: [row, stem, options, correct, topic, difficulty, explanation]
+      properties:
+        row: {type: integer, minimum: 1}
+        stem: {type: string, maxLength: 240}
+        options: {$ref: '#/components/schemas/Options'}
+        correct: {$ref: '#/components/schemas/LaneLetter'}
+        topic: {type: [string, 'null'], maxLength: 60}
+        difficulty:
+          type: number
+          minimum: -3
+          maximum: 3
+          description: Normalised logit (easy/medium/hard -> -1/0/1; blank -> 0).
+        explanation: {type: [string, 'null'], maxLength: 400}
+    RowError:
+      type: object
+      required: [row, field, message]
+      properties:
+        row: {type: integer, minimum: 1}
+        field: {type: string, enum: [stem, options, correct, topic, difficulty, explanation, row]}
+        message: {type: string}
+    ImportValidation:
+      type: object
+      required: [format, ok, total_rows, valid_rows, error_rows, topics, preview, errors, errors_more]
+      properties:
+        format: {type: string, enum: [csv, json]}
+        ok:
+          type: boolean
+          description: error_rows = 0 (commit then succeeds unless the name is taken).
+        total_rows: {type: integer}
+        valid_rows: {type: integer}
+        error_rows: {type: integer}
+        topics:
+          type: array
+          items: {$ref: '#/components/schemas/TopicCount'}
+        preview:
+          type: array
+          maxItems: 8
+          items: {$ref: '#/components/schemas/ImportRow'}
+        errors:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/RowError'}
+        errors_more:
+          type: integer
+          description: Row errors beyond the first 50.
+    BankFileJson:
+      type: object
+      required: [items]
+      description: Shape only; limits are checked per row and reported as row errors.
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [stem, options, correct]
+            properties:
+              stem: {type: string}
+              options:
+                type: array
+                items: {type: string}
+              correct: {$ref: '#/components/schemas/LaneLetter'}
+              topic: {type: [string, 'null']}
+              difficulty:
+                description: Logit in [-3, 3] or easy/medium/hard.
+                type: [number, string, 'null']
+              explanation: {type: [string, 'null']}
+    StartRideRequest:
+      type: object
+      required: [bank_id]
+      properties:
+        bank_id: {$ref: '#/components/schemas/Id'}
+        pips: {type: integer, minimum: 1, maximum: 10, default: 5}
+    Presentation:
+      type: object
+      description: One gate row. Never carries the correct lane, the logit b or the explanation.
+      required: [id, seq, stem, options, topic, difficulty_label, speed_limit_kmh, gate_distance_m]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        seq:
+          type: integer
+          minimum: 1
+          description: Question number within the ride.
+        stem: {type: string, maxLength: 240}
+        options: {$ref: '#/components/schemas/Options'}
+        topic: {type: [string, 'null']}
+        difficulty_label: {$ref: '#/components/schemas/DifficultyLabel'}
+        speed_limit_kmh: {type: integer, minimum: 50, maximum: 130, multipleOf: 10}
+        gate_distance_m: {type: integer, minimum: 260, maximum: 520}
+    Ride:
+      type: object
+      description: Ride state; the same shape in every response (live HUD, game over, lists).
+      required: [id, bank_id, bank_name, status, end_reason, pips, health, score, streak, best_streak, gates, correct_count, accuracy, theta, se, rating, rating_pm, started_at, ended_at]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        bank_id: {$ref: '#/components/schemas/Id'}
+        bank_name: {type: string}
+        status: {type: string, enum: [active, ended]}
+        end_reason:
+          type: [string, 'null']
+          enum: [health, quit, abandoned, null]
+          description: null while active; abandoned = superseded by a newer ride.
+        pips: {type: integer, minimum: 1, maximum: 10}
+        health: {type: integer, minimum: 0, maximum: 10}
+        score: {type: integer}
+        streak: {type: integer}
+        best_streak: {type: integer}
+        gates:
+          type: integer
+          description: Answered presentations.
+        correct_count: {type: integer}
+        accuracy: {type: [number, 'null'], minimum: 0, maximum: 1}
+        theta: {type: number}
+        se: {type: number}
+        rating: {$ref: '#/components/schemas/Rating'}
+        rating_pm: {$ref: '#/components/schemas/RatingPm'}
+        started_at: {$ref: '#/components/schemas/Timestamp'}
+        ended_at: {$ref: '#/components/schemas/NullableTimestamp'}
+    RideStarted:
+      type: object
+      required: [ride, presentation]
+      properties:
+        ride: {$ref: '#/components/schemas/Ride'}
+        presentation: {$ref: '#/components/schemas/Presentation'}
+    AnswerRequest:
+      type: object
+      required: [presentation_id, lane, commit, response_ms]
+      properties:
+        presentation_id: {$ref: '#/components/schemas/Id'}
+        lane: {$ref: '#/components/schemas/Lane'}
+        commit: {$ref: '#/components/schemas/Commit'}
+        response_ms:
+          type: integer
+          minimum: 0
+          maximum: 600000
+          description: Game-time ms from question shown to commit/timeout (pauses excluded); server clamps to wall time since served.
+    Outcome:
+      type: object
+      description: Result of one gate. Health, streak, theta, SE and rating after it are in the sibling `ride`.
+      required: [presentation_id, seq, lane, commit, correct, correct_lane, points, early_bonus, explanation]
+      properties:
+        presentation_id: {$ref: '#/components/schemas/Id'}
+        seq: {type: integer}
+        lane: {$ref: '#/components/schemas/Lane'}
+        commit: {$ref: '#/components/schemas/Commit'}
+        correct: {type: boolean}
+        correct_lane: {$ref: '#/components/schemas/Lane'}
+        points:
+          type: integer
+          minimum: 0
+          description: Gate total incl. early bonus and streak multiplier.
+        early_bonus: {type: integer, minimum: 0, maximum: 50}
+        explanation: {type: [string, 'null']}
+    AnswerResult:
+      type: object
+      required: [replayed, outcome, ride, next]
+      properties:
+        replayed:
+          type: boolean
+          description: True when the presentation was already answered; the stored outcome is returned, nothing changes.
+        outcome: {$ref: '#/components/schemas/Outcome'}
+        ride: {$ref: '#/components/schemas/Ride'}
+        next:
+          description: The ride's open presentation (prefetch); null once the ride has ended.
+          oneOf:
+            - $ref: '#/components/schemas/Presentation'
+            - type: 'null'
+    GateResult:
+      description: An answered gate on the results screen (outcome plus question context).
+      allOf:
+        - $ref: '#/components/schemas/Outcome'
+        - type: object
+          required: [stem, options, topic, response_ms]
+          properties:
+            stem: {type: string}
+            options: {$ref: '#/components/schemas/Options'}
+            topic: {type: [string, 'null']}
+            response_ms: {type: integer}
+    ThetaPoint:
+      type: object
+      required: [n, rating, lo, hi, correct]
+      properties:
+        n:
+          type: integer
+          minimum: 1
+          description: Gate number.
+        rating: {$ref: '#/components/schemas/Rating'}
+        lo: {type: integer}
+        hi: {type: integer}
+        correct: {type: boolean}
+    TopicStat:
+      type: object
+      required: [topic, n, correct, accuracy]
+      properties:
+        topic:
+          type: [string, 'null']
+          description: null groups untopiced items ("Other" in the UI).
+        n: {type: integer}
+        correct: {type: integer}
+        accuracy: {type: number}
+    RideSummary:
+      type: object
+      required: [ride, trace, topics, gates]
+      properties:
+        ride: {$ref: '#/components/schemas/Ride'}
+        trace:
+          type: array
+          items: {$ref: '#/components/schemas/ThetaPoint'}
+        topics:
+          type: array
+          items: {$ref: '#/components/schemas/TopicStat'}
+        gates:
+          type: array
+          items: {$ref: '#/components/schemas/GateResult'}
+    BankProgress:
+      type: object
+      required: [bank_id, bank_name, current_rating, current_rating_pm, best_score, ride_count, rides]
+      properties:
+        bank_id: {$ref: '#/components/schemas/Id'}
+        bank_name: {type: string}
+        current_rating: {type: [integer, 'null']}
+        current_rating_pm: {type: [integer, 'null']}
+        best_score: {type: [integer, 'null']}
+        ride_count: {type: integer}
+        rides:
+          type: array
+          maxItems: 500
+          description: Finished rides with >= 1 gate, oldest first (the most recent 500).
+          items: {$ref: '#/components/schemas/Ride'}

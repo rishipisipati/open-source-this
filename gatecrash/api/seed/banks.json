@@ -1,0 +1,1579 @@
+{
+ "banks": [
+  {
+   "name": "Web & Systems Engineering",
+   "items": [
+    {
+     "stem": "Which HTTP status code means the requested resource was not found?",
+     "options": [
+      "401",
+      "500",
+      "404",
+      "302"
+     ],
+     "correct": "C",
+     "topic": "HTTP",
+     "difficulty": -2.3,
+     "explanation": "404 Not Found: the server has nothing at that URL."
+    },
+    {
+     "stem": "Which HTTP method is idempotent and replaces the target resource with the request body?",
+     "options": [
+      "POST",
+      "PATCH",
+      "PUT",
+      "CONNECT"
+     ],
+     "correct": "C",
+     "topic": "HTTP",
+     "difficulty": -0.4,
+     "explanation": "PUT replaces the resource; sending it twice leaves the same state. POST and PATCH need not be idempotent."
+    },
+    {
+     "stem": "What does HTTP status 201 mean?",
+     "options": [
+      "OK",
+      "Created",
+      "Accepted",
+      "No Content"
+     ],
+     "correct": "B",
+     "topic": "HTTP",
+     "difficulty": -1.2,
+     "explanation": "201 Created: the request succeeded and a new resource was made."
+    },
+    {
+     "stem": "Which response header tells a browser how long it may cache a response?",
+     "options": [
+      "Cache-Control",
+      "Content-Type",
+      "Accept",
+      "Host"
+     ],
+     "correct": "A",
+     "topic": "HTTP",
+     "difficulty": -0.8,
+     "explanation": "Cache-Control (e.g. max-age=3600) sets caching rules."
+    },
+    {
+     "stem": "Which status code means the server is temporarily unable to handle the request?",
+     "options": [
+      "502 Bad Gateway",
+      "504 Gateway Timeout",
+      "501 Not Implemented",
+      "503 Service Unavailable"
+     ],
+     "correct": "D",
+     "topic": "HTTP",
+     "difficulty": 0.3,
+     "explanation": "503 signals a temporary overload or maintenance, often with Retry-After."
+    },
+    {
+     "stem": "Which cookie attribute stops JavaScript in the page from reading the cookie?",
+     "options": [
+      "Secure",
+      "SameSite",
+      "Path",
+      "HttpOnly"
+     ],
+     "correct": "D",
+     "topic": "Security",
+     "difficulty": 0.2,
+     "explanation": "HttpOnly cookies are sent with requests but hidden from document.cookie."
+    },
+    {
+     "stem": "Which request header is mandatory on every HTTP/1.1 request?",
+     "options": [
+      "User-Agent",
+      "Accept",
+      "Host",
+      "Connection"
+     ],
+     "correct": "C",
+     "topic": "HTTP",
+     "difficulty": 1.4,
+     "explanation": "HTTP/1.1 requires Host so one server can serve many sites."
+    },
+    {
+     "stem": "Which status code tells a client it sent too many requests and should slow down?",
+     "options": [
+      "403",
+      "429",
+      "409",
+      "418"
+     ],
+     "correct": "B",
+     "topic": "HTTP",
+     "difficulty": 0.0,
+     "explanation": "429 Too Many Requests is the rate-limiting status."
+    },
+    {
+     "stem": "Which SQL keyword removes duplicate rows from a query result?",
+     "options": [
+      "UNIQUE",
+      "DISTINCT",
+      "SINGLE",
+      "ONLY"
+     ],
+     "correct": "B",
+     "topic": "Databases",
+     "difficulty": -1.6,
+     "explanation": "SELECT DISTINCT keeps one copy of each identical row."
+    },
+    {
+     "stem": "Which SQL clause filters groups after aggregation, such as COUNT(*) > 1?",
+     "options": [
+      "WHERE",
+      "ORDER BY",
+      "LIMIT",
+      "HAVING"
+     ],
+     "correct": "D",
+     "topic": "Databases",
+     "difficulty": 0.1,
+     "explanation": "HAVING runs after GROUP BY; WHERE filters rows before grouping."
+    },
+    {
+     "stem": "In ACID transactions, what does the I stand for?",
+     "options": [
+      "Integrity",
+      "Indexing",
+      "Isolation",
+      "Idempotence"
+     ],
+     "correct": "C",
+     "topic": "Databases",
+     "difficulty": -0.3,
+     "explanation": "Atomicity, Consistency, Isolation, Durability."
+    },
+    {
+     "stem": "Which join returns only rows that have a match in both tables?",
+     "options": [
+      "LEFT JOIN",
+      "FULL OUTER JOIN",
+      "CROSS JOIN",
+      "INNER JOIN"
+     ],
+     "correct": "D",
+     "topic": "Databases",
+     "difficulty": -1.0,
+     "explanation": "INNER JOIN keeps matching pairs only; outer joins also keep unmatched rows."
+    },
+    {
+     "stem": "Which isolation level prevents dirty reads but still allows non-repeatable reads?",
+     "options": [
+      "Read uncommitted",
+      "Read committed",
+      "Repeatable read",
+      "Serializable"
+     ],
+     "correct": "B",
+     "topic": "Databases",
+     "difficulty": 1.6,
+     "explanation": "Read committed only shows committed data, but a re-read may see newer commits."
+    },
+    {
+     "stem": "A B-tree index helps most with which kind of query?",
+     "options": [
+      "Reading every row of the table",
+      "Inserting many rows at once",
+      "Range filters like price BETWEEN 10 AND 20",
+      "Counting all rows with no filter"
+     ],
+     "correct": "C",
+     "topic": "Databases",
+     "difficulty": 0.9,
+     "explanation": "B-trees keep keys sorted, so ranges and equality lookups are fast."
+    },
+    {
+     "stem": "What does a foreign key constraint enforce?",
+     "options": [
+      "Values must be unique",
+      "Values must exist in the referenced table",
+      "Values cannot be NULL",
+      "Values must be numbers"
+     ],
+     "correct": "B",
+     "topic": "Databases",
+     "difficulty": -0.6,
+     "explanation": "A foreign key guarantees referential integrity between tables."
+    },
+    {
+     "stem": "In PostgreSQL, what does EXPLAIN ANALYZE do?",
+     "options": [
+      "Shows the planned steps without running the query",
+      "Runs the query and shows the real plan with timings",
+      "Rebuilds table statistics",
+      "Rewrites the query to run faster"
+     ],
+     "correct": "B",
+     "topic": "Databases",
+     "difficulty": 1.1,
+     "explanation": "ANALYZE actually executes the statement and reports actual rows and times."
+    },
+    {
+     "stem": "Which TCP port does HTTPS use by default?",
+     "options": [
+      "80",
+      "443",
+      "22",
+      "8080"
+     ],
+     "correct": "B",
+     "topic": "Networking",
+     "difficulty": -2.0,
+     "explanation": "HTTPS defaults to port 443; plain HTTP uses 80."
+    },
+    {
+     "stem": "What is the main job of DNS?",
+     "options": [
+      "Encrypting web traffic",
+      "Assigning IP addresses to devices",
+      "Compressing web pages",
+      "Translating names into IP addresses"
+     ],
+     "correct": "D",
+     "topic": "Networking",
+     "difficulty": -1.8,
+     "explanation": "DNS resolves names like example.org to addresses."
+    },
+    {
+     "stem": "Which transport protocol carries most classic DNS queries?",
+     "options": [
+      "UDP",
+      "TCP",
+      "ICMP",
+      "SCTP"
+     ],
+     "correct": "A",
+     "topic": "Networking",
+     "difficulty": 1.2,
+     "explanation": "Ordinary DNS lookups use UDP port 53; TCP is used for large responses and zone transfers."
+    },
+    {
+     "stem": "How many bits long is an IPv6 address?",
+     "options": [
+      "32",
+      "64",
+      "256",
+      "128"
+     ],
+     "correct": "D",
+     "topic": "Networking",
+     "difficulty": 0.4,
+     "explanation": "IPv6 addresses are 128 bits; IPv4 addresses are 32 bits."
+    },
+    {
+     "stem": "Which protocol hands out IP addresses to devices automatically?",
+     "options": [
+      "ARP",
+      "NAT",
+      "BGP",
+      "DHCP"
+     ],
+     "correct": "D",
+     "topic": "Networking",
+     "difficulty": -0.7,
+     "explanation": "DHCP leases addresses, gateways and DNS settings to clients."
+    },
+    {
+     "stem": "Which flag does the first packet of a TCP three-way handshake carry?",
+     "options": [
+      "ACK",
+      "FIN",
+      "RST",
+      "SYN"
+     ],
+     "correct": "D",
+     "topic": "Networking",
+     "difficulty": 0.6,
+     "explanation": "SYN, then SYN-ACK, then ACK."
+    },
+    {
+     "stem": "Which HTTP version runs over QUIC instead of TCP?",
+     "options": [
+      "HTTP/1.0",
+      "HTTP/1.1",
+      "HTTP/2",
+      "HTTP/3"
+     ],
+     "correct": "D",
+     "topic": "Networking",
+     "difficulty": 1.0,
+     "explanation": "HTTP/3 uses QUIC, which runs over UDP."
+    },
+    {
+     "stem": "How many addresses are in an IPv4 /24 block?",
+     "options": [
+      "128",
+      "256",
+      "512",
+      "1024"
+     ],
+     "correct": "B",
+     "topic": "Networking",
+     "difficulty": 0.7,
+     "explanation": "A /24 leaves 8 host bits: 2^8 = 256 addresses."
+    },
+    {
+     "stem": "What does TLS mainly provide for a web connection?",
+     "options": [
+      "Faster page loads",
+      "Image compression",
+      "Encryption and server authentication",
+      "Load balancing"
+     ],
+     "correct": "C",
+     "topic": "Security",
+     "difficulty": -1.3,
+     "explanation": "TLS encrypts traffic and proves the server's identity with a certificate."
+    },
+    {
+     "stem": "Which attack injects malicious script into pages that other users view?",
+     "options": [
+      "SQL injection",
+      "Cross-site request forgery",
+      "Cross-site scripting (XSS)",
+      "Clickjacking"
+     ],
+     "correct": "C",
+     "topic": "Security",
+     "difficulty": -0.5,
+     "explanation": "XSS runs attacker script in the victim's browser on a trusted site."
+    },
+    {
+     "stem": "What is the most reliable defence against SQL injection?",
+     "options": [
+      "Escaping quotes by hand",
+      "Hiding error messages",
+      "Parameterized queries",
+      "Using POST instead of GET"
+     ],
+     "correct": "C",
+     "topic": "Security",
+     "difficulty": -0.2,
+     "explanation": "Parameters keep data separate from SQL code, so input is never executed."
+    },
+    {
+     "stem": "Why store passwords with a slow hash such as Argon2 or bcrypt?",
+     "options": [
+      "It lets you decrypt them later",
+      "It saves disk space",
+      "It makes logins faster",
+      "It makes brute-force guessing expensive"
+     ],
+     "correct": "D",
+     "topic": "Security",
+     "difficulty": 0.5,
+     "explanation": "Deliberately slow, salted hashes limit how fast stolen hashes can be cracked."
+    },
+    {
+     "stem": "Which attack does a Content-Security-Policy header mainly mitigate?",
+     "options": [
+      "Distributed denial of service",
+      "Phishing emails",
+      "Weak passwords",
+      "Cross-site scripting"
+     ],
+     "correct": "D",
+     "topic": "Security",
+     "difficulty": 1.3,
+     "explanation": "CSP limits where scripts may load from, blunting injected scripts."
+    },
+    {
+     "stem": "What does the SameSite=Lax cookie attribute mainly help prevent?",
+     "options": [
+      "Cross-site scripting",
+      "SQL injection",
+      "Timing attacks",
+      "Cross-site request forgery"
+     ],
+     "correct": "D",
+     "topic": "Security",
+     "difficulty": 1.7,
+     "explanation": "Lax cookies are not sent on cross-site subrequests or form POSTs."
+    },
+    {
+     "stem": "In public-key cryptography, which key creates a digital signature?",
+     "options": [
+      "The sender's private key",
+      "The sender's public key",
+      "The receiver's public key",
+      "A shared session key"
+     ],
+     "correct": "A",
+     "topic": "Security",
+     "difficulty": 1.5,
+     "explanation": "Sign with your private key; anyone can verify with your public key."
+    },
+    {
+     "stem": "What is a salt in password hashing?",
+     "options": [
+      "Random data added to each password before hashing",
+      "A secret key shared by all users",
+      "A backup password",
+      "The final hash value"
+     ],
+     "correct": "A",
+     "topic": "Security",
+     "difficulty": 0.8,
+     "explanation": "Unique salts make identical passwords hash differently and defeat precomputed tables."
+    },
+    {
+     "stem": "What permissions does chmod 644 give the file's owner?",
+     "options": [
+      "Read only",
+      "Read, write and execute",
+      "Read and write",
+      "No access"
+     ],
+     "correct": "C",
+     "topic": "Systems",
+     "difficulty": 0.9,
+     "explanation": "6 = read (4) + write (2) for the owner; 4 = read for group and others."
+    },
+    {
+     "stem": "Which signal does the kill command send when none is given?",
+     "options": [
+      "SIGKILL",
+      "SIGHUP",
+      "SIGTERM",
+      "SIGINT"
+     ],
+     "correct": "C",
+     "topic": "Systems",
+     "difficulty": 1.9,
+     "explanation": "kill defaults to SIGTERM (15), which a process can catch to shut down cleanly."
+    },
+    {
+     "stem": "Which consensus algorithm is built around leaders, terms and log replication?",
+     "options": [
+      "Dijkstra's algorithm",
+      "Bloom filter",
+      "Huffman coding",
+      "Raft"
+     ],
+     "correct": "D",
+     "topic": "Systems",
+     "difficulty": 2.5,
+     "explanation": "Raft elects a leader per term and replicates its log to followers."
+    },
+    {
+     "stem": "Which data structure offers average O(1) lookup by key?",
+     "options": [
+      "Hash table",
+      "Linked list",
+      "Sorted array",
+      "Binary heap"
+     ],
+     "correct": "A",
+     "topic": "Systems",
+     "difficulty": -0.9,
+     "explanation": "Hashing jumps straight to a bucket; collisions are rare on average."
+    },
+    {
+     "stem": "What must be true of the input for binary search to work?",
+     "options": [
+      "It has unique values",
+      "It is sorted",
+      "Its length is a power of two",
+      "It contains only numbers"
+     ],
+     "correct": "B",
+     "topic": "Systems",
+     "difficulty": -0.4,
+     "explanation": "Binary search halves a sorted range at every step."
+    },
+    {
+     "stem": "How does merge sort's running time grow with input size n?",
+     "options": [
+      "O(n)",
+      "O(n log n)",
+      "O(n^2)",
+      "O(log n)"
+     ],
+     "correct": "B",
+     "topic": "Systems",
+     "difficulty": 0.6,
+     "explanation": "It splits log n times and merges n items at each level."
+    },
+    {
+     "stem": "What does a load balancer do?",
+     "options": [
+      "Caches database rows",
+      "Encrypts disks",
+      "Compiles code",
+      "Spreads requests across several servers"
+     ],
+     "correct": "D",
+     "topic": "Systems",
+     "difficulty": -1.5,
+     "explanation": "Balancers share traffic and route around unhealthy servers."
+    },
+    {
+     "stem": "Under the CAP theorem, a network partition forces a choice between which two properties?",
+     "options": [
+      "Latency and throughput",
+      "Consistency and availability",
+      "Durability and isolation",
+      "Speed and cost"
+     ],
+     "correct": "B",
+     "topic": "Systems",
+     "difficulty": 2.2,
+     "explanation": "During a partition a system can stay consistent or available, not both."
+    }
+   ]
+  },
+  {
+   "name": "World Geography",
+   "items": [
+    {
+     "stem": "What is the capital of Australia?",
+     "options": [
+      "Sydney",
+      "Canberra",
+      "Melbourne",
+      "Perth"
+     ],
+     "correct": "B",
+     "topic": "Capitals",
+     "difficulty": -0.6,
+     "explanation": "Canberra was purpose-built as a compromise between Sydney and Melbourne."
+    },
+    {
+     "stem": "What is the capital of Canada?",
+     "options": [
+      "Toronto",
+      "Ottawa",
+      "Vancouver",
+      "Montreal"
+     ],
+     "correct": "B",
+     "topic": "Capitals",
+     "difficulty": -0.9,
+     "explanation": "Ottawa, in Ontario, has been the capital since 1857."
+    },
+    {
+     "stem": "What is the capital of Japan?",
+     "options": [
+      "Kyoto",
+      "Osaka",
+      "Hiroshima",
+      "Tokyo"
+     ],
+     "correct": "D",
+     "topic": "Capitals",
+     "difficulty": -2.4,
+     "explanation": "Tokyo has been the capital since 1868; Kyoto was the earlier imperial capital."
+    },
+    {
+     "stem": "What is the capital of Brazil?",
+     "options": [
+      "Rio de Janeiro",
+      "São Paulo",
+      "Salvador",
+      "Brasília"
+     ],
+     "correct": "D",
+     "topic": "Capitals",
+     "difficulty": 0.1,
+     "explanation": "Brasília replaced Rio de Janeiro as capital in 1960."
+    },
+    {
+     "stem": "What is the capital of Turkey?",
+     "options": [
+      "Istanbul",
+      "Izmir",
+      "Ankara",
+      "Bursa"
+     ],
+     "correct": "C",
+     "topic": "Capitals",
+     "difficulty": 0.2,
+     "explanation": "Ankara became the capital in 1923; Istanbul is the largest city."
+    },
+    {
+     "stem": "What is the capital of Kazakhstan?",
+     "options": [
+      "Almaty",
+      "Astana",
+      "Tashkent",
+      "Bishkek"
+     ],
+     "correct": "B",
+     "topic": "Capitals",
+     "difficulty": 1.6,
+     "explanation": "The capital moved from Almaty to Astana in 1997."
+    },
+    {
+     "stem": "What is the capital of New Zealand?",
+     "options": [
+      "Auckland",
+      "Wellington",
+      "Christchurch",
+      "Hamilton"
+     ],
+     "correct": "B",
+     "topic": "Capitals",
+     "difficulty": 0.4,
+     "explanation": "Wellington, at the south of the North Island, is the capital; Auckland is larger."
+    },
+    {
+     "stem": "What is the capital of Morocco?",
+     "options": [
+      "Rabat",
+      "Casablanca",
+      "Marrakesh",
+      "Fes"
+     ],
+     "correct": "A",
+     "topic": "Capitals",
+     "difficulty": 1.2,
+     "explanation": "Rabat is the capital; Casablanca is the biggest city."
+    },
+    {
+     "stem": "What is the capital of Nigeria?",
+     "options": [
+      "Lagos",
+      "Kano",
+      "Ibadan",
+      "Abuja"
+     ],
+     "correct": "D",
+     "topic": "Capitals",
+     "difficulty": 1.0,
+     "explanation": "Abuja replaced Lagos as the capital in 1991."
+    },
+    {
+     "stem": "Which river flows through Cairo?",
+     "options": [
+      "Tigris",
+      "Congo",
+      "Niger",
+      "Nile"
+     ],
+     "correct": "D",
+     "topic": "Rivers & Lakes",
+     "difficulty": -1.9,
+     "explanation": "Cairo sits on the Nile just south of its delta."
+    },
+    {
+     "stem": "Which is the longest river in South America?",
+     "options": [
+      "Paraná",
+      "Orinoco",
+      "Amazon",
+      "Magdalena"
+     ],
+     "correct": "C",
+     "topic": "Rivers & Lakes",
+     "difficulty": -1.4,
+     "explanation": "The Amazon is also the largest river on Earth by discharge."
+    },
+    {
+     "stem": "Which river flows through Baghdad?",
+     "options": [
+      "Euphrates",
+      "Jordan",
+      "Indus",
+      "Tigris"
+     ],
+     "correct": "D",
+     "topic": "Rivers & Lakes",
+     "difficulty": 1.5,
+     "explanation": "Baghdad straddles the Tigris; the Euphrates runs further west."
+    },
+    {
+     "stem": "Which is the deepest lake in the world?",
+     "options": [
+      "Lake Superior",
+      "Lake Tanganyika",
+      "Caspian Sea",
+      "Lake Baikal"
+     ],
+     "correct": "D",
+     "topic": "Rivers & Lakes",
+     "difficulty": 0.7,
+     "explanation": "Lake Baikal in Siberia is about 1,640 m deep."
+    },
+    {
+     "stem": "The Danube does NOT flow through which of these capitals?",
+     "options": [
+      "Prague",
+      "Vienna",
+      "Budapest",
+      "Belgrade"
+     ],
+     "correct": "A",
+     "topic": "Rivers & Lakes",
+     "difficulty": 1.4,
+     "explanation": "Prague lies on the Vltava; the Danube passes Vienna, Bratislava, Budapest and Belgrade."
+    },
+    {
+     "stem": "Which is the largest lake in Africa by surface area?",
+     "options": [
+      "Lake Chad",
+      "Lake Malawi",
+      "Lake Victoria",
+      "Lake Turkana"
+     ],
+     "correct": "C",
+     "topic": "Rivers & Lakes",
+     "difficulty": 0.3,
+     "explanation": "Lake Victoria is shared by Uganda, Kenya and Tanzania."
+    },
+    {
+     "stem": "The Mississippi River reaches the sea in which US state?",
+     "options": [
+      "Texas",
+      "Louisiana",
+      "Florida",
+      "Mississippi"
+     ],
+     "correct": "B",
+     "topic": "Rivers & Lakes",
+     "difficulty": 0.5,
+     "explanation": "Its delta lies in Louisiana, south of New Orleans."
+    },
+    {
+     "stem": "Which river forms much of the border between the United States and Mexico?",
+     "options": [
+      "Colorado River",
+      "Columbia River",
+      "Rio Grande",
+      "Missouri River"
+     ],
+     "correct": "C",
+     "topic": "Rivers & Lakes",
+     "difficulty": -0.2,
+     "explanation": "The Rio Grande marks the Texas-Mexico border."
+    },
+    {
+     "stem": "Which mountain is the highest above sea level?",
+     "options": [
+      "K2",
+      "Mount Everest",
+      "Kangchenjunga",
+      "Lhotse"
+     ],
+     "correct": "B",
+     "topic": "Mountains & Deserts",
+     "difficulty": -2.2,
+     "explanation": "Everest reaches about 8,849 m on the Nepal-China border."
+    },
+    {
+     "stem": "Which is the largest hot desert in the world?",
+     "options": [
+      "Gobi",
+      "Kalahari",
+      "Arabian Desert",
+      "Sahara"
+     ],
+     "correct": "D",
+     "topic": "Mountains & Deserts",
+     "difficulty": -1.3,
+     "explanation": "The Sahara covers much of North Africa; only the polar deserts are larger."
+    },
+    {
+     "stem": "Which is the highest mountain in Africa?",
+     "options": [
+      "Mount Kenya",
+      "Kilimanjaro",
+      "Mount Stanley",
+      "Ras Dashen"
+     ],
+     "correct": "B",
+     "topic": "Mountains & Deserts",
+     "difficulty": -0.5,
+     "explanation": "Kilimanjaro in Tanzania rises to about 5,895 m."
+    },
+    {
+     "stem": "The Andes run along which side of South America?",
+     "options": [
+      "The western side",
+      "The eastern side",
+      "The northern coast",
+      "Through the centre"
+     ],
+     "correct": "A",
+     "topic": "Mountains & Deserts",
+     "difficulty": -0.8,
+     "explanation": "The Andes follow the Pacific coast from Venezuela to Patagonia."
+    },
+    {
+     "stem": "In which country is most of the Atacama Desert?",
+     "options": [
+      "Peru",
+      "Argentina",
+      "Chile",
+      "Mexico"
+     ],
+     "correct": "C",
+     "topic": "Mountains & Deserts",
+     "difficulty": 0.6,
+     "explanation": "The Atacama in northern Chile is one of the driest places on Earth."
+    },
+    {
+     "stem": "Which mountain range is the traditional boundary between Europe and Asia in Russia?",
+     "options": [
+      "Carpathians",
+      "Ural Mountains",
+      "Alps",
+      "Altai Mountains"
+     ],
+     "correct": "B",
+     "topic": "Mountains & Deserts",
+     "difficulty": 0.0,
+     "explanation": "The Urals run north to south across western Russia."
+    },
+    {
+     "stem": "Which is the highest mountain in North America?",
+     "options": [
+      "Denali",
+      "Mount Logan",
+      "Mount Whitney",
+      "Pico de Orizaba"
+     ],
+     "correct": "A",
+     "topic": "Mountains & Deserts",
+     "difficulty": 0.8,
+     "explanation": "Denali in Alaska rises to about 6,190 m."
+    },
+    {
+     "stem": "Aconcagua, the highest peak in the Americas, is in which country?",
+     "options": [
+      "Chile",
+      "Argentina",
+      "Peru",
+      "Bolivia"
+     ],
+     "correct": "B",
+     "topic": "Mountains & Deserts",
+     "difficulty": 1.3,
+     "explanation": "Aconcagua (about 6,961 m) is in Mendoza Province, Argentina."
+    },
+    {
+     "stem": "Which country has the largest population?",
+     "options": [
+      "India",
+      "China",
+      "United States",
+      "Indonesia"
+     ],
+     "correct": "A",
+     "topic": "Countries & Borders",
+     "difficulty": -0.3,
+     "explanation": "UN estimates show India passing China in 2023."
+    },
+    {
+     "stem": "Which is the largest country by area?",
+     "options": [
+      "Canada",
+      "China",
+      "United States",
+      "Russia"
+     ],
+     "correct": "D",
+     "topic": "Countries & Borders",
+     "difficulty": -2.0,
+     "explanation": "Russia covers about 17 million km², roughly 11% of Earth's land."
+    },
+    {
+     "stem": "How many countries share a land border with Germany?",
+     "options": [
+      "7",
+      "9",
+      "8",
+      "10"
+     ],
+     "correct": "B",
+     "topic": "Countries & Borders",
+     "difficulty": 2.1,
+     "explanation": "Denmark, Poland, Czechia, Austria, Switzerland, France, Luxembourg, Belgium and the Netherlands."
+    },
+    {
+     "stem": "Which country is completely surrounded by South Africa?",
+     "options": [
+      "Eswatini",
+      "Botswana",
+      "Namibia",
+      "Lesotho"
+     ],
+     "correct": "D",
+     "topic": "Countries & Borders",
+     "difficulty": 1.1,
+     "explanation": "Lesotho is an enclave; Eswatini also borders Mozambique."
+    },
+    {
+     "stem": "Which two countries share the longest international land border?",
+     "options": [
+      "Russia and China",
+      "Argentina and Chile",
+      "Kazakhstan and Russia",
+      "Canada and the United States"
+     ],
+     "correct": "D",
+     "topic": "Countries & Borders",
+     "difficulty": 0.9,
+     "explanation": "Including Alaska it runs about 8,890 km."
+    },
+    {
+     "stem": "Which is the smallest country in the world by area?",
+     "options": [
+      "Monaco",
+      "Vatican City",
+      "San Marino",
+      "Liechtenstein"
+     ],
+     "correct": "B",
+     "topic": "Countries & Borders",
+     "difficulty": -1.2,
+     "explanation": "Vatican City covers about 0.44 km² inside Rome."
+    },
+    {
+     "stem": "Counting overseas territories, which country spans the most time zones?",
+     "options": [
+      "France",
+      "Russia",
+      "United States",
+      "China"
+     ],
+     "correct": "A",
+     "topic": "Countries & Borders",
+     "difficulty": 2.4,
+     "explanation": "With its overseas territories France uses 12 time zones (13 counting Antarctica)."
+    },
+    {
+     "stem": "Which is the largest landlocked country?",
+     "options": [
+      "Kazakhstan",
+      "Mongolia",
+      "Chad",
+      "Bolivia"
+     ],
+     "correct": "A",
+     "topic": "Countries & Borders",
+     "difficulty": 1.7,
+     "explanation": "Kazakhstan covers about 2.7 million km² with no ocean coast."
+    },
+    {
+     "stem": "Which is the largest ocean?",
+     "options": [
+      "Atlantic Ocean",
+      "Indian Ocean",
+      "Pacific Ocean",
+      "Arctic Ocean"
+     ],
+     "correct": "C",
+     "topic": "Oceans & Islands",
+     "difficulty": -2.5,
+     "explanation": "The Pacific covers about a third of Earth's surface."
+    },
+    {
+     "stem": "Not counting continents, which is the largest island?",
+     "options": [
+      "New Guinea",
+      "Borneo",
+      "Madagascar",
+      "Greenland"
+     ],
+     "correct": "D",
+     "topic": "Oceans & Islands",
+     "difficulty": -0.4,
+     "explanation": "Greenland covers about 2.1 million km²."
+    },
+    {
+     "stem": "In which ocean is the Mariana Trench?",
+     "options": [
+      "Atlantic Ocean",
+      "Indian Ocean",
+      "Pacific Ocean",
+      "Arctic Ocean"
+     ],
+     "correct": "C",
+     "topic": "Oceans & Islands",
+     "difficulty": -0.1,
+     "explanation": "It lies east of the Mariana Islands and is the deepest known trench."
+    },
+    {
+     "stem": "Madagascar lies in which ocean?",
+     "options": [
+      "Atlantic Ocean",
+      "Pacific Ocean",
+      "Southern Ocean",
+      "Indian Ocean"
+     ],
+     "correct": "D",
+     "topic": "Oceans & Islands",
+     "difficulty": -0.7,
+     "explanation": "It sits off the south-east coast of Africa."
+    },
+    {
+     "stem": "Which strait separates Spain from Morocco?",
+     "options": [
+      "Bosphorus",
+      "Strait of Gibraltar",
+      "Strait of Hormuz",
+      "Strait of Malacca"
+     ],
+     "correct": "B",
+     "topic": "Oceans & Islands",
+     "difficulty": -1.0,
+     "explanation": "At its narrowest the Strait of Gibraltar is about 14 km wide."
+    },
+    {
+     "stem": "Iceland sits on which tectonic feature?",
+     "options": [
+      "The Ring of Fire",
+      "The Mid-Atlantic Ridge",
+      "The East African Rift",
+      "The Himalayan front"
+     ],
+     "correct": "B",
+     "topic": "Oceans & Islands",
+     "difficulty": 1.8,
+     "explanation": "Iceland straddles the spreading boundary of the North American and Eurasian plates."
+    },
+    {
+     "stem": "The Strait of Malacca separates the Malay Peninsula from which island?",
+     "options": [
+      "Java",
+      "Borneo",
+      "Sulawesi",
+      "Sumatra"
+     ],
+     "correct": "D",
+     "topic": "Oceans & Islands",
+     "difficulty": 2.3,
+     "explanation": "Sumatra lies across the strait to the south-west."
+    }
+   ]
+  },
+  {
+   "name": "Everyday Science",
+   "items": [
+    {
+     "stem": "At sea level, at what temperature does pure water boil?",
+     "options": [
+      "90 °C",
+      "80 °C",
+      "120 °C",
+      "100 °C"
+     ],
+     "correct": "D",
+     "topic": "Physics",
+     "difficulty": -2.4,
+     "explanation": "At standard pressure water boils at 100 °C; at altitude it boils lower."
+    },
+    {
+     "stem": "What is the chemical formula of table salt?",
+     "options": [
+      "KCl",
+      "NaHCO3",
+      "NaCl",
+      "CaCO3"
+     ],
+     "correct": "C",
+     "topic": "Chemistry",
+     "difficulty": -1.0,
+     "explanation": "Sodium chloride: one sodium ion per chloride ion."
+    },
+    {
+     "stem": "Which gas do plants take in for photosynthesis?",
+     "options": [
+      "Oxygen",
+      "Carbon dioxide",
+      "Nitrogen",
+      "Hydrogen"
+     ],
+     "correct": "B",
+     "topic": "Biology",
+     "difficulty": -1.9,
+     "explanation": "Plants turn CO2 and water into sugar using light, releasing oxygen."
+    },
+    {
+     "stem": "Which planet is closest to the Sun?",
+     "options": [
+      "Mercury",
+      "Venus",
+      "Mars",
+      "Earth"
+     ],
+     "correct": "A",
+     "topic": "Earth & Space",
+     "difficulty": -1.5,
+     "explanation": "Mercury orbits the Sun in about 88 days."
+    },
+    {
+     "stem": "What is the pH of pure water at 25 °C?",
+     "options": [
+      "0",
+      "14",
+      "7",
+      "1"
+     ],
+     "correct": "C",
+     "topic": "Chemistry",
+     "difficulty": -0.8,
+     "explanation": "Pure water is neutral: pH 7."
+    },
+    {
+     "stem": "Which organ pumps blood around the body?",
+     "options": [
+      "Lungs",
+      "Liver",
+      "Kidneys",
+      "Heart"
+     ],
+     "correct": "D",
+     "topic": "Human Body",
+     "difficulty": -2.5,
+     "explanation": "The heart's four chambers pump blood through two circuits."
+    },
+    {
+     "stem": "What is the largest organ of the human body?",
+     "options": [
+      "Liver",
+      "Brain",
+      "Skin",
+      "Lungs"
+     ],
+     "correct": "C",
+     "topic": "Human Body",
+     "difficulty": -0.3,
+     "explanation": "Skin covers about 2 m² in an adult."
+    },
+    {
+     "stem": "Which vitamin does the skin make when exposed to sunlight?",
+     "options": [
+      "Vitamin C",
+      "Vitamin A",
+      "Vitamin K",
+      "Vitamin D"
+     ],
+     "correct": "D",
+     "topic": "Human Body",
+     "difficulty": -0.6,
+     "explanation": "UVB light lets skin produce vitamin D."
+    },
+    {
+     "stem": "How many bones does a typical adult human skeleton have?",
+     "options": [
+      "206",
+      "186",
+      "226",
+      "256"
+     ],
+     "correct": "A",
+     "topic": "Human Body",
+     "difficulty": 0.4,
+     "explanation": "Babies have about 300; many fuse as they grow, leaving 206."
+    },
+    {
+     "stem": "Which molecule carries oxygen inside red blood cells?",
+     "options": [
+      "Haemoglobin",
+      "Insulin",
+      "Keratin",
+      "Collagen"
+     ],
+     "correct": "A",
+     "topic": "Human Body",
+     "difficulty": 0.2,
+     "explanation": "Haemoglobin binds oxygen in the lungs and releases it in tissues."
+    },
+    {
+     "stem": "Roughly how fast does light travel in a vacuum?",
+     "options": [
+      "30,000 km/s",
+      "300,000 km/s",
+      "3,000 km/s",
+      "3,000,000 km/s"
+     ],
+     "correct": "B",
+     "topic": "Physics",
+     "difficulty": 0.5,
+     "explanation": "About 299,792 km per second."
+    },
+    {
+     "stem": "What is the SI unit of force?",
+     "options": [
+      "Joule",
+      "Watt",
+      "Newton",
+      "Pascal"
+     ],
+     "correct": "C",
+     "topic": "Physics",
+     "difficulty": -0.4,
+     "explanation": "One newton accelerates 1 kg at 1 m/s²."
+    },
+    {
+     "stem": "Why does a spoon in a glass of water look bent?",
+     "options": [
+      "Reflection",
+      "Diffraction",
+      "Polarisation",
+      "Refraction"
+     ],
+     "correct": "D",
+     "topic": "Physics",
+     "difficulty": 0.3,
+     "explanation": "Light changes speed and direction as it passes from water into air."
+    },
+    {
+     "stem": "Through which of these does sound travel fastest?",
+     "options": [
+      "Steel",
+      "Water",
+      "Air",
+      "A vacuum"
+     ],
+     "correct": "A",
+     "topic": "Physics",
+     "difficulty": 0.6,
+     "explanation": "Sound moves fastest through stiff solids and cannot cross a vacuum."
+    },
+    {
+     "stem": "How does an astronaut's mass on the Moon compare with their mass on Earth?",
+     "options": [
+      "It is the same",
+      "It is about a sixth",
+      "It is double",
+      "It is zero"
+     ],
+     "correct": "A",
+     "topic": "Physics",
+     "difficulty": 0.9,
+     "explanation": "Mass stays the same; weight drops to about a sixth in the Moon's gravity."
+    },
+    {
+     "stem": "Which colour of visible light has the longest wavelength?",
+     "options": [
+      "Blue",
+      "Green",
+      "Red",
+      "Violet"
+     ],
+     "correct": "C",
+     "topic": "Physics",
+     "difficulty": 0.7,
+     "explanation": "Red is about 700 nm; violet about 400 nm."
+    },
+    {
+     "stem": "In which unit is electric current measured?",
+     "options": [
+      "Volts",
+      "Ohms",
+      "Watts",
+      "Amperes"
+     ],
+     "correct": "D",
+     "topic": "Physics",
+     "difficulty": -0.9,
+     "explanation": "Current is in amperes; volts measure potential difference."
+    },
+    {
+     "stem": "A sealed rigid container of gas is heated. What happens to the pressure?",
+     "options": [
+      "It falls",
+      "It stays the same",
+      "It drops to zero",
+      "It rises"
+     ],
+     "correct": "D",
+     "topic": "Physics",
+     "difficulty": 1.0,
+     "explanation": "At fixed volume, pressure is proportional to absolute temperature."
+    },
+    {
+     "stem": "Which gas makes up most of Earth's atmosphere?",
+     "options": [
+      "Nitrogen",
+      "Oxygen",
+      "Argon",
+      "Carbon dioxide"
+     ],
+     "correct": "A",
+     "topic": "Chemistry",
+     "difficulty": 0.0,
+     "explanation": "Air is about 78% nitrogen and 21% oxygen."
+    },
+    {
+     "stem": "What is the chemical symbol for gold?",
+     "options": [
+      "Ag",
+      "Go",
+      "Au",
+      "Gd"
+     ],
+     "correct": "C",
+     "topic": "Chemistry",
+     "difficulty": -0.2,
+     "explanation": "From the Latin aurum; Ag is silver."
+    },
+    {
+     "stem": "Which gas fizzes out when baking soda is mixed with vinegar?",
+     "options": [
+      "Carbon dioxide",
+      "Oxygen",
+      "Hydrogen",
+      "Chlorine"
+     ],
+     "correct": "A",
+     "topic": "Chemistry",
+     "difficulty": 0.8,
+     "explanation": "The acid reacts with sodium bicarbonate to release CO2."
+    },
+    {
+     "stem": "An element's atomic number counts which particles?",
+     "options": [
+      "Neutrons",
+      "Protons",
+      "Electrons and neutrons",
+      "All particles in the nucleus"
+     ],
+     "correct": "B",
+     "topic": "Chemistry",
+     "difficulty": 1.1,
+     "explanation": "The number of protons defines the element."
+    },
+    {
+     "stem": "Rust is mainly which compound?",
+     "options": [
+      "Iron oxide",
+      "Iron sulfate",
+      "Copper oxide",
+      "Iron chloride"
+     ],
+     "correct": "A",
+     "topic": "Chemistry",
+     "difficulty": 0.1,
+     "explanation": "Iron reacts with oxygen and water to form hydrated iron oxides."
+    },
+    {
+     "stem": "Which element is most abundant in Earth's crust by mass?",
+     "options": [
+      "Silicon",
+      "Oxygen",
+      "Iron",
+      "Aluminium"
+     ],
+     "correct": "B",
+     "topic": "Earth & Space",
+     "difficulty": 2.4,
+     "explanation": "Oxygen is about 46% of the crust, bound in silicate minerals."
+    },
+    {
+     "stem": "What is absolute zero on the Celsius scale?",
+     "options": [
+      "-100 °C",
+      "-459.67 °C",
+      "0 °C",
+      "-273.15 °C"
+     ],
+     "correct": "D",
+     "topic": "Physics",
+     "difficulty": 2.2,
+     "explanation": "0 kelvin is -273.15 °C; -459.67 is the value in Fahrenheit."
+    },
+    {
+     "stem": "The pH of lemon juice is closest to which value?",
+     "options": [
+      "7",
+      "10",
+      "13",
+      "2"
+     ],
+     "correct": "D",
+     "topic": "Chemistry",
+     "difficulty": 1.3,
+     "explanation": "Citric acid makes lemon juice strongly acidic, around pH 2."
+    },
+    {
+     "stem": "Which attraction between neighbouring water molecules gives water its high boiling point?",
+     "options": [
+      "Ionic bonding",
+      "Metallic bonding",
+      "Magnetic attraction",
+      "Hydrogen bonding"
+     ],
+     "correct": "D",
+     "topic": "Chemistry",
+     "difficulty": 1.7,
+     "explanation": "Hydrogen bonds hold water molecules together, so more energy is needed to boil it."
+    },
+    {
+     "stem": "Which part of a cell is known for producing most of its energy?",
+     "options": [
+      "Mitochondria",
+      "Nucleus",
+      "Ribosome",
+      "Golgi apparatus"
+     ],
+     "correct": "A",
+     "topic": "Biology",
+     "difficulty": -1.3,
+     "explanation": "Mitochondria make ATP through cellular respiration."
+    },
+    {
+     "stem": "In DNA, adenine pairs with which base?",
+     "options": [
+      "Guanine",
+      "Cytosine",
+      "Thymine",
+      "Uracil"
+     ],
+     "correct": "C",
+     "topic": "Biology",
+     "difficulty": 0.6,
+     "explanation": "A pairs with T and G with C; uracil replaces thymine in RNA."
+    },
+    {
+     "stem": "Which blood type is the universal donor for red blood cells?",
+     "options": [
+      "AB positive",
+      "A positive",
+      "B negative",
+      "O negative"
+     ],
+     "correct": "D",
+     "topic": "Biology",
+     "difficulty": 1.2,
+     "explanation": "O negative red cells lack A, B and RhD antigens."
+    },
+    {
+     "stem": "Antibiotics are used to treat which kind of infection?",
+     "options": [
+      "Bacterial infections",
+      "Viral infections",
+      "Every kind of infection",
+      "Allergies"
+     ],
+     "correct": "A",
+     "topic": "Biology",
+     "difficulty": 0.0,
+     "explanation": "Antibiotics target bacteria; they do not work against viruses."
+    },
+    {
+     "stem": "Which part of a plant cell carries out photosynthesis?",
+     "options": [
+      "Mitochondrion",
+      "Vacuole",
+      "Cell wall",
+      "Chloroplast"
+     ],
+     "correct": "D",
+     "topic": "Biology",
+     "difficulty": -0.7,
+     "explanation": "Chloroplasts contain chlorophyll, which captures light."
+    },
+    {
+     "stem": "How many chromosomes are in a typical human body cell?",
+     "options": [
+      "23",
+      "44",
+      "46",
+      "48"
+     ],
+     "correct": "C",
+     "topic": "Biology",
+     "difficulty": 1.4,
+     "explanation": "23 pairs; egg and sperm cells carry 23 single chromosomes."
+    },
+    {
+     "stem": "Which enzyme in saliva starts breaking down starch?",
+     "options": [
+      "Pepsin",
+      "Lipase",
+      "Amylase",
+      "Trypsin"
+     ],
+     "correct": "C",
+     "topic": "Human Body",
+     "difficulty": 1.9,
+     "explanation": "Salivary amylase splits starch into sugars; pepsin works on protein in the stomach."
+    },
+    {
+     "stem": "What causes Earth's seasons?",
+     "options": [
+      "Earth's changing distance from the Sun",
+      "Solar flares",
+      "The tilt of Earth's axis",
+      "The phases of the Moon"
+     ],
+     "correct": "C",
+     "topic": "Earth & Space",
+     "difficulty": 0.9,
+     "explanation": "The 23.4° tilt changes how directly sunlight hits each hemisphere."
+    },
+    {
+     "stem": "About how long does sunlight take to reach Earth?",
+     "options": [
+      "About 8 seconds",
+      "About 1 hour",
+      "About 8 minutes",
+      "About 1 day"
+     ],
+     "correct": "C",
+     "topic": "Earth & Space",
+     "difficulty": 1.5,
+     "explanation": "At roughly 150 million km it takes about 8 minutes 20 seconds."
+    },
+    {
+     "stem": "Which planet is famous for its Great Red Spot?",
+     "options": [
+      "Saturn",
+      "Mars",
+      "Jupiter",
+      "Neptune"
+     ],
+     "correct": "C",
+     "topic": "Earth & Space",
+     "difficulty": -0.1,
+     "explanation": "The Great Red Spot is a giant storm larger than Earth."
+    },
+    {
+     "stem": "What mainly causes ocean tides?",
+     "options": [
+      "The wind",
+      "Earth's rotation alone",
+      "The Moon's gravity",
+      "Undersea earthquakes"
+     ],
+     "correct": "C",
+     "topic": "Earth & Space",
+     "difficulty": -1.1,
+     "explanation": "The Moon's pull (with help from the Sun) raises tidal bulges."
+    },
+    {
+     "stem": "Which layer of the atmosphere contains the ozone layer?",
+     "options": [
+      "Troposphere",
+      "Stratosphere",
+      "Mesosphere",
+      "Thermosphere"
+     ],
+     "correct": "B",
+     "topic": "Earth & Space",
+     "difficulty": 2.0,
+     "explanation": "Ozone is concentrated about 15-35 km up, in the stratosphere."
+    },
+    {
+     "stem": "Roughly how old is Earth?",
+     "options": [
+      "450 million years",
+      "45 billion years",
+      "4.5 billion years",
+      "10,000 years"
+     ],
+     "correct": "C",
+     "topic": "Earth & Space",
+     "difficulty": 1.6,
+     "explanation": "Radiometric dating of meteorites and rocks gives about 4.54 billion years."
+    }
+   ]
+  }
+ ]
+}

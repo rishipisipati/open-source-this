@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE items i SET b = u.b, calibrated = u.c\n         FROM UNNEST($1::int8[], $2::float8[], $3::bool[]) AS u(id, b, c)\n         WHERE i.id = u.id AND i.bank_id = $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Float8Array",
+        "BoolArray",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "36bf31243f083e609ad73a59220e08d2504c1c88acb373403787e315366e1ef8"
+}

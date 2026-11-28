@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE items i SET n_responses = u.n, n_correct = u.c\n         FROM UNNEST($1::int8[], $2::int4[], $3::int4[]) AS u(id, n, c) WHERE i.id = u.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int4Array",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "11b520df084887a5920ca3b638bb95c942f5deb6e7ab76b5a0c8deb3ee9ac2ef"
+}

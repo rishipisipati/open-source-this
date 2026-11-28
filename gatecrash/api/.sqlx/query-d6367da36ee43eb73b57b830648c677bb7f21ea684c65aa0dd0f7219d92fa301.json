@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rides SET health = $2, score = $3, streak = $4, best_streak = $5, gates = $6, correct_count = $7,\n                theta = $8, se = $9,\n                status = CASE WHEN $10 THEN 'ended' ELSE status END,\n                end_reason = CASE WHEN $10 THEN 'health' ELSE end_reason END,\n                ended_at = CASE WHEN $10 THEN greatest(now(), started_at) ELSE ended_at END\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int2",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Float8",
+        "Float8",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d6367da36ee43eb73b57b830648c677bb7f21ea684c65aa0dd0f7219d92fa301"
+}

@@ -1,0 +1,7 @@
+stem,option_a,option_b,option_c,option_d,correct,topic,difficulty,explanation
+Which HTTP status code means the requested resource was not found?,404,401,500,302,A,HTTP,easy,404 Not Found: the server has nothing at that URL.
+What does the C in CSS stand for?,Computed,Cascading,Compiled,Centered,B,Web,easy,Cascading Style Sheets: rules cascade by origin and specificity.
+"Which SQL clause filters groups after aggregation, for example COUNT(*) > 1?",WHERE,ORDER BY,HAVING,LIMIT,C,Databases,medium,HAVING runs after GROUP BY; WHERE filters rows before grouping.
+Which planet has the shortest year?,Venus,Mars,Earth,Mercury,D,Space,-0.5,Mercury orbits the Sun in about 88 days.
+"In Big-O terms, how does binary search scale with input size n?",O(log n),O(n),O(n log n),O(1),A,Algorithms,0.8,Each step halves the remaining range.
+What is the chemical symbol for sodium?,So,Na,Sd,S,B,Chemistry,medium,"From the Latin natrium; S is sulfur."

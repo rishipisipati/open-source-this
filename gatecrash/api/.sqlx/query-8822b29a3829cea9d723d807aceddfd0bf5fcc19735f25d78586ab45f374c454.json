@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rides SET status = 'ended', end_reason = 'abandoned', ended_at = greatest(now(), started_at)\n         WHERE user_id = $1 AND status = 'active'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8822b29a3829cea9d723d807aceddfd0bf5fcc19735f25d78586ab45f374c454"
+}

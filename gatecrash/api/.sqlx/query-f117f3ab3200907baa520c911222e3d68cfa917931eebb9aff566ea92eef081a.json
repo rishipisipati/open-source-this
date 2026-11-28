@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, prior_b, b FROM items WHERE bank_id = $1 ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "prior_b",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 2,
+        "name": "b",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "f117f3ab3200907baa520c911222e3d68cfa917931eebb9aff566ea92eef081a"
+}
