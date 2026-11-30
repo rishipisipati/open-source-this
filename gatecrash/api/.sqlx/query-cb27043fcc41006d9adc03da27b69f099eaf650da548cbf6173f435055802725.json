@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rides SET health = $2, score = $3, streak = $4, best_streak = $5, gates = $6, correct_count = $7,\n                theta = $8, se = $9, cleared_count = $10,\n                cleared_at = CASE WHEN $11 AND cleared_at IS NULL THEN now() ELSE cleared_at END,\n                official_ms = $12, penalty_ms = $13, split_ms = $14, titles = $15, freeze_earned = $16,\n                status = CASE WHEN $17 THEN 'ended' ELSE status END,\n                end_reason = CASE WHEN $17 THEN $18 ELSE end_reason END,\n                ended_at = CASE WHEN $17 THEN greatest(now(), started_at) ELSE ended_at END\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int2",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Float8",
+        "Float8",
+        "Int4",
+        "Bool",
+        "Int4",
+        "Int4",
+        "Int4Array",
+        "TextArray",
+        "Bool",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cb27043fcc41006d9adc03da27b69f099eaf650da548cbf6173f435055802725"
+}

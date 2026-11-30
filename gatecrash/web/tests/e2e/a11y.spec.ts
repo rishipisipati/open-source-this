@@ -9,6 +9,8 @@ const SCREENS: [string, string][] = [
   ['/progress', 'Progress'],
   ['/rides/42', 'Ride results'],
   ['/ride/1?pips=5&e2e=1', 'Ride: Web & Systems Engineering'],
+  ['/ride/1?mode=speedrun&e2e=1', 'Speedrun: Web & Systems Engineering'],
+  ['/trophies', 'Trophy room'],
   ['/does-not-exist', 'Page not found'],
 ];
 

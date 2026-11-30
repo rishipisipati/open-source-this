@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO player_streaks (user_id, tz, current_days, best_days, freezes, last_day)\n         VALUES ($1, 'UTC', 4, 6, 1, (now() AT TIME ZONE 'UTC')::date - 1)\n         ON CONFLICT (user_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e73af8dc62202c7914198f47a6320c0c18e35c352012aa93d45f5d64725f1df7"
+}

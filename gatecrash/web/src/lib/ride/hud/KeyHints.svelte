@@ -7,4 +7,5 @@
   <span class="flex items-center gap-1"><Kbd>1</Kbd>–<Kbd>4</Kbd> lane</span>
   <span class="flex items-center gap-1"><Kbd>Space</Kbd> commit</span>
   <span class="flex items-center gap-1"><Kbd>Esc</Kbd> pause</span>
+  <span class="flex items-center gap-1"><Kbd>M</Kbd> sound</span>
 </div>

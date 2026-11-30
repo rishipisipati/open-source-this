@@ -10,6 +10,7 @@ const ROUTES: [string | null, string, string][] = [
   [null, '/', 'Garage'],
   ['Banks', '/banks', 'Banks'],
   ['Progress', '/progress', 'Progress'],
+  ['Trophies', '/trophies', 'Trophy room'],
 ];
 
 async function settled(page: Page) {
@@ -43,12 +44,15 @@ test('sign in, walk every screen, one write, sign out', async ({ page }) => {
   await expect(page.getByRole('table', { name: /Questions in/ }).locator('tbody tr[data-row], tbody tr').first()).toBeVisible();
 
   // ---------------------------------------------------------------- WRITE ACTION
-  // Start a real ride from the Garage, answer one gate by committing, then end it and open results.
+  // Start a real Speedrun from the Garage, answer one gate by committing, then end it and open results.
   await page.getByRole('link', { name: 'Garage', exact: true }).click();
   await settled(page);
+  await page.getByRole('radio', { name: 'Speedrun' }).click();
   const started = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/rides' && r.request().method() === 'POST');
-  await page.getByRole('button', { name: /Start ride/ }).click();
-  expect((await started).status()).toBe(201);
+  await page.getByRole('button', { name: /Start speedrun/ }).click();
+  const st = await started;
+  expect(st.status()).toBe(201);
+  expect(((await st.json()) as { ride: { mode: string } }).ride.mode).toBe('speedrun');
   await expect(page.getByTestId('live-polite')).toContainText('Question 1:', { timeout: 15_000 }); // announced at "Go!"
   const answered = page.waitForResponse((r) => /\/api\/rides\/\d+\/answers$/.test(new URL(r.url()).pathname));
   await page.keyboard.press('Space');
@@ -58,9 +62,9 @@ test('sign in, walk every screen, one write, sign out', async ({ page }) => {
   expect(body.ride.gates).toBe(1);
   await expect(page.getByTestId('live-polite')).toContainText(/Correct|Not quite/, { timeout: 15_000 });
   await page.keyboard.press('Escape');
-  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'End ride' }).click();
+  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'End run' }).click();
   const quit = page.waitForResponse((r) => /\/api\/rides\/\d+\/quit$/.test(new URL(r.url()).pathname));
-  await page.getByRole('dialog', { name: 'End this ride?' }).getByRole('button', { name: 'End ride' }).click();
+  await page.getByRole('dialog', { name: 'End this run?' }).getByRole('button', { name: 'End run' }).click();
   expect((await quit).status()).toBe(200);
   await page.getByRole('button', { name: /See results/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Ride results' })).toBeVisible();

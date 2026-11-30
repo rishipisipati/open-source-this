@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO item_fluency (item_id, user_id, bank_id, learned_at, fast_rides, last_fast_ride_id, fluent_at,\n                                   locked_at)\n         SELECT u.item_id, $1, i.bank_id, u.learned, u.fast, u.last_ride, u.fluent, u.locked\n         FROM UNNEST($2::int8[], $3::timestamptz[], $4::int2[], $5::int8[], $6::timestamptz[], $7::timestamptz[])\n              AS u(item_id, learned, fast, last_ride, fluent, locked)\n         JOIN items i ON i.id = u.item_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array",
+        "TimestamptzArray",
+        "Int2Array",
+        "Int8Array",
+        "TimestamptzArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bbe1b31ac09f8f47bab52e957d5af3d5ee6ce9f1c05caa26f4070c43f43bf22b"
+}

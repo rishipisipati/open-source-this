@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT current_days, best_days, freezes, last_day, tz, (now() AT TIME ZONE tz)::date AS \"today!\"\n           FROM player_streaks WHERE user_id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "current_days",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "best_days",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "freezes",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "last_day",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 4,
+        "name": "tz",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "today!",
+        "type_info": "Date"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "8de2244c61db71ef260ee48f131bf75e438e3e46abdc582f5c79b47f2e4d2704"
+}

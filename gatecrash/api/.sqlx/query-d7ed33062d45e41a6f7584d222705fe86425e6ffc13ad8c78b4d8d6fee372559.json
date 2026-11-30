@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.current_days AS \"current_days?\", s.best_days AS \"best_days?\", s.freezes AS \"freezes?\",\n                  s.last_day, z.tz AS \"tz!\", (now() AT TIME ZONE z.tz)::date AS \"today!\"\n           FROM (SELECT 1) one\n           LEFT JOIN player_streaks s ON s.user_id = $1\n           CROSS JOIN LATERAL (SELECT COALESCE($2::text, s.tz, 'UTC') AS tz) z",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "current_days?",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "best_days?",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "freezes?",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "last_day",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 4,
+        "name": "tz!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "today!",
+        "type_info": "Date"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "d7ed33062d45e41a6f7584d222705fe86425e6ffc13ad8c78b4d8d6fee372559"
+}

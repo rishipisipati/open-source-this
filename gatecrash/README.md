@@ -19,8 +19,19 @@ gates (A–D) carrying the options roll toward you down an endless, bright, flat
   question for maximum information at your current ability. It re-estimates your ability (EAP) after
   every gate and shows it as a rating with an error band.
 
-The ride never ends on its own. You ride until you're out of pips or you quit, and the questions keep
-adapting all the way.
+Two modes:
+- **Classic.** An endless ride with health pips. Questions are pitched at about a 77% chance of success, and
+  every 3 correct in a row heals a pip. Missed questions come back as rematch gates, and clearing the whole
+  bank is a finish line.
+- **Speedrun.** Clear a whole course (the bank, or 20 questions for big banks) against the clock. There's no
+  health: a wrong gate costs +5 s and the question comes back. The server keeps the official time. You get
+  live splits against your personal best, a ghost of your PB run, Bronze to Diamond medals (par is computed
+  from the question text), rider titles, and a run card you can save as an image.
+
+Pride is earned, never bought. The **Trophy room** shows medals, personal bests and run times falling, and
+every question moves through **New → Learned → Fluent → Locked in**, so recall speed counts, not just
+correctness. A daily streak with earned freezes, procedural sound (`M` mutes), curving roads and roadside
+wildlife round it out.
 
 ## Inspiration
 An original concept: the arcade lane-racer meets computer-adaptive testing. It isn't modelled on any company's product.
@@ -38,6 +49,8 @@ An original concept: the arcade lane-racer meets computer-adaptive testing. It i
 |---|---|
 | ![Ride (light)](docs/screenshots/ride-light.png) | ![Ride (dark HUD)](docs/screenshots/ride-dark.png) |
 | ![Garage](docs/screenshots/garage-light.png) | ![Ride results](docs/screenshots/results-light.png) |
+| ![Speedrun HUD: timer, split delta, lane strip](docs/screenshots/speedrun-hud.png) | ![Run card](docs/screenshots/run-card.png) |
+| ![Trophy room](docs/screenshots/trophies-light.png) | ![Classic: wrong-answer explanation and pip regen](docs/screenshots/classic-why.png) |
 
 ## Architecture
 ```
@@ -82,13 +95,18 @@ Deploying to AWS (ECS + RDS + CloudFront): see [DEPLOY_AWS.md](DEPLOY_AWS.md).
 cd api && cargo test                 # unit + integration (bodies validated vs openapi.yaml) + contract coverage
 cd web && npm run check && npm run lint && npm run test:e2e     # e2e + axe (light/dark) vs Prism mock; the ride is driven via ?e2e=1
 SMOKE_BASE_URL=http://localhost:8080 npm run test:smoke          # against the real stack: every screen + one real gate
+SMOKE_BASE_URL=http://localhost:8080 npm run test:playtest       # bot players (Rasch-model answers) measure pacing; metrics in test-results/playtest/
 ```
 
 ## What's rough
-- One track, one bike, no sound, no gamepad or touch controls yet.
-- To keep gate text readable, gates are drawn closer than their true distance while far away. The timer
-  still uses the server's real distance, so the speed you see doesn't exactly match the speedometer.
-- `response_ms` is client-reported and only loosely checked. That's fine for a self-quiz, and it only affects cosmetic points.
-- Below 20 fps the game clock runs slower than wall time (frame dt is capped), so slow machines get a little extra time.
-- Docker images haven't been built in CI yet; `docker compose config` is validated.
+- **Timing trusts the client a little.** The server clamps each gate to at least 0.3 s, but it accepts the client's
+  reported `paused_ms` and can't tell a sped-up client from a fast player. That's fine for a self-quiz, not for public leaderboards.
+- **Classic still ends a bit early for an average player.** Simulated θ = 0 learners averaged about 19 gates
+  (v1: 9; the target was 20), because the 40-question demo banks have too few easy items at the low end.
+- **A struggling player's speedrun is long.** At θ = −1.5 on a hard bank, clearing it took about 86 gates (about 9 minutes
+  of riding, 46 misses).
+- The ghost rides in lane `seq % 4` (the timeline has no lane yet). The "freeze saved your streak" chip and
+  the per-day run counter aren't shown yet (contract gaps).
+- Skidding on a tight curve is visual only and costs no time.
+- No gamepad or touch controls. Docker images aren't built in CI; `docker compose config` is validated.
 - The login rate limit is in memory, per API instance.

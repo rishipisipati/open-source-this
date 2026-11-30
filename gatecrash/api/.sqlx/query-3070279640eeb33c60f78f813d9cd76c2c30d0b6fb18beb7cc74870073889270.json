@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT seq, (gate_ms + penalty_ms) AS \"t!\", correct AS \"correct!\"\n           FROM presentations WHERE ride_id = $1 AND answered_at IS NOT NULL ORDER BY seq",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seq",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "t!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "correct!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      true
+    ]
+  },
+  "hash": "3070279640eeb33c60f78f813d9cd76c2c30d0b6fb18beb7cc74870073889270"
+}

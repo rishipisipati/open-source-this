@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE player_streaks SET current_days = $2, best_days = $3, freezes = $4, last_day = $5, updated_at = now()\n         WHERE user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4",
+        "Int4",
+        "Int2",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "167fb47e9476bd11232b37c8a3e8e9259ff38440f8ac4e19a3499358939f3bbc"
+}

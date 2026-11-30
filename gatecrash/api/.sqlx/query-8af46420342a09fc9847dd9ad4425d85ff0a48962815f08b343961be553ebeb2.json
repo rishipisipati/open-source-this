@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE presentations SET lane = $2, commit_kind = $3, correct = $4, response_ms = $5, points = $6,\n                early_bonus = $7, theta_after = $8, se_after = $9, paused_ms = $10, gate_ms = $11, penalty_ms = $12,\n                rematch_at_seq = $13, answered_at = now()\n         WHERE id = $1 AND answered_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int2",
+        "Text",
+        "Bool",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Float8",
+        "Float8",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8af46420342a09fc9847dd9ad4425d85ff0a48962815f08b343961be553ebeb2"
+}

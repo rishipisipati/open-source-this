@@ -1,0 +1,60 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, bank_id, course_seed AS \"course_seed!\", official_ms, split_ms, titles,\n                  ended_at AS \"ended_at!\"\n           FROM rides\n           WHERE user_id = $1 AND mode = 'speedrun' AND end_reason = 'finished'\n             AND ($2::int8 IS NULL OR bank_id = $2) AND ($3::int4 IS NULL OR course_seed = $3)\n           ORDER BY ended_at, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "bank_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "course_seed!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "official_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "split_ms",
+        "type_info": "Int4Array"
+      },
+      {
+        "ordinal": 5,
+        "name": "titles",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 6,
+        "name": "ended_at!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "6dafd1bce3e34ca953035cbd3a0f0882ffe3e303445545ab584d7471da0f77ad"
+}

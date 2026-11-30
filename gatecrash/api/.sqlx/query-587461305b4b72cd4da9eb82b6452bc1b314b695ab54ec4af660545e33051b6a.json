@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.id, i.seq, i.b, s.last_seen AS \"last_seen?\", s.cleared AS \"cleared?\",\n                  l.rematch_at_seq AS \"rematch_at?\"\n           FROM items i\n           LEFT JOIN (SELECT item_id, max(seq) AS last_seen, bool_or(correct) AS cleared\n                      FROM presentations WHERE ride_id = $2 GROUP BY item_id) s ON s.item_id = i.id\n           LEFT JOIN presentations l ON l.ride_id = $2 AND l.seq = s.last_seen\n           WHERE i.bank_id = $1\n           ORDER BY i.seq, i.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "seq",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "b",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 3,
+        "name": "last_seen?",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "cleared?",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "rematch_at?",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      true
+    ]
+  },
+  "hash": "587461305b4b72cd4da9eb82b6452bc1b314b695ab54ec4af660545e33051b6a"
+}

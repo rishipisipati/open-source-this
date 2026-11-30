@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rides SET status = 'ended',\n                end_reason = CASE WHEN cleared_at IS NOT NULL THEN 'finished' ELSE 'quit' END,\n                ended_at = greatest(now(), started_at)\n         WHERE id = $1 AND status = 'active'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8ef4c6542d58a1f2db86e3d619fa4861c037854d77e206443d56f83a37c0f75e"
+}

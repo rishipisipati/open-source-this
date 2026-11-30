@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MEDAL_NAME, runTime } from '../lib/game/speedrun';
   import { api, unwrap } from '../lib/api/client';
   import type { GateResult, RideSummary } from '../lib/api/types';
   import { Resource } from '../lib/stores/resource.svelte';
@@ -40,7 +41,7 @@
   ];
 
   function again() {
-    if (data) router.go(`/ride/${data.ride.bank_id}?pips=${savedPips()}`);
+    if (data) router.go(data.ride.mode === 'speedrun' ? `/ride/${data.ride.bank_id}?mode=speedrun&seed=${data.ride.course?.seed ?? 1}` : `/ride/${data.ride.bank_id}?pips=${savedPips()}`);
   }
   function onkeydown(e: KeyboardEvent) {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isTyping(e) || document.querySelector('[aria-modal="true"]')) return;
@@ -66,7 +67,7 @@
   <div class="flex flex-wrap items-end justify-between gap-3">
     <div>
       <h1 class="font-display text-2xl font-semibold">Ride results</h1>
-      {#if data}<p class="mt-1 text-ink-2">{data.ride.bank_name} · {dateTime(data.ride.started_at)}{data.ride.status === 'active' ? ' · still riding' : ''}</p>{/if}
+      {#if data}<p class="mt-1 text-ink-2">{data.ride.bank_name} · {dateTime(data.ride.started_at)}{data.ride.status === 'active' ? ' · still riding' : ''}{data.ride.mode === 'speedrun' ? ' · Speedrun' : ''}</p>{#if data.ride.end_reason === 'finished'}<span class="mt-1 inline-block rounded-pill bg-medal-gold px-3 py-0.5 text-sm font-semibold text-[var(--medal-gold-ink)]">Bank cleared</span>{/if}{/if}
     </div>
     {#if data}<button type="button" class="u-btn u-btn-primary h-8 px-3" onclick={again}>Ride again <Kbd>R</Kbd></button>{/if}
   </div>
@@ -92,7 +93,11 @@
   {:else if data}
     <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
       <StatTile label="Rating" value={String(data.ride.rating)} sub="± {data.ride.rating_pm}" />
-      <StatTile label="Score" value={int(data.ride.score)} sub={data.ride.end_reason === 'health' ? 'Out of health' : data.ride.end_reason === 'quit' ? 'Ended by you' : undefined} />
+      {#if data.ride.mode === 'speedrun'}
+        <StatTile label="Official time" value={runTime(data.ride.official_ms)} sub={data.run.medal ? `${MEDAL_NAME[data.run.medal]} medal` : data.ride.end_reason === 'finished' ? 'No medal yet' : 'Run not finished'} />
+      {:else}
+        <StatTile label="Score" value={int(data.ride.score)} sub={data.ride.end_reason === 'finished' ? 'Bank cleared' : data.ride.end_reason === 'health' ? 'Out of health' : data.ride.end_reason === 'quit' ? 'Ended by you' : undefined} />
+      {/if}
       <StatTile label="Gates passed" value={String(data.ride.gates)} sub="{data.ride.correct_count} correct · {percent(data.ride.accuracy)}" />
       <StatTile label="Best streak" value={String(data.ride.best_streak)} />
     </div>

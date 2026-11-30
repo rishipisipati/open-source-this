@@ -3,28 +3,29 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // Scripted players ride the real game in deterministic mode (?e2e=1) and record pacing/feel metrics.
-// Answer key comes from the demo seed so bots can play at a chosen accuracy.
+// Each bot has a "true ability" θ and answers per the Rasch model using the seed's item difficulty,
+// so the adaptive engine sees realistic behaviour. Requires the demo seed (answer key + difficulties).
+//   SMOKE_BASE_URL=http://localhost:4173 npm run test:playtest   → metrics in test-results/playtest/
 
-type Seed = { banks: { name: string; items: { stem: string; options: string[]; correct: string }[] }[] };
+type SeedItem = { stem: string; options: string[]; correct: string; difficulty?: number };
+type Seed = { banks: { name: string; items: SeedItem[] }[] };
 const seed: Seed = JSON.parse(readFileSync(fileURLToPath(new URL('../../../api/seed/banks.json', import.meta.url)), 'utf8'));
-const KEY = new Map<string, string>();
-for (const b of seed.banks) for (const it of b.items) KEY.set(it.stem, it.options['ABCD'.indexOf(it.correct)] ?? '');
+const KEY = new Map<string, { answer: string; b: number }>();
+for (const bk of seed.banks) for (const it of bk.items) KEY.set(it.stem, { answer: it.options['ABCD'.indexOf(it.correct)] ?? '', b: it.difficulty ?? 0 });
 
 const EMAIL = process.env.SMOKE_EMAIL ?? 'admin@gatecrash.dev';
 const PASSWORD = process.env.SMOKE_PASSWORD ?? 'gatecrash-demo-2026';
 const OUT = 'test-results/playtest';
 const STEP = 200;
 
-type Pres = { id: number; seq: number; stem: string; options: string[]; speed_limit_kmh: number; gate_distance_m: number; topic: string | null };
-type Profile = { name: string; accuracy: number; decideMs: number; commits: boolean; pips: number; maxGates: number };
-type Gate = { seq: number; limit: number; dist: number; words: number; gameMsToGate: number; decideMs: number; idleMs: number; commit: string; correct: boolean; health: number; rating: number | null; points: number };
-
+type Pres = { id: number; seq: number; stem: string; options: string[]; speed_limit_kmh: number; gate_distance_m: number };
+type Bot = { name: string; mode: 'classic' | 'speedrun'; bank: number; theta: number; decideMs: number; pips?: number; maxGates: number; shots?: string[] };
 type W = { __gatecrash: { state(): Record<string, unknown>; advance(ms: number): void } };
 const st = (p: Page) => p.evaluate(() => (window as unknown as W).__gatecrash.state());
 const adv = (p: Page, ms: number) => p.evaluate((m) => { const g = (window as unknown as W).__gatecrash; g.advance(m); return g.state(); }, ms);
 
-let rngState = 42;
-const rand = () => ((rngState = (rngState * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+let rng = 7;
+const rand = () => ((rng = (rng * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
 
 async function signIn(page: Page) {
   await page.goto('/');
@@ -34,119 +35,97 @@ async function signIn(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: 'Garage' })).toBeVisible();
 }
 
-async function ride(page: Page, bankId: number, prof: Profile, shots: string[] = []) {
+async function play(page: Page, bot: Bot) {
   const pres = new Map<number, Pres>();
-  const outcomes: Record<string, unknown>[] = [];
+  let outcomes = 0;
+  let correct = 0;
   page.on('response', async (r) => {
-    if (!/\/api\/rides(\/\d+\/answers)?$/.test(new URL(r.url()).pathname) || r.request().method() !== 'POST') return;
+    if (r.request().method() !== 'POST' || !/\/api\/rides(\/\d+\/answers)?$/.test(new URL(r.url()).pathname)) return;
     try {
       const j = await r.json();
       const p = j.presentation ?? j.next;
       if (p) pres.set(p.id, p);
-      if (j.outcome) outcomes.push({ ...j.outcome, ride: j.ride });
+      if (j.outcome) { outcomes++; if (j.outcome.correct) correct++; }
     } catch { /* ignore */ }
   });
-  await page.goto(`/ride/${bankId}?pips=${prof.pips}&e2e=1`);
+  const url = bot.mode === 'classic' ? `/ride/${bot.bank}?pips=${bot.pips ?? 5}&e2e=1` : `/ride/${bot.bank}?mode=speedrun&seed=1&e2e=1`;
+  await page.goto(url);
   await page.waitForFunction(() => (window as unknown as W).__gatecrash?.state().status === 'ready', null, { timeout: 30_000 });
-
-  const gates: Gate[] = [];
-  let gameMs = 0;
-  let cur: { id: number; t0: number; decided: boolean; tDecide: number } | null = null;
-  let shotIdx = 0;
-  let seenSkipped = 0;
-  const starts = new Map<number, number>();
-  const decided = new Map<number, number>();
+  const shots = [...(bot.shots ?? [])];
   const shoot = async (tag: string) => {
-    if (!shots.includes(tag) || shotIdx > 8) return;
-    shotIdx++;
-    await page.screenshot({ path: `${OUT}/${prof.name}-${tag}.png` });
+    if (!shots.includes(tag)) return;
     shots.splice(shots.indexOf(tag), 1);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.evaluate(() => (window as unknown as W).__gatecrash.advance(16));
+    await page.screenshot({ path: `${OUT}/${bot.name}-${tag}.png` });
+    await page.setViewportSize({ width: 480, height: 300 });
   };
 
+  let gameMs = 0;
+  let decidedFor: number | null = null;
+  const missed = new Set<string>();
+  let approachStart = 0;
+  let lastId: number | null = null;
   let s = await st(page);
-  for (let guard = 0; guard < 20000; guard++) {
-    if (s.over || gates.length >= prof.maxGates) break;
-    if (s.phase === 'approach' && s.presentation_id && (!cur || cur.id !== s.presentation_id)) {
-      cur = { id: s.presentation_id as number, t0: gameMs, decided: false, tDecide: 0 };
-      starts.set(cur.id, gameMs);
-      await shoot('approach-start');
-    }
-    if (cur && s.phase === 'approach' && !cur.decided && gameMs - cur.t0 >= prof.decideMs) {
-      const p = pres.get(cur.id);
+  let sawGhost = false, sawSplit = false, sawWhy = false;
+  for (let guard = 0; guard < 30000; guard++) {
+    if (s.over || outcomes >= bot.maxGates) break;
+    if (s.ghost_visible) sawGhost = true;
+    if (s.split) { if (!sawSplit) await shoot('split'); sawSplit = true; }
+    if (s.why) { if (!sawWhy) await shoot('why'); sawWhy = true; }
+    const id = s.presentation_id as number | null;
+    if (s.phase === 'approach' && id && id !== lastId) { lastId = id; approachStart = gameMs; }
+    if (s.phase === 'approach' && id && decidedFor !== id && gameMs - approachStart >= bot.decideMs) {
+      const p = pres.get(id);
       if (p) {
-        const right = p.options.indexOf(KEY.get(p.stem) ?? '');
-        let lane = rand() < prof.accuracy && right >= 0 ? right : Math.floor(rand() * 4);
-        if (lane === right && rand() >= prof.accuracy) lane = (lane + 1) % 4;
+        const k = KEY.get(p.stem);
+        const right = k ? p.options.indexOf(k.answer) : -1;
+        // Real players see the correct answer in the "why" banner after a miss; model short-term memory
+        // so a rematch of a missed question is answered correctly 70% of the time (or better if easy).
+        const base = k ? 1 / (1 + Math.exp(-(bot.theta - k.b))) : 0.5;
+        const pc = missed.has(p.stem) ? Math.max(base, 0.7) : base;
+        // correct with probability pc; otherwise one of the three wrong lanes uniformly
+        const lane = right < 0 ? Math.floor(rand() * 4) : rand() < pc ? right : (right + 1 + Math.floor(rand() * 3)) % 4;
         await page.keyboard.press(String(lane + 1));
-        cur.decided = true;
-        cur.tDecide = gameMs;
-        decided.set(cur.id, gameMs);
-        if (prof.commits) await page.keyboard.press('Space');
+        await page.keyboard.press('Space');
+        decidedFor = id;
+        if (lane !== right) missed.add(p.stem);
+        if (outcomes === 4) await shoot('hud');
       }
-    }
-    if (cur && s.phase === 'approach' && typeof s.remaining_m === 'number' && (s.remaining_m as number) < 25) await shoot('gate-close');
-    // Record every outcome as it lands (phases can be shorter than one step).
-    while (outcomes.length > gates.length + seenSkipped) {
-      const o = outcomes[gates.length + seenSkipped] as { presentation_id: number; correct: boolean; commit: string; points: number; ride: { health: number; rating: number | null } };
-      const p = pres.get(o.presentation_id);
-      if (!p) { seenSkipped++; continue; }
-      const words = (p.stem + ' ' + p.options.join(' ')).split(/\s+/).length;
-      const t0 = starts.get(p.id) ?? gameMs;
-      const td = decided.get(p.id);
-      gates.push({ seq: p.seq, limit: p.speed_limit_kmh, dist: p.gate_distance_m, words, gameMsToGate: gameMs - t0, decideMs: td != null ? td - t0 : -1,
-        idleMs: td != null ? gameMs - td : 0, commit: o.commit, correct: o.correct, health: o.ride.health, rating: o.ride.rating, points: o.points });
-      await shoot(o.correct ? 'crossing-correct' : 'crossing-wrong');
     }
     s = await adv(page, STEP);
     gameMs += STEP;
   }
-  const end = await st(page);
-  if (end.over) await shoot('game-over');
-  console.log(`[${prof.name}] presentations=${pres.size} outcomes=${outcomes.length}`);
-  return { gates, totalGameMs: gameMs, ended: !!end.over, health: end.health };
+  // let the finish screen settle
+  for (let i = 0; i < 20 && !s.over; i++) { s = await adv(page, STEP); gameMs += STEP; }
+  if (s.over) await shoot('end');
+  return { gates: outcomes, correct, gameMs, over: !!s.over, end_reason: s.end_reason, official_ms: s.official_ms, penalty_ms: s.penalty_ms, cleared: s.cleared, target: s.target, health: s.health, sawGhost, sawSplit, sawWhy };
 }
 
-function summarize(name: string, r: Awaited<ReturnType<typeof ride>>) {
-  const g = r.gates;
-  const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
-  const s = {
-    profile: name, gates: g.length, ended: r.ended, minutes: +(r.totalGameMs / 60000).toFixed(1),
-    accuracy: g.length ? +(g.filter((x) => x.correct).length / g.length).toFixed(2) : 0,
-    avgSecToGate: avg(g.map((x) => x.gameMsToGate)) / 1000, maxSecToGate: Math.max(0, ...g.map((x) => x.gameMsToGate)) / 1000,
-    avgIdleSecAfterDecision: avg(g.filter((x) => x.decideMs >= 0).map((x) => x.idleMs)) / 1000,
-    limits: g.map((x) => x.limit), ratings: g.map((x) => x.rating),
-    firstHalfLimit: avg(g.slice(0, g.length >> 1).map((x) => x.limit)), secondHalfLimit: avg(g.slice(g.length >> 1).map((x) => x.limit)),
-  };
-  mkdirSync(OUT, { recursive: true });
-  writeFileSync(`${OUT}/${name}.json`, JSON.stringify({ summary: s, gates: g }, null, 1));
-  console.log(JSON.stringify(s));
-  return s;
-}
-
-const PROFILES: Profile[] = [
-  // strong player who reads fast and commits early: does the game reward them or slow them down?
-  { name: 'expert', accuracy: 0.92, decideMs: 3000, commits: true, pips: 5, maxGates: 30 },
-  // typical learner: ~60% right, commits after reading
-  { name: 'learner', accuracy: 0.6, decideMs: 5000, commits: true, pips: 5, maxGates: 30 },
-  // hesitant player who never presses forward (timeout every gate)
-  { name: 'hesitant', accuracy: 0.6, decideMs: 4000, commits: false, pips: 5, maxGates: 15 },
-  // struggling young player: mostly wrong, 3 pips
-  { name: 'struggling', accuracy: 0.3, decideMs: 6000, commits: true, pips: 3, maxGates: 30 },
+const BOTS: Bot[] = [
+  // average learner (true θ = 0) in Classic: v1 equivalent died after ~9 gates
+  { name: 'learner-classic', mode: 'classic', bank: 1, theta: 0, decideMs: 3000, maxGates: 60, shots: ['hud', 'why', 'end'] },
+  { name: 'learner-classic-b2', mode: 'classic', bank: 2, theta: 0, decideMs: 3000, maxGates: 60 },
+  { name: 'learner-classic-b3', mode: 'classic', bank: 3, theta: 0, decideMs: 3000, maxGates: 60 },
+  // fast decider in Classic: v1 took ~12.6 s per gate
+  { name: 'fast-classic', mode: 'classic', bank: 1, theta: 1.5, decideMs: 1200, maxGates: 25 },
+  // expert speedrun of the 40-question bank (seeded PB exists, so a ghost and splits should show)
+  { name: 'expert-speedrun', mode: 'speedrun', bank: 1, theta: 3, decideMs: 1200, maxGates: 120, shots: ['split', 'end'] },
+  // struggling player speedrun: must finish (penalties, no death)
+  { name: 'struggling-speedrun', mode: 'speedrun', bank: 3, theta: -1.5, decideMs: 4000, maxGates: 250 },
 ];
 
 test.describe.configure({ mode: 'serial' });
-for (const prof of PROFILES) {
-  test(`playtest: ${prof.name}`, async ({ page }) => {
-    // Swiftshader renders on the CPU: bots ride in a small window unless they take screenshots.
-    const shooting = prof.name === 'learner' || prof.name === 'struggling';
-    if (!shooting) await page.setViewportSize({ width: 480, height: 300 });
+for (const bot of BOTS) {
+  test(`playtest: ${bot.name}`, async ({ page }) => {
+    test.setTimeout(1_200_000);
     await signIn(page);
-    const shots = prof.name === 'learner' ? ['approach-start', 'gate-close', 'crossing-correct', 'crossing-wrong'] : prof.name === 'struggling' ? ['game-over'] : [];
-    const r = await ride(page, 1, prof, shots);
-    const s = summarize(prof.name, r);
-    expect(s.gates).toBeGreaterThan(0);
-    // Sanity invariants a player would notice:
-    expect(r.gates.every((x) => x.commit === (prof.commits ? 'boost' : 'timeout'))).toBe(true);
-    if (prof.name === 'struggling') expect(r.ended).toBe(true);
+    await page.setViewportSize({ width: 480, height: 300 });
+    const r = await play(page, bot);
+    const summary = { bot: bot.name, ...r, minutes: +(r.gameMs / 60000).toFixed(2), secPerGate: r.gates ? +(r.gameMs / 1000 / r.gates).toFixed(2) : null };
+    mkdirSync(OUT, { recursive: true });
+    writeFileSync(`${OUT}/${bot.name}.json`, JSON.stringify(summary, null, 1));
+    console.log(JSON.stringify(summary));
+    expect(r.gates).toBeGreaterThan(0);
   });
 }

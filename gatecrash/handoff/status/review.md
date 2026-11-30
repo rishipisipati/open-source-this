@@ -1,3 +1,2 @@
-# review status
-Done: full pass. Fixes: scene/pip/scrim colour tokens. Findings in handoff/review.md.
-Last green: cargo build/clippy/test (all pass), svelte-check 0/0, eslint, vite build, e2e 16/16. Postgres :5433 left running. Next: none.
+# review status (v2)
+DONE. No code changes. Findings in handoff/review-v2.md (0 High, 2 Medium: paused_ms gaming / timeout clamp). All checks green.

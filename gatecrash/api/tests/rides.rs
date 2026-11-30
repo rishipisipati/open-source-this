@@ -33,7 +33,10 @@ async fn correct_lane(app: &TestApp, presentation_id: i64) -> i64 {
 fn assert_no_answer(p: &Value) {
     let mut keys: Vec<&str> = p.as_object().expect("presentation object").keys().map(String::as_str).collect();
     keys.sort();
-    assert_eq!(keys, vec!["difficulty_label", "gate_distance_m", "id", "options", "seq", "speed_limit_kmh", "stem", "topic"]);
+    assert_eq!(
+        keys,
+        vec!["curve", "difficulty_label", "gate_distance_m", "id", "options", "rematch", "seq", "speed_limit_kmh", "stem", "timeout_ms", "topic"]
+    );
 }
 
 #[tokio::test]
@@ -91,7 +94,9 @@ async fn answering_scores_prefetches_and_never_leaks_the_answer() {
     for i in 0..12 {
         assert_no_answer(&p);
         let pid = p["id"].as_i64().expect("pid");
-        assert!(seen.insert(p["stem"].as_str().unwrap_or("").to_string()), "no repeats before exhaustion");
+        // v2: a missed item comes back as a flagged rematch; everything else never repeats before exhaustion.
+        let fresh = seen.insert(p["stem"].as_str().unwrap_or("").to_string());
+        assert_eq!(fresh, p["rematch"] == false, "only rematches repeat before exhaustion");
         let cl = correct_lane(&app, pid).await;
         let lane = if i % 3 == 2 { (cl + 1) % 4 } else { cl };
         let res = app

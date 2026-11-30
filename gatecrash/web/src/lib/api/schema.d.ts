@@ -195,7 +195,7 @@ export interface paths {
         put?: never;
         /**
          * Start a ride (any other active ride of this user ends as `abandoned`); returns the first presentation.
-         * @description 404 unknown bank; 409 `bank-too-small` when the bank has fewer than 4 items; 422 pips out of 1-10.
+         * @description 404 unknown bank; 409 `bank-too-small` when the bank has fewer than 4 items; 422 pips out of 1-10, unknown tz, seed together with new_course. (v2) mode/seed/new_course/tz; R-restart = start the same course again.
          */
         post: operations["startRide"];
         delete?: never;
@@ -213,7 +213,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Ride results - state, theta trace, per-topic accuracy and answered gates (the open presentation is excluded). */
+        /** Ride results / run card - state, theta trace, per-topic accuracy, answered gates (open one excluded), (v2) run summary. */
         get: operations["getRide"];
         put?: never;
         post?: never;
@@ -259,8 +259,82 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** End an active ride with end_reason quit; the open presentation is discarded. Idempotent once ended. */
+        /** End an active ride with end_reason quit - or finished when the ride already crossed the finish line (v2, Classic Finish choice). Open presentation discarded. Idempotent once ended. */
         post: operations["quitRide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/garage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** (v2) Garage extras - daily streak with freezes and the server-composed nudge line (banks come from GET /api/banks). */
+        get: operations["getGarage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/banks/{bank_id}/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bank_id: components["parameters"]["BankId"];
+            };
+            cookie?: never;
+        };
+        /** (v2) Speedrun courses of a bank - default (seed 1) first, then seeds with a finished run by last run desc; records + last 50 runs each. */
+        get: operations["listCourses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/banks/{bank_id}/courses/{seed}/ghost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bank_id: components["parameters"]["BankId"];
+                /** @description (v2) Course seed; 1 = the bank's default course. */
+                seed: components["parameters"]["Seed"];
+            };
+            cookie?: never;
+        };
+        /** (v2) PB ghost - the PB run's per-gate timeline, derived from its presentations; `pb` null before a first finish. */
+        get: operations["getGhost"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trophies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** (v2) Trophy room - medal totals, title counts and, per bank (by name), fluency plus courses (same Course shape as listCourses). */
+        get: operations["getTrophies"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -346,6 +420,7 @@ export interface components {
             last_ride_at: components["schemas"]["NullableTimestamp"];
             last_calibrated_at: components["schemas"]["NullableTimestamp"];
             created_at: components["schemas"]["Timestamp"];
+            fluency: components["schemas"]["FluencyCounts"];
         };
         /** @description Garage summary - all banks (by name) and the most recent ride of any bank. */
         BankList: {
@@ -368,6 +443,7 @@ export interface components {
             calibrated: boolean;
             responses: number;
             p_correct: number | null;
+            fluency: components["schemas"]["FluencyLevel"];
         };
         ItemPage: {
             items: components["schemas"]["Item"][];
@@ -429,8 +505,20 @@ export interface components {
         };
         StartRideRequest: {
             bank_id: components["schemas"]["Id"];
-            /** @default 5 */
+            /**
+             * @description Classic only (ignored in Speedrun).
+             * @default 5
+             */
             pips: number;
+            mode?: components["schemas"]["Mode"];
+            /** @description Speedrun course; omit for the default course (1). */
+            seed?: components["schemas"]["Seed"];
+            /**
+             * @description Speedrun - server picks a fresh random seed ("New course").
+             * @default false
+             */
+            new_course: boolean;
+            tz?: components["schemas"]["Tz"];
         };
         /** @description One gate row. Never carries the correct lane, the logit b or the explanation. */
         Presentation: {
@@ -443,6 +531,12 @@ export interface components {
             difficulty_label: components["schemas"]["DifficultyLabel"];
             speed_limit_kmh: number;
             gate_distance_m: number;
+            /** @description (v2) Cap on this gate's official time = cruise time to the gate + 1 s. */
+            timeout_ms: number;
+            /** @description (v2) Road curvature (sign = direction), from b_served and the ride seed. 0 = straight. */
+            curve: number;
+            /** @description (v2) Re-serve of an item missed earlier in this ride. */
+            rematch: boolean;
         };
         /** @description Ride state; the same shape in every response (live HUD, game over, lists). */
         Ride: {
@@ -452,12 +546,13 @@ export interface components {
             /** @enum {string} */
             status: "active" | "ended";
             /**
-             * @description null while active; abandoned = superseded by a newer ride.
+             * @description null while active; abandoned = superseded by a newer ride (incl. R-restart); (v2) finished = Speedrun course cleared, or Classic ended after the finish line.
              * @enum {string|null}
              */
-            end_reason: "health" | "quit" | "abandoned" | null;
-            pips: number;
-            health: number;
+            end_reason: "health" | "quit" | "abandoned" | "finished" | null;
+            /** @description (v2) null in Speedrun (no health). */
+            pips: number | null;
+            health: number | null;
             score: number;
             streak: number;
             best_streak: number;
@@ -471,6 +566,22 @@ export interface components {
             rating_pm: components["schemas"]["RatingPm"];
             started_at: components["schemas"]["Timestamp"];
             ended_at: components["schemas"]["NullableTimestamp"];
+            mode: components["schemas"]["Mode"];
+            /** @description (v2) Speedrun course; null in Classic. */
+            course: components["schemas"]["CourseRef"] | null;
+            /** @description (v2) Items to clear - bank size (Classic) or course size (Speedrun). */
+            target_count: number;
+            /** @description (v2) Distinct target items answered correctly at least once in this ride. */
+            cleared_count: number;
+            /** @description (v2) Finish line crossed (bank/course cleared). */
+            cleared_at: components["schemas"]["NullableTimestamp"];
+            /** @description (v2) Server time = sum of gate_ms + penalty_ms over answered gates (all modes). */
+            official_ms: number;
+            penalty_ms: number;
+            /** @description (v2) Speedrun - cumulative official_ms at each completed split; [] in Classic. */
+            split_ms: number[];
+            /** @description (v2) Rider titles earned by this finished run. */
+            titles: components["schemas"]["Title"][];
         };
         RideStarted: {
             ride: components["schemas"]["Ride"];
@@ -480,8 +591,13 @@ export interface components {
             presentation_id: components["schemas"]["Id"];
             lane: components["schemas"]["Lane"];
             commit: components["schemas"]["Commit"];
-            /** @description Game-time ms from question shown to commit/timeout (pauses excluded); server clamps to wall time since served. */
+            /** @description Game-time ms from question shown to commit/timeout (pauses excluded); server clamps to wall time since served. Display + early bonus only. */
             response_ms: number;
+            /**
+             * @description (v2) Pause / overlay time while this gate was open; subtracted from the server gate time.
+             * @default 0
+             */
+            paused_ms: number;
         };
         /** @description Result of one gate. Health, streak, theta, SE and rating after it are in the sibling `ride`. */
         Outcome: {
@@ -495,11 +611,23 @@ export interface components {
             points: number;
             early_bonus: number;
             explanation: string | null;
+            /** @description (v2) Official server time for this gate, clamp(answered_at - opened_at - paused_ms, 300, timeout_ms). */
+            gate_ms: number;
+            /**
+             * @description (v2) Speedrun wrong gate = 5000.
+             * @enum {integer}
+             */
+            penalty_ms: 0 | 5000;
+            /** @description (v2) This gate was a rematch. */
+            rematch: boolean;
+            /** @description (v2) Wrong answer - the item returns this many gates later. */
+            rematch_in: number | null;
         };
         AnswerResult: {
             /** @description True when the presentation was already answered; the stored outcome is returned, nothing changes. */
             replayed: boolean;
             outcome: components["schemas"]["Outcome"];
+            events: components["schemas"]["GateEvents"];
             ride: components["schemas"]["Ride"];
             /** @description The ride's open presentation (prefetch); null once the ride has ended. */
             next: components["schemas"]["Presentation"] | null;
@@ -531,6 +659,7 @@ export interface components {
             trace: components["schemas"]["ThetaPoint"][];
             topics: components["schemas"]["TopicStat"][];
             gates: components["schemas"]["GateResult"][];
+            run: components["schemas"]["RunSummary"];
         };
         BankProgress: {
             bank_id: components["schemas"]["Id"];
@@ -541,6 +670,190 @@ export interface components {
             ride_count: number;
             /** @description Finished rides with >= 1 gate, oldest first (the most recent 500). */
             rides: components["schemas"]["Ride"][];
+        };
+        /**
+         * @default classic
+         * @enum {string}
+         */
+        Mode: "classic" | "speedrun";
+        /** @description Course seed; course = (bank, seed) with a fixed item order. 1 = default course. */
+        Seed: number;
+        /** @description IANA time zone name (Intl.DateTimeFormat().resolvedOptions().timeZone), e.g. Europe/Berlin. */
+        Tz: string;
+        /**
+         * @description diamond < par; gold <= 1.2 par; silver <= 1.5 par; bronze <= 2 par; else null.
+         * @enum {string|null}
+         */
+        Medal: "bronze" | "silver" | "gold" | "diamond" | null;
+        /**
+         * @description clean_run = no penalties; blitz = every gate committed (boost) in < 2 s; comeback = PB on attempt >= 3.
+         * @enum {string}
+         */
+        Title: "clean_run" | "blitz" | "comeback";
+        /**
+         * @description new -> learned (correct once) -> fluent (fast correct on 2 rides) -> locked (fast again >= 3 days later).
+         * @enum {string}
+         */
+        FluencyLevel: "new" | "learned" | "fluent" | "locked";
+        /** @description Items per level (sum = item_count). The bar shows fluent + locked of the total. */
+        FluencyCounts: {
+            new: number;
+            learned: number;
+            fluent: number;
+            locked: number;
+        };
+        CourseRef: {
+            seed: components["schemas"]["Seed"];
+            /** @description Whole bank if <= 40 items, else 20. */
+            size: number;
+            /** @description Sum over course items of (words(stem + options) / 2.5 + 1) s. */
+            par_ms: number;
+            is_default: boolean;
+        };
+        /** @description One integer per medal - thresholds in official ms (diamond = strictly under), or counts in Trophies. */
+        MedalTimes: {
+            diamond: number;
+            gold: number;
+            silver: number;
+            bronze: number;
+        };
+        /** @description Next medal above the PB ("Gold 3:02 - 4 s away"). */
+        MedalTarget: {
+            medal: components["schemas"]["Medal"];
+            target_ms: number;
+            /** @description pb_ms - target_ms (diamond adds 1 ms because it is strict). */
+            gap_ms: number;
+        };
+        /** @description Derived from finished Speedrun rides on this course (abandoned/quit runs never count). */
+        CourseRecord: {
+            /** @description Finished runs. */
+            attempts: number;
+            pb_ms: number;
+            pb_ride_id: components["schemas"]["Id"];
+            pb_at: components["schemas"]["Timestamp"];
+            medal: components["schemas"]["Medal"];
+            /** @description Sum over split indexes of the best split duration across finished runs. */
+            sum_of_best_ms: number;
+            best_split_ms: number[];
+        };
+        RunPoint: {
+            ride_id: components["schemas"]["Id"];
+            attempt: number;
+            official_ms: number;
+            medal: components["schemas"]["Medal"];
+            ended_at: components["schemas"]["Timestamp"];
+        };
+        Course: components["schemas"]["CourseRef"] & {
+            medal_ms: components["schemas"]["MedalTimes"];
+            record: components["schemas"]["CourseRecord"] | null;
+            /** @description null before a first finish or once diamond. */
+            next_medal: components["schemas"]["MedalTarget"] | null;
+            /** @description Finished runs, oldest first (the most recent 50) - the run-time chart. */
+            runs: components["schemas"]["RunPoint"][];
+        };
+        CourseList: {
+            bank_id: components["schemas"]["Id"];
+            items: components["schemas"]["Course"][];
+        };
+        /** @description Split k ends when cleared_count reaches k * ceil(n / 5) (the last split at n). */
+        Split: {
+            index: number;
+            /** @description Items cleared at this boundary. */
+            cleared: number;
+            /** @description Official time at the boundary. */
+            elapsed_ms: number;
+            /** @description Duration of this split. */
+            split_ms: number;
+            /** @description elapsed_ms - PB's elapsed at the same split (negative = ahead, green); null without a PB. */
+            pb_delta_ms: number | null;
+            /** @description Fastest-ever duration for this split index on this course (gold split). */
+            best: boolean;
+        };
+        /** @description Live-only effects of this answer (all false/null on a replay; the ride carries the state). */
+        GateEvents: {
+            /** @description Classic - 3 correct in a row restored 1 pip. */
+            pip_restored: boolean;
+            /** @description This answer cleared the bank/course. Classic shows Keep riding (use `next`) or Finish (POST quit). */
+            finish_line: boolean;
+            /** @description A split boundary was reached at this gate (Speedrun). */
+            split: components["schemas"]["Split"] | null;
+            /** @description New fluency level if this answer raised it. */
+            fluency: components["schemas"]["FluencyLevel"] | null;
+            /** @description A streak freeze was earned (medal step-up or bank cleared; max 3 held). */
+            freeze_earned: boolean;
+        };
+        /** @description Run card (Speedrun) / Classic end extras. Speedrun-only fields are null or [] in Classic. */
+        RunSummary: {
+            medal: components["schemas"]["Medal"];
+            /** @description Finished-run number on this course; null unless finished Speedrun. */
+            attempt: number | null;
+            is_pb: boolean;
+            pb_before_ms: number | null;
+            /** @description official_ms - pb_before_ms (negative = new PB). */
+            pb_delta_ms: number | null;
+            splits: components["schemas"]["Split"][];
+            sum_of_best_ms: number | null;
+            next_medal: components["schemas"]["MedalTarget"] | null;
+            /** @description Items that became fluent during this ride. */
+            newly_fluent: number;
+            fluency: components["schemas"]["FluencyCounts"];
+            titles: components["schemas"]["Title"][];
+        };
+        GhostGate: {
+            seq: number;
+            /** @description Cumulative official ms after this gate (incl. its penalty). */
+            t_ms: number;
+            correct: boolean;
+        };
+        Ghost: {
+            bank_id: components["schemas"]["Id"];
+            seed: components["schemas"]["Seed"];
+            pb: {
+                ride_id: components["schemas"]["Id"];
+                official_ms: number;
+                split_ms: number[];
+                gates: components["schemas"]["GhostGate"][];
+            } | null;
+        };
+        /** @description Read-time view - a broken streak reads 0; freezes already "spent" on missed days are not counted. */
+        Streak: {
+            current_days: number;
+            best_days: number;
+            freezes: number;
+            /** @description A ride reached 5 answered gates today. */
+            today_done: boolean;
+            /** @description Streak > 0 and today not done. */
+            at_risk: boolean;
+            /** Format: date */
+            local_date: string;
+            tz: components["schemas"]["Tz"];
+        };
+        Nudge: {
+            text: string;
+            bank_id: number | null;
+            /** @enum {string|null} */
+            mode: "classic" | "speedrun" | null;
+            seed: number | null;
+        };
+        Garage: {
+            streak: components["schemas"]["Streak"];
+            nudge: components["schemas"]["Nudge"] | null;
+        };
+        Trophies: {
+            /** @description Count of courses per best medal (same shape as medal thresholds). */
+            medals: components["schemas"]["MedalTimes"];
+            titles: {
+                title: components["schemas"]["Title"];
+                count: number;
+            }[];
+            banks: {
+                bank_id: components["schemas"]["Id"];
+                bank_name: string;
+                item_count: number;
+                fluency: components["schemas"]["FluencyCounts"];
+                /** @description Same as listCourses (default course always present). */
+                courses: components["schemas"]["Course"][];
+            }[];
         };
     };
     responses: {
@@ -708,6 +1021,10 @@ export interface components {
     parameters: {
         BankId: components["schemas"]["Id"];
         RideId: components["schemas"]["Id"];
+        /** @description (v2) Course seed; 1 = the bank's default course. */
+        Seed: components["schemas"]["Seed"];
+        /** @description (v2) IANA time zone for "today" (else the one stored by the last POST /rides, else UTC). */
+        Tz: components["schemas"]["Tz"];
         Limit: number;
         Offset: number;
     };
@@ -879,7 +1196,13 @@ export interface operations {
                      *           "best_score": 2830,
                      *           "last_ride_at": "2026-11-26T19:04:11Z",
                      *           "last_calibrated_at": null,
-                     *           "created_at": "2026-11-20T10:00:00Z"
+                     *           "created_at": "2026-11-20T10:00:00Z",
+                     *           "fluency": {
+                     *             "new": 9,
+                     *             "learned": 12,
+                     *             "fluent": 15,
+                     *             "locked": 4
+                     *           }
                      *         }
                      *       ],
                      *       "last_ride": {
@@ -901,7 +1224,16 @@ export interface operations {
                      *         "rating": 1240,
                      *         "rating_pm": 90,
                      *         "started_at": "2026-11-26T19:00:02Z",
-                     *         "ended_at": "2026-11-26T19:04:11Z"
+                     *         "ended_at": "2026-11-26T19:04:11Z",
+                     *         "mode": "classic",
+                     *         "course": null,
+                     *         "target_count": 40,
+                     *         "cleared_count": 16,
+                     *         "cleared_at": null,
+                     *         "official_ms": 49600,
+                     *         "penalty_ms": 0,
+                     *         "split_ms": [],
+                     *         "titles": []
                      *       }
                      *     }
                      */
@@ -1080,7 +1412,7 @@ export interface operations {
             query?: {
                 /** @description Exact topic filter; omit for all. */
                 topic?: string;
-                sort?: "seq" | "topic" | "difficulty" | "responses" | "p_correct";
+                sort?: "seq" | "topic" | "difficulty" | "responses" | "p_correct" | "fluency";
                 order?: "asc" | "desc";
                 limit?: components["parameters"]["Limit"];
                 offset?: components["parameters"]["Offset"];
@@ -1112,7 +1444,8 @@ export interface operations {
                      *           "prior_difficulty": -1,
                      *           "calibrated": true,
                      *           "responses": 31,
-                     *           "p_correct": 0.84
+                     *           "p_correct": 0.84,
+                     *           "fluency": "fluent"
                      *         }
                      *       ],
                      *       "total": 40,
@@ -1208,7 +1541,16 @@ export interface operations {
                      *           "rating": 1122,
                      *           "rating_pm": 166,
                      *           "started_at": "2026-11-26T19:00:02Z",
-                     *           "ended_at": "2026-11-26T19:01:00Z"
+                     *           "ended_at": "2026-11-26T19:01:00Z",
+                     *           "mode": "classic",
+                     *           "course": null,
+                     *           "target_count": 40,
+                     *           "cleared_count": 1,
+                     *           "cleared_at": null,
+                     *           "official_ms": 3100,
+                     *           "penalty_ms": 0,
+                     *           "split_ms": [],
+                     *           "titles": []
                      *         }
                      *       ]
                      *     }
@@ -1232,7 +1574,9 @@ export interface operations {
                 /**
                  * @example {
                  *       "bank_id": 1,
-                 *       "pips": 5
+                 *       "mode": "classic",
+                 *       "pips": 5,
+                 *       "tz": "Europe/Berlin"
                  *     }
                  */
                 "application/json": components["schemas"]["StartRideRequest"];
@@ -1266,7 +1610,16 @@ export interface operations {
                      *         "rating": 1000,
                      *         "rating_pm": 200,
                      *         "started_at": "2026-11-27T09:40:00Z",
-                     *         "ended_at": null
+                     *         "ended_at": null,
+                     *         "mode": "classic",
+                     *         "course": null,
+                     *         "target_count": 40,
+                     *         "cleared_count": 0,
+                     *         "cleared_at": null,
+                     *         "official_ms": 0,
+                     *         "penalty_ms": 0,
+                     *         "split_ms": [],
+                     *         "titles": []
                      *       },
                      *       "presentation": {
                      *         "id": 901,
@@ -1281,7 +1634,10 @@ export interface operations {
                      *         "topic": "HTTP",
                      *         "difficulty_label": "easy",
                      *         "speed_limit_kmh": 110,
-                     *         "gate_distance_m": 302
+                     *         "gate_distance_m": 302,
+                     *         "timeout_ms": 10884,
+                     *         "curve": -0.35,
+                     *         "rematch": false
                      *       }
                      *     }
                      */
@@ -1332,7 +1688,16 @@ export interface operations {
                      *         "rating": 1122,
                      *         "rating_pm": 166,
                      *         "started_at": "2026-11-26T19:00:02Z",
-                     *         "ended_at": "2026-11-26T19:01:00Z"
+                     *         "ended_at": "2026-11-26T19:01:00Z",
+                     *         "mode": "classic",
+                     *         "course": null,
+                     *         "target_count": 40,
+                     *         "cleared_count": 1,
+                     *         "cleared_at": null,
+                     *         "official_ms": 3100,
+                     *         "penalty_ms": 0,
+                     *         "split_ms": [],
+                     *         "titles": []
                      *       },
                      *       "trace": [
                      *         {
@@ -1370,9 +1735,31 @@ export interface operations {
                      *             "302"
                      *           ],
                      *           "topic": "HTTP",
-                     *           "response_ms": 4200
+                     *           "response_ms": 4200,
+                     *           "gate_ms": 3100,
+                     *           "penalty_ms": 0,
+                     *           "rematch": false,
+                     *           "rematch_in": null
                      *         }
-                     *       ]
+                     *       ],
+                     *       "run": {
+                     *         "medal": null,
+                     *         "attempt": null,
+                     *         "is_pb": false,
+                     *         "pb_before_ms": null,
+                     *         "pb_delta_ms": null,
+                     *         "splits": [],
+                     *         "sum_of_best_ms": null,
+                     *         "next_medal": null,
+                     *         "newly_fluent": 0,
+                     *         "fluency": {
+                     *           "new": 39,
+                     *           "learned": 1,
+                     *           "fluent": 0,
+                     *           "locked": 0
+                     *         },
+                     *         "titles": []
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["RideSummary"];
@@ -1398,7 +1785,8 @@ export interface operations {
                  *       "presentation_id": 901,
                  *       "lane": 1,
                  *       "commit": "boost",
-                 *       "response_ms": 4200
+                 *       "response_ms": 4200,
+                 *       "paused_ms": 0
                  *     }
                  */
                 "application/json": components["schemas"]["AnswerRequest"];
@@ -1423,7 +1811,18 @@ export interface operations {
                      *         "correct_lane": 1,
                      *         "points": 130,
                      *         "early_bonus": 30,
-                     *         "explanation": "404 means Not Found."
+                     *         "explanation": "404 means Not Found.",
+                     *         "gate_ms": 3100,
+                     *         "penalty_ms": 0,
+                     *         "rematch": false,
+                     *         "rematch_in": null
+                     *       },
+                     *       "events": {
+                     *         "pip_restored": false,
+                     *         "finish_line": false,
+                     *         "split": null,
+                     *         "fluency": "learned",
+                     *         "freeze_earned": false
                      *       },
                      *       "ride": {
                      *         "id": 43,
@@ -1444,7 +1843,16 @@ export interface operations {
                      *         "rating": 1122,
                      *         "rating_pm": 166,
                      *         "started_at": "2026-11-27T09:40:00Z",
-                     *         "ended_at": null
+                     *         "ended_at": null,
+                     *         "mode": "classic",
+                     *         "course": null,
+                     *         "target_count": 40,
+                     *         "cleared_count": 1,
+                     *         "cleared_at": null,
+                     *         "official_ms": 3100,
+                     *         "penalty_ms": 0,
+                     *         "split_ms": [],
+                     *         "titles": []
                      *       },
                      *       "next": {
                      *         "id": 902,
@@ -1459,7 +1867,10 @@ export interface operations {
                      *         "topic": "Databases",
                      *         "difficulty_label": "medium",
                      *         "speed_limit_kmh": 90,
-                     *         "gate_distance_m": 284
+                     *         "gate_distance_m": 284,
+                     *         "timeout_ms": 12360,
+                     *         "curve": -0.35,
+                     *         "rematch": false
                      *       }
                      *     }
                      */
@@ -1494,6 +1905,228 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getGarage: {
+        parameters: {
+            query?: {
+                /** @description (v2) IANA time zone for "today" (else the one stored by the last POST /rides, else UTC). */
+                tz?: components["parameters"]["Tz"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Streak for the local day and at most one nudge. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "streak": {
+                     *         "current_days": 6,
+                     *         "best_days": 9,
+                     *         "freezes": 2,
+                     *         "today_done": false,
+                     *         "at_risk": true,
+                     *         "local_date": "2026-11-29",
+                     *         "tz": "Europe/Berlin"
+                     *       },
+                     *       "nudge": {
+                     *         "text": "Your ghost on Web & Systems Engineering is 4 s from Gold.",
+                     *         "bank_id": 1,
+                     *         "mode": "speedrun",
+                     *         "seed": 1
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Garage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listCourses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bank_id: components["parameters"]["BankId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Courses with records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "bank_id": 1,
+                     *       "items": [
+                     *         {
+                     *           "seed": 1,
+                     *           "size": 40,
+                     *           "is_default": true,
+                     *           "par_ms": 152000,
+                     *           "medal_ms": {
+                     *             "diamond": 152000,
+                     *             "gold": 182400,
+                     *             "silver": 228000,
+                     *             "bronze": 304000
+                     *           },
+                     *           "record": {
+                     *             "attempts": 3,
+                     *             "pb_ms": 186400,
+                     *             "pb_ride_id": 57,
+                     *             "pb_at": "2026-11-28T18:12:40Z",
+                     *             "medal": "silver",
+                     *             "sum_of_best_ms": 179900,
+                     *             "best_split_ms": [
+                     *               35100,
+                     *               37200,
+                     *               36000,
+                     *               34800,
+                     *               36800
+                     *             ]
+                     *           },
+                     *           "next_medal": {
+                     *             "medal": "gold",
+                     *             "target_ms": 182400,
+                     *             "gap_ms": 4000
+                     *           },
+                     *           "runs": [
+                     *             {
+                     *               "ride_id": 57,
+                     *               "attempt": 3,
+                     *               "official_ms": 186400,
+                     *               "medal": "silver",
+                     *               "ended_at": "2026-11-28T18:12:40Z"
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CourseList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getGhost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bank_id: components["parameters"]["BankId"];
+                /** @description (v2) Course seed; 1 = the bank's default course. */
+                seed: components["parameters"]["Seed"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ghost timeline (cumulative official ms after each gate). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "bank_id": 1,
+                     *       "seed": 1,
+                     *       "pb": {
+                     *         "ride_id": 57,
+                     *         "official_ms": 186400,
+                     *         "split_ms": [
+                     *           35100,
+                     *           73900,
+                     *           110200,
+                     *           147300,
+                     *           186400
+                     *         ],
+                     *         "gates": [
+                     *           {
+                     *             "seq": 1,
+                     *             "t_ms": 3400,
+                     *             "correct": true
+                     *           },
+                     *           {
+                     *             "seq": 2,
+                     *             "t_ms": 11900,
+                     *             "correct": false
+                     *           }
+                     *         ]
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Ghost"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTrophies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trophy room. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "medals": {
+                     *         "diamond": 0,
+                     *         "gold": 1,
+                     *         "silver": 2,
+                     *         "bronze": 0
+                     *       },
+                     *       "titles": [
+                     *         {
+                     *           "title": "clean_run",
+                     *           "count": 2
+                     *         }
+                     *       ],
+                     *       "banks": [
+                     *         {
+                     *           "bank_id": 1,
+                     *           "bank_name": "Web & Systems Engineering",
+                     *           "item_count": 40,
+                     *           "fluency": {
+                     *             "new": 9,
+                     *             "learned": 12,
+                     *             "fluent": 15,
+                     *             "locked": 4
+                     *           },
+                     *           "courses": []
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Trophies"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
 }

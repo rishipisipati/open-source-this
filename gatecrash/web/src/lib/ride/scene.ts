@@ -42,6 +42,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { panelTexture, signTexture } from './textures';
+import type { Wildlife } from './wildlife';
 
 export const LANE_W = 3.2;
 export const laneX = (i: number) => (i - 1.5) * LANE_W;
@@ -49,13 +50,18 @@ const ROAD_HALF = LANE_W * 2;
 const SEG = 36; // road segment length (4 dash periods of 3 m dash + 6 m gap)
 const NSEG = 16;
 const BAND = 240; // pine band length
-const PANEL_W = 3.0;
-const PANEL_H = 1.7;
-const BEAM_Y = 6.2;
+const PANEL_W = 3.1; // spec 3.2 x 2.1; 3.1 leaves a gap between neighbouring lanes (3.2 m apart)
+const PANEL_H = 2.03;
+const BEAM_Y = 6.7;
 const PANEL_Y = BEAM_Y - 0.45 - PANEL_H / 2 - 0.05;
-const CAM_BACK = 4.2;
-const CAM_UP = 2.9;
-const FOV = 56; // spec says 62; 56 keeps gate text legible at 1280 px wide
+const CAM_BACK = 6.0; // spec 3.8 m; at 0.68 scale 3.8 m filled a third of the screen
+const CAM_UP = 2.4;
+const LOOK_AHEAD = 22;
+const LOOK_Y = -2.4; // puts the bike centre at ~62% of the viewport height
+const FOV = 60;
+const BIKE_SCALE = 0.68; // v1 0.85 x 0.8
+/** Road bend: lateral offset = BEND * curve * d^2 at d metres ahead of the camera (vertex shader). */
+const BEND = 0.002;
 
 export interface Palette {
   [k: string]: string;
@@ -72,6 +78,8 @@ export function readPalette(): Palette {
     p[`lane-${l}-ink`] = cs.getPropertyValue(`--lane-${l}-ink`).trim() || '#ffffff';
   }
   p['success'] = cs.getPropertyValue('--success').trim() || '#1fa971';
+  p['ghost'] = cs.getPropertyValue('--ghost-rider').trim() || '#7fd6ff';
+  p['ghost-alpha'] = cs.getPropertyValue('--ghost-rider-alpha').trim() || '0.38';
   return p;
 }
 
@@ -170,6 +178,13 @@ export class RideScene {
   private flash: { lane: number; t: number } | null = null;
   private correctHi: { lane: number; t: number } | null = null;
   private time = 0;
+  private bendU = { value: 0 };
+  private camZU = { value: 0 };
+  private bendTarget = 0;
+  private ghost: { group: Group; mats: MeshBasicMaterial[] } | null = null;
+  private ghostX = laneX(0);
+  private wasBoosting = false;
+  wild: Wildlife | null = null;
 
   constructor(private canvas: HTMLCanvasElement, palette: Palette) {
     this.p = palette;
@@ -197,7 +212,7 @@ export class RideScene {
     this.ring.position.y = 0.06;
     this.scene.add(this.ring);
 
-    this.shardMat = this.track(new MeshLambertMaterial({ flatShading: true }));
+    this.shardMat = this.bendMat(this.track(new MeshLambertMaterial({ flatShading: true })));
     this.shardMesh = new InstancedMesh(this.track(new TetrahedronGeometry(0.28)), this.shardMat, 48);
     this.shardMesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.shardMesh.count = 0;
@@ -205,9 +220,38 @@ export class RideScene {
     this.scene.add(this.shardMesh);
   }
 
+  /** Attach scenery wildlife (lazy so the scene stays usable without it). */
+  addWildlife(make: (scene: Scene, palette: Palette, bend: <T extends Material>(m: T) => T) => Wildlife) {
+    this.wild = make(this.scene, this.p, (m) => this.bendMat(m));
+  }
+
   private track<T extends { dispose(): void }>(d: T): T {
     this.disposables.push(d);
     return d;
+  }
+
+  /** Curved-world vertex patch: world x shifts by bend * d^2 with d = distance ahead of the camera. */
+  bendMat<T extends Material>(m: T): T {
+    const bend = this.bendU;
+    const camZ = this.camZU;
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms['uBend'] = bend;
+      sh.uniforms['uCamZ'] = camZ;
+      sh.vertexShader = 'uniform float uBend;\nuniform float uCamZ;\n' + sh.vertexShader.replace(
+        '#include <project_vertex>',
+        `vec4 mvPosition = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+  mvPosition = instanceMatrix * mvPosition;
+#endif
+  vec4 bw = modelMatrix * mvPosition;
+  float bd = max(0.0, uCamZ - bw.z);
+  bw.x += uBend * bd * bd;
+  mvPosition = viewMatrix * bw;
+  gl_Position = projectionMatrix * mvPosition;`,
+      );
+    };
+    m.customProgramCacheKey = () => 'bend';
+    return m;
   }
 
   // ------------------------------------------------------------------ build
@@ -309,7 +353,7 @@ export class RideScene {
     }
     const geo = this.track(mergeGeometries(parts) as BufferGeometry);
     parts.forEach((p) => p.dispose());
-    const mat = this.track(new MeshBasicMaterial({ vertexColors: true }));
+    const mat = this.bendMat(this.track(new MeshBasicMaterial({ vertexColors: true })));
     for (let i = 0; i < NSEG; i++) {
       const m = new Mesh(geo, mat);
       m.frustumCulled = false;
@@ -320,7 +364,7 @@ export class RideScene {
     const tg = this.track(new PlaneGeometry(LANE_W - 0.2, SEG * NSEG));
     tg.rotateX(-Math.PI / 2);
     ['a', 'b', 'c', 'd'].forEach((l, i) => {
-      const m = new Mesh(tg, this.track(new MeshBasicMaterial({ color: new Color(this.p[`lane-${l}`]), transparent: true, opacity: 0.07, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })));
+      const m = new Mesh(tg, this.bendMat(this.track(new MeshBasicMaterial({ color: new Color(this.p[`lane-${l}`]), transparent: true, opacity: 0.07, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }))));
       m.position.set(laneX(i), 0.015, 0);
       m.renderOrder = 1;
       this.tints.push(m);
@@ -359,7 +403,7 @@ export class RideScene {
     const geo = this.track(mergeGeometries(parts) as BufferGeometry);
     parts.forEach((p) => p.dispose());
     geo.computeVertexNormals();
-    const mat = this.track(new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    const mat = this.bendMat(this.track(new MeshLambertMaterial({ vertexColors: true, flatShading: true })));
     for (let i = 0; i < 4; i++) {
       const m = new Mesh(geo, mat);
       m.frustumCulled = false;
@@ -405,17 +449,18 @@ export class RideScene {
     shadow.scale.set(0.55, 1.4, 1);
     shadow.position.y = 0.04;
     this.bike.add(shadow);
-    this.bike.scale.setScalar(0.85);
+    this.bike.scale.setScalar(BIKE_SCALE);
     this.scene.add(this.bike);
   }
 
   // ------------------------------------------------------------------ gates and signs
-  setGate(options: string[], z: number) {
+  setGate(options: string[], z: number, curve = 0) {
+    this.bendTarget = curve;
     this.clearGate();
     const group = new Group();
     const textures: Texture[] = [];
     const disp: { dispose(): void }[] = [];
-    const t = <T extends { dispose(): void }>(d: T) => (disp.push(d), d);
+    const t = <T extends { dispose(): void }>(d: T) => (disp.push(d), d instanceof Material ? this.bendMat(d) : d);
     const post = t(new MeshLambertMaterial({ color: new Color(this.p['gate-post']), flatShading: true }));
     const frame = t(new MeshLambertMaterial({ color: new Color(this.p['gate-frame']), flatShading: true, emissive: new Color(this.p['gate-frame']), emissiveIntensity: 0.25 }));
     for (const sx of [-1, 1]) {
@@ -437,7 +482,7 @@ export class RideScene {
     const og = t(new PlaneGeometry(PANEL_W + 0.2, PANEL_H + 0.2));
     options.forEach((text, i) => {
       const l = 'abcd'[i] as string;
-      const tex = panelTexture(text, 'ABCD'[i] as string, this.p[`lane-${l}`] as string, this.p[`lane-${l}-ink`] as string, this.p['face'] as string, this.p['sign-ink'] as string);
+      const tex = panelTexture(text, this.p[`lane-${l}`] as string, this.p[`lane-${l}-ink`] as string);
       textures.push(tex);
       const panel = new Mesh(pg, t(new MeshBasicMaterial({ map: tex, transparent: true })));
       panel.position.set(laneX(i), PANEL_Y, 0.42);
@@ -471,15 +516,16 @@ export class RideScene {
     this.gate = null;
   }
 
-  showSign(limit: number, z: number) {
+  showSign(limit: number, z: number, curve = 0) {
+    void curve;
     this.clearSign();
     const tex = signTexture(limit, this.p['sign-ring'] as string, this.p['face'] as string, this.p['sign-ink'] as string);
     const group = new Group();
-    const pole = new Mesh(new CylinderGeometry(0.06, 0.06, 2.4, 6), new MeshLambertMaterial({ color: new Color(this.p['gate-post']) }));
+    const pole = new Mesh(new CylinderGeometry(0.06, 0.06, 2.4, 6), this.bendMat(new MeshLambertMaterial({ color: new Color(this.p['gate-post']) })));
     pole.position.y = 1.2;
-    const disc = new Mesh(new CircleGeometry(0.75, 24), new MeshBasicMaterial({ map: tex }));
+    const disc = new Mesh(new CircleGeometry(0.75, 24), this.bendMat(new MeshBasicMaterial({ map: tex })));
     disc.position.y = 2.9;
-    const back = new Mesh(new CircleGeometry(0.77, 24), new MeshLambertMaterial({ color: 0xb8c2cc }));
+    const back = new Mesh(new CircleGeometry(0.77, 24), this.bendMat(new MeshLambertMaterial({ color: 0xb8c2cc })));
     back.position.set(0, 2.9, -0.02);
     back.rotation.y = Math.PI;
     group.add(pole, disc, back);
@@ -541,8 +587,12 @@ export class RideScene {
   }
 
   // ------------------------------------------------------------------ per frame
-  update(dt: number, f: { bikeZ: number; gateZ?: number | null; lane: number; speed: number; boosting: boolean; reduced: boolean; over: boolean }) {
+  update(dt: number, f: { bikeZ: number; gateZ?: number | null; lane: number; speed: number; boosting: boolean; reduced: boolean; over: boolean; ghostZ?: number | null; ghostLane?: number }) {
     this.time += dt;
+    // bend eases toward the open gate's curve; a tight curve while blitzing makes the bike skid (visual only)
+    this.bendU.value += (BEND * this.bendTarget - this.bendU.value) * (1 - Math.exp(-dt / 0.8));
+    if (f.boosting && !this.wasBoosting && Math.abs(this.bendTarget) > 0.6 && !f.reduced) this.wobbleT = 0;
+    this.wasBoosting = f.boosting;
     // lane tween (~180 ms) with lean into the change (up to 14 deg)
     const target = laneX(f.lane);
     const k = 1 - Math.exp(-dt / 0.06);
@@ -556,7 +606,7 @@ export class RideScene {
     if (this.wobbleT >= 0) {
       this.wobbleT += dt;
       const t = this.wobbleT / 0.5;
-      roll += t < 1 ? 0.14 * Math.sin(t * Math.PI * 6) * (1 - t) : 0;
+      roll += t < 1 ? 0.17 * Math.sin(t * Math.PI * 6) * (1 - t) : 0;
       if (t >= 1) this.wobbleT = -1;
     }
     this.tuck += ((f.boosting ? 1 : 0) - this.tuck) * (1 - Math.exp(-dt / 0.12));
@@ -566,7 +616,7 @@ export class RideScene {
     this.rider.position.y = 1.0 - 0.12 * this.tuck;
 
     // camera: chase, x follows lane (damped), FOV kick when boosting
-    const fovTarget = FOV + (f.boosting && !f.reduced ? 6 : 0);
+    const fovTarget = FOV + (f.boosting && !f.reduced ? 4 : 0);
     this.fov += (fovTarget - this.fov) * (1 - Math.exp(-dt / 0.15));
     this.camera.fov = this.fov;
     this.camera.updateProjectionMatrix();
@@ -580,7 +630,12 @@ export class RideScene {
       if (this.shakeT >= 0.35) this.shakeT = -1;
     }
     this.camera.position.set(this.camX + sx, CAM_UP + sy, f.bikeZ + CAM_BACK);
-    this.camera.lookAt(this.camX, -1.1, f.bikeZ - 18);
+    this.camZU.value = this.camera.position.z;
+    // camera yaws into the bend (up to ~6 deg): look at where the bent road is 22 m ahead
+    const la = LOOK_AHEAD + CAM_BACK;
+    this.camera.lookAt(this.camX + this.bendU.value * la * la, LOOK_Y, f.bikeZ - LOOK_AHEAD);
+    this.updateGhost(dt, f.ghostZ ?? null, f.ghostLane ?? 0);
+    this.wild?.update(dt, f.bikeZ, f.reduced);
 
     // endless world: recycle road segments and pine bands around the bike
     const base = Math.floor(f.bikeZ / SEG) * SEG;
@@ -596,7 +651,7 @@ export class RideScene {
     const g = this.gate;
     if (g) {
       const ahead = f.bikeZ - g.z;
-      const s = ahead > 32 ? 0.85 : ahead < 24 ? 1 : 0.85 + (0.15 * (32 - ahead)) / 8;
+      const s = ahead > 70 ? 0.9 : ahead < 45 ? 1 : 0.9 + (0.1 * (70 - ahead)) / 25;
       g.group.scale.setScalar(s);
       g.panels.forEach((p, i) => {
         const m = p.material as MeshBasicMaterial;
@@ -656,6 +711,57 @@ export class RideScene {
     this.shardMesh.instanceMatrix.needsUpdate = true;
   }
 
+  // ------------------------------------------------------------------ PB ghost rider
+  private buildGhost() {
+    const col = new Color(this.p['ghost'] ?? '#7fd6ff');
+    const alpha = Number(this.p['ghost-alpha']) || 0.38;
+    const mats: MeshBasicMaterial[] = [];
+    const group = new Group();
+    this.bike.traverse((o) => {
+      if (o instanceof Mesh && o.geometry.type !== 'CircleGeometry') {
+        const m = this.bendMat(this.track(new MeshBasicMaterial({ color: col, transparent: true, opacity: alpha, depthWrite: false })));
+        mats.push(m);
+        const g = new Mesh(o.geometry, m);
+        o.updateWorldMatrix(true, false);
+        const local = new Matrix4().copy(this.bike.matrixWorld).invert().multiply(o.matrixWorld);
+        g.applyMatrix4(local);
+        group.add(g);
+      }
+    });
+    group.scale.setScalar(BIKE_SCALE);
+    group.visible = false;
+    this.scene.add(group);
+    this.ghost = { group, mats };
+  }
+
+  private updateGhost(dt: number, z: number | null, lane: number) {
+    if (z == null) {
+      if (this.ghost) this.ghost.group.visible = false;
+      return;
+    }
+    if (!this.ghost) {
+      this.bike.position.set(0, 0, 0);
+      this.bike.rotation.set(0, 0, 0);
+      this.bike.scale.setScalar(1);
+      this.bike.updateMatrixWorld(true);
+      this.buildGhost();
+      this.bike.scale.setScalar(BIKE_SCALE);
+    }
+    const g = this.ghost as { group: Group };
+    this.ghostX += (laneX(lane) - this.ghostX) * (1 - Math.exp(-dt / 0.2));
+    g.group.position.set(this.ghostX, 0, z);
+    g.group.visible = true;
+  }
+
+  /** Screen position (CSS px) of the ghost's "Best" label, or null when hidden or farther than 60 m. */
+  ghostLabel(w: number, h: number, bikeZ: number): { x: number; y: number } | null {
+    const g = this.ghost?.group;
+    if (!g || !g.visible || Math.abs(bikeZ - g.position.z) > 60 || g.position.z > bikeZ + 1) return null;
+    const v = new Vector3(g.position.x + this.bendU.value * (this.camZU.value - g.position.z) ** 2, 1.9, g.position.z).project(this.camera);
+    if (v.z > 1) return null;
+    return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
+  }
+
   render() {
     this.renderer.render(this.scene, this.camera);
   }
@@ -668,6 +774,7 @@ export class RideScene {
   }
 
   dispose() {
+    this.wild?.dispose();
     this.clearGate();
     this.clearSign();
     for (const d of this.disposables) d.dispose();

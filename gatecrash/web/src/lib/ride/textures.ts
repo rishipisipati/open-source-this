@@ -1,12 +1,11 @@
 // Canvas textures for the Ride scene: gate option panels and the speed-limit sign.
-// Panel layout follows the spec in design px for a 240 x 136 panel (3.0 x 1.7 m), drawn at SCALE x.
+// v2 panel: 3.2 x 2.1 m drawn as 256 x 168 design px at SCALE x; answer text only (no lane letters).
 import { CanvasTexture, SRGBColorSpace, LinearMipmapLinearFilter, LinearFilter } from 'three';
 
-export const PANEL_W = 200;
-export const PANEL_H = 113;
-const SCALE = 4;
-const PAD = 9;
-const BADGE_R = 18;
+export const PANEL_W = 256;
+export const PANEL_H = 168;
+const SCALE = 3;
+const PAD = 12;
 export const DISPLAY_FONT = '"Fredoka Variable", "Fredoka", ui-rounded, system-ui, sans-serif';
 
 function shade(hex: string, amt: number): string {
@@ -64,25 +63,23 @@ export interface TextFit {
   lines: string[];
 }
 
-/** Spec sizing: <=12 chars 40, 13-30: 28, 31-55: 22, 56-80: 18; max 3 lines; then 16 px and 4 lines; never truncate. */
+/** Spec-v2 sizing: <=10 chars 52, 11-24: 40, 25-44: 32, 45-64: 26, 65-80: 22; max 3 lines, balanced;
+ *  longer or not fitting: 20 px, 4 lines (then smaller only if it still overflows). Never truncate. */
 export function fitOption(ctx: CanvasRenderingContext2D, text: string, maxW: number, maxH: number): TextFit {
   const n = text.length;
-  const start = n <= 12 ? 40 : n <= 30 ? 28 : n <= 55 ? 22 : 18;
-  // step down gently from the spec size so a 2-line option keeps a large size
-  const sizes: number[] = [];
-  for (let s = start; s >= 12; s -= s > 20 ? 2 : 1) sizes.push(s);
-  for (const size of sizes) {
+  const start = n <= 10 ? 52 : n <= 24 ? 40 : n <= 44 ? 32 : n <= 64 ? 26 : n <= 80 ? 22 : 20;
+  for (let size = start; size >= 12; size -= size > 22 ? 2 : 1) {
     ctx.font = `600 ${size}px ${DISPLAY_FONT}`;
     const lines = balanced(ctx, text, maxW);
-    const maxLines = size >= 18 ? 3 : 4;
-    if (lines.length <= maxLines && lines.length * size * 1.15 <= maxH + 1) return { size, lines };
+    const maxLines = size > 20 ? 3 : 4;
+    if (lines.length <= maxLines && lines.length * size * 1.12 <= maxH + 1) return { size, lines };
   }
   const size = 12;
   ctx.font = `600 ${size}px ${DISPLAY_FONT}`;
   return { size, lines: balanced(ctx, text, maxW) };
 }
 
-export function panelTexture(text: string, letter: string, fill: string, ink: string, face: string, badgeInk: string): CanvasTexture {
+export function panelTexture(text: string, fill: string, ink: string): CanvasTexture {
   const c = document.createElement('canvas');
   c.width = PANEL_W * SCALE;
   c.height = PANEL_H * SCALE;
@@ -93,14 +90,14 @@ export function panelTexture(text: string, letter: string, fill: string, ink: st
   ctx.fillStyle = fill;
   ctx.fillRect(0, 0, W, H);
   // facets: lighter upper-left triangle, darker right triangle, bottom shadow strip
-  ctx.fillStyle = shade(fill, 0.14);
+  ctx.fillStyle = shade(fill, 0.12);
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(W * 0.9, 0);
   ctx.lineTo(0, H * 1.05);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = shade(fill, -0.1);
+  ctx.fillStyle = shade(fill, -0.08);
   ctx.beginPath();
   ctx.moveTo(W, 0);
   ctx.lineTo(W, H);
@@ -108,26 +105,16 @@ export function panelTexture(text: string, letter: string, fill: string, ink: st
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = shade(fill, -0.22);
-  ctx.fillRect(0, H * 0.94, W, H * 0.06);
-  // letter badge
-  const cy = PAD + BADGE_R - 4;
-  ctx.fillStyle = face;
-  ctx.beginPath();
-  ctx.arc(W / 2, cy, BADGE_R, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = badgeInk;
-  ctx.font = `700 23px ${DISPLAY_FONT}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(letter, W / 2, cy + 1.5);
-  // option text in the area below the badge
-  const top = cy + BADGE_R + 4;
-  const areaH = H * 0.94 - top - 4;
+  ctx.fillRect(0, H * 0.95, W, H * 0.05);
+  // answer text, centred vertically
+  const areaH = H * 0.95 - PAD * 2;
   const fit = fitOption(ctx, text, W - PAD * 2, areaH);
   ctx.font = `600 ${fit.size}px ${DISPLAY_FONT}`;
   ctx.fillStyle = ink;
-  const lh = fit.size * 1.15;
-  const y0 = top + (areaH - lh * fit.lines.length) / 2 + lh / 2;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const lh = fit.size * 1.12;
+  const y0 = PAD + (areaH - lh * fit.lines.length) / 2 + lh / 2;
   fit.lines.forEach((l, i) => ctx.fillText(l, W / 2, y0 + i * lh));
   return finish(c);
 }

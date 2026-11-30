@@ -231,7 +231,8 @@ async fn recalibrate_updates_items_and_stamps_bank() {
 #[tokio::test]
 async fn progress_lists_finished_rides_oldest_first() {
     let app = TestApp::authed().await;
-    let id = bank_id(&app, "World Geography").await;
+    // Everyday Science: the two seeded Classic rides (the other banks also carry Speedrun runs).
+    let id = bank_id(&app, "Everyday Science").await;
     let r = app.get(&format!("/api/banks/{id}/progress")).await;
     expect("GET", "/api/banks/{bank_id}/progress", &r, 200);
     let rides = r.body["rides"].as_array().expect("rides").clone();

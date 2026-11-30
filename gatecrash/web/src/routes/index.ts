@@ -7,6 +7,7 @@ import RideResults from './RideResults.svelte';
 import Banks from './Banks.svelte';
 import BankDetail from './BankDetail.svelte';
 import Progress from './Progress.svelte';
+import Trophies from './Trophies.svelte';
 
 export interface AppRoute {
   path: string;
@@ -27,6 +28,7 @@ export const ROUTES: AppRoute[] = [
   { path: '/', label: 'Garage', component: Garage, key: 'h' },
   { path: '/banks', label: 'Banks', component: Banks, key: 'b' },
   { path: '/progress', label: 'Progress', component: Progress, key: 'p' },
+  { path: '/trophies', label: 'Trophies', title: 'Trophy room', component: Trophies, key: 't' },
   { path: '/banks/:id', label: 'Bank', component: BankDetail, nav: false },
   { path: '/ride/:bank', label: 'Ride', component: Ride, nav: false, chrome: false },
   { path: '/rides/:id', label: 'Ride results', component: RideResults, nav: false },

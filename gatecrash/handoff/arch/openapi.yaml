@@ -1,9 +1,9 @@
-# Gatecrash contract (FROZEN). Extends the template base unchanged (auth paths, cookie scheme, Problem,
+# Gatecrash contract (FROZEN v2, 2026-11-29; v2 additions marked (v2), see changes-v2.md). Extends the template base unchanged (auth paths, cookie scheme, Problem,
 # shared responses). Domain: banks (incl. garage), rides, progress. Read endpoints.md and ADR.md first.
 openapi: 3.1.0
 info:
   title: Gatecrash API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Conventions:
     - JSON everywhere. Timestamps are RFC3339 UTC. Points/scores are integers; theta, b and SE are doubles.
@@ -27,6 +27,10 @@ tags:
     description: Ride lifecycle (start, answer, quit, results).
   - name: progress
     description: Rating over rides per bank.
+  - name: garage
+    description: (v2) Streak, freezes and the nudge line.
+  - name: records
+    description: (v2) Speedrun courses, records, PB ghost, trophy room.
 
 paths:
   /api/auth/login:
@@ -126,6 +130,11 @@ paths:
                     last_ride_at: '2026-11-26T19:04:11Z'
                     last_calibrated_at: null
                     created_at: '2026-11-20T10:00:00Z'
+                    fluency:
+                      new: 9
+                      learned: 12
+                      fluent: 15
+                      locked: 4
                 last_ride:
                   id: 42
                   bank_id: 1
@@ -146,6 +155,15 @@ paths:
                   rating_pm: 90
                   started_at: '2026-11-26T19:00:02Z'
                   ended_at: '2026-11-26T19:04:11Z'
+                  mode: classic
+                  course: null
+                  target_count: 40
+                  cleared_count: 16
+                  cleared_at: null
+                  official_ms: 49600
+                  penalty_ms: 0
+                  split_ms: []
+                  titles: []
         '401': {$ref: '#/components/responses/Unauthorized'}
     post:
       tags: [banks]
@@ -272,7 +290,7 @@ paths:
           schema: {type: string, maxLength: 60}
         - name: sort
           in: query
-          schema: {type: string, enum: [seq, topic, difficulty, responses, p_correct], default: seq}
+          schema: {type: string, enum: [seq, topic, difficulty, responses, p_correct, fluency], default: seq}
         - name: order
           in: query
           schema: {type: string, enum: [asc, desc], default: asc}
@@ -296,6 +314,7 @@ paths:
                     calibrated: true
                     responses: 31
                     p_correct: 0.84
+                    fluency: fluent
                 total: 40
                 limit: 50
                 offset: 0
@@ -367,6 +386,15 @@ paths:
                     rating_pm: 166
                     started_at: '2026-11-26T19:00:02Z'
                     ended_at: '2026-11-26T19:01:00Z'
+                    mode: classic
+                    course: null
+                    target_count: 40
+                    cleared_count: 1
+                    cleared_at: null
+                    official_ms: 3100
+                    penalty_ms: 0
+                    split_ms: []
+                    titles: []
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
 
@@ -375,7 +403,7 @@ paths:
       tags: [rides]
       operationId: startRide
       summary: Start a ride (any other active ride of this user ends as `abandoned`); returns the first presentation.
-      description: 404 unknown bank; 409 `bank-too-small` when the bank has fewer than 4 items; 422 pips out of 1-10.
+      description: 404 unknown bank; 409 `bank-too-small` when the bank has fewer than 4 items; 422 pips out of 1-10, unknown tz, seed together with new_course. (v2) mode/seed/new_course/tz; R-restart = start the same course again.
       requestBody:
         required: true
         content:
@@ -383,7 +411,9 @@ paths:
             schema: {$ref: '#/components/schemas/StartRideRequest'}
             example:
               bank_id: 1
+              mode: classic
               pips: 5
+              tz: Europe/Berlin
       responses:
         '201':
           description: Ride started.
@@ -411,6 +441,15 @@ paths:
                   rating_pm: 200
                   started_at: '2026-11-27T09:40:00Z'
                   ended_at: null
+                  mode: classic
+                  course: null
+                  target_count: 40
+                  cleared_count: 0
+                  cleared_at: null
+                  official_ms: 0
+                  penalty_ms: 0
+                  split_ms: []
+                  titles: []
                 presentation:
                   id: 901
                   seq: 1
@@ -420,6 +459,9 @@ paths:
                   difficulty_label: easy
                   speed_limit_kmh: 110
                   gate_distance_m: 302
+                  timeout_ms: 10884
+                  curve: -0.35
+                  rematch: false
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -431,7 +473,7 @@ paths:
     get:
       tags: [rides]
       operationId: getRide
-      summary: Ride results - state, theta trace, per-topic accuracy and answered gates (the open presentation is excluded).
+      summary: Ride results / run card - state, theta trace, per-topic accuracy, answered gates (open one excluded), (v2) run summary.
       responses:
         '200':
           description: Ride summary.
@@ -459,6 +501,15 @@ paths:
                   rating_pm: 166
                   started_at: '2026-11-26T19:00:02Z'
                   ended_at: '2026-11-26T19:01:00Z'
+                  mode: classic
+                  course: null
+                  target_count: 40
+                  cleared_count: 1
+                  cleared_at: null
+                  official_ms: 3100
+                  penalty_ms: 0
+                  split_ms: []
+                  titles: []
                 trace:
                   - n: 1
                     rating: 1122
@@ -484,6 +535,26 @@ paths:
                     options: ['401', '404', '500', '302']
                     topic: HTTP
                     response_ms: 4200
+                    gate_ms: 3100
+                    penalty_ms: 0
+                    rematch: false
+                    rematch_in: null
+                run:
+                  medal: null
+                  attempt: null
+                  is_pb: false
+                  pb_before_ms: null
+                  pb_delta_ms: null
+                  splits: []
+                  sum_of_best_ms: null
+                  next_medal: null
+                  newly_fluent: 0
+                  fluency:
+                    new: 39
+                    learned: 1
+                    fluent: 0
+                    locked: 0
+                  titles: []
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
 
@@ -509,6 +580,7 @@ paths:
               lane: 1
               commit: boost
               response_ms: 4200
+              paused_ms: 0
       responses:
         '200':
           description: Outcome, updated ride and the next presentation (null once the ride ended).
@@ -527,6 +599,16 @@ paths:
                   points: 130
                   early_bonus: 30
                   explanation: 404 means Not Found.
+                  gate_ms: 3100
+                  penalty_ms: 0
+                  rematch: false
+                  rematch_in: null
+                events:
+                  pip_restored: false
+                  finish_line: false
+                  split: null
+                  fluency: learned
+                  freeze_earned: false
                 ride:
                   id: 43
                   bank_id: 1
@@ -547,6 +629,15 @@ paths:
                   rating_pm: 166
                   started_at: '2026-11-27T09:40:00Z'
                   ended_at: null
+                  mode: classic
+                  course: null
+                  target_count: 40
+                  cleared_count: 1
+                  cleared_at: null
+                  official_ms: 3100
+                  penalty_ms: 0
+                  split_ms: []
+                  titles: []
                 next:
                   id: 902
                   seq: 2
@@ -556,6 +647,9 @@ paths:
                   difficulty_label: medium
                   speed_limit_kmh: 90
                   gate_distance_m: 284
+                  timeout_ms: 12360
+                  curve: -0.35
+                  rematch: false
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -567,7 +661,7 @@ paths:
     post:
       tags: [rides]
       operationId: quitRide
-      summary: End an active ride with end_reason quit; the open presentation is discarded. Idempotent once ended.
+      summary: End an active ride with end_reason quit - or finished when the ride already crossed the finish line (v2, Classic Finish choice). Open presentation discarded. Idempotent once ended.
       responses:
         '200':
           description: Final ride state.
@@ -579,6 +673,145 @@ paths:
                   $ref: '#/components/examples/RideEnded'
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/garage:
+    get:
+      tags: [garage]
+      operationId: getGarage
+      summary: (v2) Garage extras - daily streak with freezes and the server-composed nudge line (banks come from GET /api/banks).
+      parameters:
+        - $ref: '#/components/parameters/Tz'
+      responses:
+        '200':
+          description: Streak for the local day and at most one nudge.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Garage'}
+              example:
+                streak:
+                  current_days: 6
+                  best_days: 9
+                  freezes: 2
+                  today_done: false
+                  at_risk: true
+                  local_date: '2026-11-29'
+                  tz: Europe/Berlin
+                nudge:
+                  text: Your ghost on Web & Systems Engineering is 4 s from Gold.
+                  bank_id: 1
+                  mode: speedrun
+                  seed: 1
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/banks/{bank_id}/courses:
+    parameters:
+      - $ref: '#/components/parameters/BankId'
+    get:
+      tags: [records]
+      operationId: listCourses
+      summary: (v2) Speedrun courses of a bank - default (seed 1) first, then seeds with a finished run by last run desc; records + last 50 runs each.
+      responses:
+        '200':
+          description: Courses with records.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CourseList'}
+              example:
+                bank_id: 1
+                items:
+                  - seed: 1
+                    size: 40
+                    is_default: true
+                    par_ms: 152000
+                    medal_ms:
+                      diamond: 152000
+                      gold: 182400
+                      silver: 228000
+                      bronze: 304000
+                    record:
+                      attempts: 3
+                      pb_ms: 186400
+                      pb_ride_id: 57
+                      pb_at: '2026-11-28T18:12:40Z'
+                      medal: silver
+                      sum_of_best_ms: 179900
+                      best_split_ms: [35100, 37200, 36000, 34800, 36800]
+                    next_medal:
+                      medal: gold
+                      target_ms: 182400
+                      gap_ms: 4000
+                    runs:
+                      - ride_id: 57
+                        attempt: 3
+                        official_ms: 186400
+                        medal: silver
+                        ended_at: '2026-11-28T18:12:40Z'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/banks/{bank_id}/courses/{seed}/ghost:
+    parameters:
+      - $ref: '#/components/parameters/BankId'
+      - $ref: '#/components/parameters/Seed'
+    get:
+      tags: [records]
+      operationId: getGhost
+      summary: (v2) PB ghost - the PB run's per-gate timeline, derived from its presentations; `pb` null before a first finish.
+      responses:
+        '200':
+          description: Ghost timeline (cumulative official ms after each gate).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Ghost'}
+              example:
+                bank_id: 1
+                seed: 1
+                pb:
+                  ride_id: 57
+                  official_ms: 186400
+                  split_ms: [35100, 73900, 110200, 147300, 186400]
+                  gates:
+                    - seq: 1
+                      t_ms: 3400
+                      correct: true
+                    - seq: 2
+                      t_ms: 11900
+                      correct: false
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/trophies:
+    get:
+      tags: [records]
+      operationId: getTrophies
+      summary: (v2) Trophy room - medal totals, title counts and, per bank (by name), fluency plus courses (same Course shape as listCourses).
+      responses:
+        '200':
+          description: Trophy room.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Trophies'}
+              example:
+                medals:
+                  diamond: 0
+                  gold: 1
+                  silver: 2
+                  bronze: 0
+                titles:
+                  - title: clean_run
+                    count: 2
+                banks:
+                  - bank_id: 1
+                    bank_name: Web & Systems Engineering
+                    item_count: 40
+                    fluency:
+                      new: 9
+                      learned: 12
+                      fluent: 15
+                      locked: 4
+                    courses: []
+        '401': {$ref: '#/components/responses/Unauthorized'}
 
 components:
   securitySchemes:
@@ -706,6 +939,17 @@ components:
       in: path
       required: true
       schema: {$ref: '#/components/schemas/Id'}
+    Seed:
+      name: seed
+      in: path
+      required: true
+      description: (v2) Course seed; 1 = the bank's default course.
+      schema: {$ref: '#/components/schemas/Seed'}
+    Tz:
+      name: tz
+      in: query
+      description: (v2) IANA time zone for "today" (else the one stored by the last POST /rides, else UTC).
+      schema: {$ref: '#/components/schemas/Tz'}
     Limit:
       name: limit
       in: query
@@ -765,6 +1009,11 @@ components:
         last_ride_at: '2026-11-26T19:04:11Z'
         last_calibrated_at: '2026-11-25T08:00:00Z'
         created_at: '2026-11-20T10:00:00Z'
+        fluency:
+          new: 9
+          learned: 12
+          fluent: 15
+          locked: 4
     RideEnded:
       summary: A ride ended by the player after one gate.
       value:
@@ -787,6 +1036,15 @@ components:
         rating_pm: 166
         started_at: '2026-11-26T19:00:02Z'
         ended_at: '2026-11-26T19:01:00Z'
+        mode: classic
+        course: null
+        target_count: 40
+        cleared_count: 1
+        cleared_at: null
+        official_ms: 3100
+        penalty_ms: 0
+        split_ms: []
+        titles: []
 
   schemas:
     Id:
@@ -880,7 +1138,7 @@ components:
     Bank:
       type: object
       description: Same shape for lists and detail. Rating fields are null until a ride with >= 1 gate ends.
-      required: [id, name, item_count, topics, calibrated_count, calibrated_pct, response_count, ride_count, rating, rating_pm, best_rating, best_score, last_ride_at, last_calibrated_at, created_at]
+      required: [id, name, item_count, topics, calibrated_count, calibrated_pct, response_count, ride_count, rating, rating_pm, best_rating, best_score, last_ride_at, last_calibrated_at, created_at, fluency]
       properties:
         id: {$ref: '#/components/schemas/Id'}
         name: {type: string, maxLength: 80}
@@ -892,18 +1150,15 @@ components:
         calibrated_count: {type: integer}
         calibrated_pct: {type: integer, minimum: 0, maximum: 100}
         response_count: {type: integer}
-        ride_count:
-          type: integer
-          description: Finished rides with at least one gate.
-        rating:
-          type: [integer, 'null']
-          description: Rating after the latest finished ride.
+        ride_count: {type: integer, description: "Finished rides with at least one gate."}
+        rating: {type: [integer, 'null'], description: "Rating after the latest finished ride."}
         rating_pm: {type: [integer, 'null']}
         best_rating: {type: [integer, 'null']}
         best_score: {type: [integer, 'null']}
         last_ride_at: {$ref: '#/components/schemas/NullableTimestamp'}
         last_calibrated_at: {$ref: '#/components/schemas/NullableTimestamp'}
         created_at: {$ref: '#/components/schemas/Timestamp'}
+        fluency: {$ref: '#/components/schemas/FluencyCounts'}
     BankList:
       type: object
       description: Garage summary - all banks (by name) and the most recent ride of any bank.
@@ -919,26 +1174,19 @@ components:
     Item:
       type: object
       description: Item row for the bank table. Options and the correct answer are never listed.
-      required: [id, seq, topic, stem, difficulty, difficulty_label, prior_difficulty, calibrated, responses, p_correct]
+      required: [id, seq, topic, stem, difficulty, difficulty_label, prior_difficulty, calibrated, responses, p_correct, fluency]
       properties:
         id: {$ref: '#/components/schemas/Id'}
-        seq:
-          type: integer
-          description: Import order (row number).
+        seq: {type: integer, description: "Import order (row number)."}
         topic: {type: [string, 'null']}
         stem: {type: string}
-        difficulty:
-          type: number
-          description: Current logit b.
+        difficulty: {type: number, description: "Current logit b."}
         difficulty_label: {$ref: '#/components/schemas/DifficultyLabel'}
-        prior_difficulty:
-          type: number
-          description: Imported logit b (calibration prior).
-        calibrated:
-          type: boolean
-          description: Last recalibration used >= 20 responses for this item.
+        prior_difficulty: {type: number, description: "Imported logit b (calibration prior)."}
+        calibrated: {type: boolean, description: "Last recalibration used >= 20 responses for this item."}
         responses: {type: integer}
         p_correct: {type: [number, 'null'], minimum: 0, maximum: 1}
+        fluency: {$ref: '#/components/schemas/FluencyLevel'}
     ItemPage:
       type: object
       required: [items, total, limit, offset]
@@ -953,9 +1201,7 @@ components:
       type: object
       required: [items_moved, largest_shift, mean_abs_shift, calibrated_count, responses_used, iterations, calibrated_at]
       properties:
-        items_moved:
-          type: integer
-          description: Items whose b changed by more than 0.05.
+        items_moved: {type: integer, description: "Items whose b changed by more than 0.05."}
         largest_shift: {type: number}
         mean_abs_shift: {type: number}
         calibrated_count: {type: integer}
@@ -989,9 +1235,7 @@ components:
       required: [format, ok, total_rows, valid_rows, error_rows, topics, preview, errors, errors_more]
       properties:
         format: {type: string, enum: [csv, json]}
-        ok:
-          type: boolean
-          description: error_rows = 0 (commit then succeeds unless the name is taken).
+        ok: {type: boolean, description: "error_rows = 0 (commit then succeeds unless the name is taken)."}
         total_rows: {type: integer}
         valid_rows: {type: integer}
         error_rows: {type: integer}
@@ -1006,9 +1250,7 @@ components:
           type: array
           maxItems: 50
           items: {$ref: '#/components/schemas/RowError'}
-        errors_more:
-          type: integer
-          description: Row errors beyond the first 50.
+        errors_more: {type: integer, description: "Row errors beyond the first 50."}
     BankFileJson:
       type: object
       required: [items]
@@ -1035,11 +1277,25 @@ components:
       required: [bank_id]
       properties:
         bank_id: {$ref: '#/components/schemas/Id'}
-        pips: {type: integer, minimum: 1, maximum: 10, default: 5}
+        pips:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 5
+          description: Classic only (ignored in Speedrun).
+        mode: {$ref: '#/components/schemas/Mode'}
+        seed:
+          $ref: '#/components/schemas/Seed'
+          description: Speedrun course; omit for the default course (1).
+        new_course:
+          type: boolean
+          default: false
+          description: Speedrun - server picks a fresh random seed ("New course").
+        tz: {$ref: '#/components/schemas/Tz'}
     Presentation:
       type: object
       description: One gate row. Never carries the correct lane, the logit b or the explanation.
-      required: [id, seq, stem, options, topic, difficulty_label, speed_limit_kmh, gate_distance_m]
+      required: [id, seq, stem, options, topic, difficulty_label, speed_limit_kmh, gate_distance_m, timeout_ms, curve, rematch]
       properties:
         id: {$ref: '#/components/schemas/Id'}
         seq:
@@ -1052,10 +1308,21 @@ components:
         difficulty_label: {$ref: '#/components/schemas/DifficultyLabel'}
         speed_limit_kmh: {type: integer, minimum: 50, maximum: 130, multipleOf: 10}
         gate_distance_m: {type: integer, minimum: 260, maximum: 520}
+        timeout_ms:
+          type: integer
+          minimum: 1000
+          maximum: 60000
+          description: (v2) Cap on this gate's official time = cruise time to the gate + 1 s.
+        curve:
+          type: number
+          minimum: -1
+          maximum: 1
+          description: (v2) Road curvature (sign = direction), from b_served and the ride seed. 0 = straight.
+        rematch: {type: boolean, description: "(v2) Re-serve of an item missed earlier in this ride."}
     Ride:
       type: object
       description: Ride state; the same shape in every response (live HUD, game over, lists).
-      required: [id, bank_id, bank_name, status, end_reason, pips, health, score, streak, best_streak, gates, correct_count, accuracy, theta, se, rating, rating_pm, started_at, ended_at]
+      required: [id, bank_id, bank_name, status, end_reason, pips, health, score, streak, best_streak, gates, correct_count, accuracy, theta, se, rating, rating_pm, started_at, ended_at, mode, course, target_count, cleared_count, cleared_at, official_ms, penalty_ms, split_ms, titles]
       properties:
         id: {$ref: '#/components/schemas/Id'}
         bank_id: {$ref: '#/components/schemas/Id'}
@@ -1063,16 +1330,18 @@ components:
         status: {type: string, enum: [active, ended]}
         end_reason:
           type: [string, 'null']
-          enum: [health, quit, abandoned, null]
-          description: null while active; abandoned = superseded by a newer ride.
-        pips: {type: integer, minimum: 1, maximum: 10}
-        health: {type: integer, minimum: 0, maximum: 10}
+          enum: [health, quit, abandoned, finished, null]
+          description: null while active; abandoned = superseded by a newer ride (incl. R-restart); (v2) finished = Speedrun course cleared, or Classic ended after the finish line.
+        pips:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 10
+          description: (v2) null in Speedrun (no health).
+        health: {type: [integer, 'null'], minimum: 0, maximum: 10}
         score: {type: integer}
         streak: {type: integer}
         best_streak: {type: integer}
-        gates:
-          type: integer
-          description: Answered presentations.
+        gates: {type: integer, description: "Answered presentations."}
         correct_count: {type: integer}
         accuracy: {type: [number, 'null'], minimum: 0, maximum: 1}
         theta: {type: number}
@@ -1081,6 +1350,28 @@ components:
         rating_pm: {$ref: '#/components/schemas/RatingPm'}
         started_at: {$ref: '#/components/schemas/Timestamp'}
         ended_at: {$ref: '#/components/schemas/NullableTimestamp'}
+        mode: {$ref: '#/components/schemas/Mode'}
+        course:
+          description: (v2) Speedrun course; null in Classic.
+          oneOf:
+            - $ref: '#/components/schemas/CourseRef'
+            - type: 'null'
+        target_count: {type: integer, description: "(v2) Items to clear - bank size (Classic) or course size (Speedrun)."}
+        cleared_count: {type: integer, description: "(v2) Distinct target items answered correctly at least once in this ride."}
+        cleared_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+          description: (v2) Finish line crossed (bank/course cleared).
+        official_ms: {type: integer, description: "(v2) Server time = sum of gate_ms + penalty_ms over answered gates (all modes)."}
+        penalty_ms: {type: integer}
+        split_ms:
+          type: array
+          maxItems: 5
+          description: (v2) Speedrun - cumulative official_ms at each completed split; [] in Classic.
+          items: {type: integer}
+        titles:
+          type: array
+          description: (v2) Rider titles earned by this finished run.
+          items: {$ref: '#/components/schemas/Title'}
     RideStarted:
       type: object
       required: [ride, presentation]
@@ -1098,11 +1389,17 @@ components:
           type: integer
           minimum: 0
           maximum: 600000
-          description: Game-time ms from question shown to commit/timeout (pauses excluded); server clamps to wall time since served.
+          description: Game-time ms from question shown to commit/timeout (pauses excluded); server clamps to wall time since served. Display + early bonus only.
+        paused_ms:
+          type: integer
+          minimum: 0
+          maximum: 600000
+          default: 0
+          description: (v2) Pause / overlay time while this gate was open; subtracted from the server gate time.
     Outcome:
       type: object
       description: Result of one gate. Health, streak, theta, SE and rating after it are in the sibling `ride`.
-      required: [presentation_id, seq, lane, commit, correct, correct_lane, points, early_bonus, explanation]
+      required: [presentation_id, seq, lane, commit, correct, correct_lane, points, early_bonus, explanation, gate_ms, penalty_ms, rematch, rematch_in]
       properties:
         presentation_id: {$ref: '#/components/schemas/Id'}
         seq: {type: integer}
@@ -1116,14 +1413,29 @@ components:
           description: Gate total incl. early bonus and streak multiplier.
         early_bonus: {type: integer, minimum: 0, maximum: 50}
         explanation: {type: [string, 'null']}
+        gate_ms:
+          type: integer
+          minimum: 300
+          description: (v2) Official server time for this gate, clamp(answered_at - opened_at - paused_ms, 300, timeout_ms).
+        penalty_ms:
+          type: integer
+          enum: [0, 5000]
+          description: (v2) Speedrun wrong gate = 5000.
+        rematch: {type: boolean, description: "(v2) This gate was a rematch."}
+        rematch_in:
+          type: [integer, 'null']
+          minimum: 3
+          maximum: 5
+          description: (v2) Wrong answer - the item returns this many gates later.
     AnswerResult:
       type: object
-      required: [replayed, outcome, ride, next]
+      required: [replayed, outcome, events, ride, next]
       properties:
         replayed:
           type: boolean
           description: True when the presentation was already answered; the stored outcome is returned, nothing changes.
         outcome: {$ref: '#/components/schemas/Outcome'}
+        events: {$ref: '#/components/schemas/GateEvents'}
         ride: {$ref: '#/components/schemas/Ride'}
         next:
           description: The ride's open presentation (prefetch); null once the ride has ended.
@@ -1157,15 +1469,13 @@ components:
       type: object
       required: [topic, n, correct, accuracy]
       properties:
-        topic:
-          type: [string, 'null']
-          description: null groups untopiced items ("Other" in the UI).
+        topic: {type: [string, 'null'], description: "null groups untopiced items (\"Other\" in the UI)."}
         n: {type: integer}
         correct: {type: integer}
         accuracy: {type: number}
     RideSummary:
       type: object
-      required: [ride, trace, topics, gates]
+      required: [ride, trace, topics, gates, run]
       properties:
         ride: {$ref: '#/components/schemas/Ride'}
         trace:
@@ -1177,6 +1487,7 @@ components:
         gates:
           type: array
           items: {$ref: '#/components/schemas/GateResult'}
+        run: {$ref: '#/components/schemas/RunSummary'}
     BankProgress:
       type: object
       required: [bank_id, bank_name, current_rating, current_rating_pm, best_score, ride_count, rides]
@@ -1192,3 +1503,261 @@ components:
           maxItems: 500
           description: Finished rides with >= 1 gate, oldest first (the most recent 500).
           items: {$ref: '#/components/schemas/Ride'}
+    # ------------------------------------------------------------------ (v2)
+    Mode:
+      type: string
+      enum: [classic, speedrun]
+      default: classic
+    Seed:
+      type: integer
+      minimum: 1
+      maximum: 999999
+      description: Course seed; course = (bank, seed) with a fixed item order. 1 = default course.
+    Tz:
+      type: string
+      maxLength: 64
+      description: IANA time zone name (Intl.DateTimeFormat().resolvedOptions().timeZone), e.g. Europe/Berlin.
+    Medal:
+      type: [string, 'null']
+      enum: [bronze, silver, gold, diamond, null]
+      description: diamond < par; gold <= 1.2 par; silver <= 1.5 par; bronze <= 2 par; else null.
+    Title:
+      type: string
+      enum: [clean_run, blitz, comeback]
+      description: clean_run = no penalties; blitz = every gate committed (boost) in < 2 s; comeback = PB on attempt >= 3.
+    FluencyLevel:
+      type: string
+      enum: [new, learned, fluent, locked]
+      description: new -> learned (correct once) -> fluent (fast correct on 2 rides) -> locked (fast again >= 3 days later).
+    FluencyCounts:
+      type: object
+      description: Items per level (sum = item_count). The bar shows fluent + locked of the total.
+      required: [new, learned, fluent, locked]
+      properties:
+        new: {type: integer}
+        learned: {type: integer}
+        fluent: {type: integer}
+        locked: {type: integer}
+    CourseRef:
+      type: object
+      required: [seed, size, par_ms, is_default]
+      properties:
+        seed: {$ref: '#/components/schemas/Seed'}
+        size:
+          type: integer
+          minimum: 4
+          maximum: 40
+          description: Whole bank if <= 40 items, else 20.
+        par_ms: {type: integer, description: "Sum over course items of (words(stem + options) / 2.5 + 1) s."}
+        is_default: {type: boolean}
+    MedalTimes:
+      type: object
+      description: One integer per medal - thresholds in official ms (diamond = strictly under), or counts in Trophies.
+      required: [diamond, gold, silver, bronze]
+      properties:
+        diamond: {type: integer}
+        gold: {type: integer}
+        silver: {type: integer}
+        bronze: {type: integer}
+    MedalTarget:
+      type: object
+      description: Next medal above the PB ("Gold 3:02 - 4 s away").
+      required: [medal, target_ms, gap_ms]
+      properties:
+        medal: {$ref: '#/components/schemas/Medal'}
+        target_ms: {type: integer}
+        gap_ms: {type: integer, description: "pb_ms - target_ms (diamond adds 1 ms because it is strict)."}
+    CourseRecord:
+      type: object
+      description: Derived from finished Speedrun rides on this course (abandoned/quit runs never count).
+      required: [attempts, pb_ms, pb_ride_id, pb_at, medal, sum_of_best_ms, best_split_ms]
+      properties:
+        attempts: {type: integer, description: "Finished runs."}
+        pb_ms: {type: integer}
+        pb_ride_id: {$ref: '#/components/schemas/Id'}
+        pb_at: {$ref: '#/components/schemas/Timestamp'}
+        medal: {$ref: '#/components/schemas/Medal'}
+        sum_of_best_ms: {type: integer, description: "Sum over split indexes of the best split duration across finished runs."}
+        best_split_ms:
+          type: array
+          maxItems: 5
+          items: {type: integer}
+    RunPoint:
+      type: object
+      required: [ride_id, attempt, official_ms, medal, ended_at]
+      properties:
+        ride_id: {$ref: '#/components/schemas/Id'}
+        attempt: {type: integer, minimum: 1}
+        official_ms: {type: integer}
+        medal: {$ref: '#/components/schemas/Medal'}
+        ended_at: {$ref: '#/components/schemas/Timestamp'}
+    Course:
+      allOf:
+        - $ref: '#/components/schemas/CourseRef'
+        - type: object
+          required: [medal_ms, record, next_medal, runs]
+          properties:
+            medal_ms: {$ref: '#/components/schemas/MedalTimes'}
+            record:
+              oneOf:
+                - $ref: '#/components/schemas/CourseRecord'
+                - type: 'null'
+            next_medal:
+              description: null before a first finish or once diamond.
+              oneOf:
+                - $ref: '#/components/schemas/MedalTarget'
+                - type: 'null'
+            runs:
+              type: array
+              maxItems: 50
+              description: Finished runs, oldest first (the most recent 50) - the run-time chart.
+              items: {$ref: '#/components/schemas/RunPoint'}
+    CourseList:
+      type: object
+      required: [bank_id, items]
+      properties:
+        bank_id: {$ref: '#/components/schemas/Id'}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Course'}
+    Split:
+      type: object
+      description: Split k ends when cleared_count reaches k * ceil(n / 5) (the last split at n).
+      required: [index, cleared, elapsed_ms, split_ms, pb_delta_ms, best]
+      properties:
+        index: {type: integer, minimum: 1, maximum: 5}
+        cleared: {type: integer, description: "Items cleared at this boundary."}
+        elapsed_ms: {type: integer, description: "Official time at the boundary."}
+        split_ms: {type: integer, description: "Duration of this split."}
+        pb_delta_ms: {type: [integer, 'null'], description: "elapsed_ms - PB's elapsed at the same split (negative = ahead, green); null without a PB."}
+        best: {type: boolean, description: "Fastest-ever duration for this split index on this course (gold split)."}
+    GateEvents:
+      type: object
+      description: Live-only effects of this answer (all false/null on a replay; the ride carries the state).
+      required: [pip_restored, finish_line, split, fluency, freeze_earned]
+      properties:
+        pip_restored: {type: boolean, description: "Classic - 3 correct in a row restored 1 pip."}
+        finish_line:
+          type: boolean
+          description: This answer cleared the bank/course. Classic shows Keep riding (use `next`) or Finish (POST quit).
+        split:
+          description: A split boundary was reached at this gate (Speedrun).
+          oneOf:
+            - $ref: '#/components/schemas/Split'
+            - type: 'null'
+        fluency:
+          description: New fluency level if this answer raised it.
+          oneOf:
+            - $ref: '#/components/schemas/FluencyLevel'
+            - type: 'null'
+        freeze_earned: {type: boolean, description: "A streak freeze was earned (medal step-up or bank cleared; max 3 held)."}
+    RunSummary:
+      type: object
+      description: Run card (Speedrun) / Classic end extras. Speedrun-only fields are null or [] in Classic.
+      required: [medal, attempt, is_pb, pb_before_ms, pb_delta_ms, splits, sum_of_best_ms, next_medal, newly_fluent, fluency, titles]
+      properties:
+        medal: {$ref: '#/components/schemas/Medal'}
+        attempt: {type: [integer, 'null'], description: "Finished-run number on this course; null unless finished Speedrun."}
+        is_pb: {type: boolean}
+        pb_before_ms: {type: [integer, 'null']}
+        pb_delta_ms: {type: [integer, 'null'], description: "official_ms - pb_before_ms (negative = new PB)."}
+        splits:
+          type: array
+          items: {$ref: '#/components/schemas/Split'}
+        sum_of_best_ms: {type: [integer, 'null']}
+        next_medal:
+          oneOf:
+            - $ref: '#/components/schemas/MedalTarget'
+            - type: 'null'
+        newly_fluent: {type: integer, description: "Items that became fluent during this ride."}
+        fluency: {$ref: '#/components/schemas/FluencyCounts'}
+        titles:
+          type: array
+          items: {$ref: '#/components/schemas/Title'}
+    GhostGate:
+      type: object
+      required: [seq, t_ms, correct]
+      properties:
+        seq: {type: integer, minimum: 1}
+        t_ms: {type: integer, description: "Cumulative official ms after this gate (incl. its penalty)."}
+        correct: {type: boolean}
+    Ghost:
+      type: object
+      required: [bank_id, seed, pb]
+      properties:
+        bank_id: {$ref: '#/components/schemas/Id'}
+        seed: {$ref: '#/components/schemas/Seed'}
+        pb:
+          oneOf:
+            - type: object
+              required: [ride_id, official_ms, split_ms, gates]
+              properties:
+                ride_id: {$ref: '#/components/schemas/Id'}
+                official_ms: {type: integer}
+                split_ms:
+                  type: array
+                  items: {type: integer}
+                gates:
+                  type: array
+                  items: {$ref: '#/components/schemas/GhostGate'}
+            - type: 'null'
+    Streak:
+      type: object
+      description: Read-time view - a broken streak reads 0; freezes already "spent" on missed days are not counted.
+      required: [current_days, best_days, freezes, today_done, at_risk, local_date, tz]
+      properties:
+        current_days: {type: integer}
+        best_days: {type: integer}
+        freezes: {type: integer, minimum: 0, maximum: 3}
+        today_done: {type: boolean, description: "A ride reached 5 answered gates today."}
+        at_risk: {type: boolean, description: "Streak > 0 and today not done."}
+        local_date: {type: string, format: date}
+        tz: {$ref: '#/components/schemas/Tz'}
+    Nudge:
+      type: object
+      required: [text, bank_id, mode, seed]
+      properties:
+        text: {type: string, maxLength: 120}
+        bank_id: {type: [integer, 'null']}
+        mode:
+          type: [string, 'null']
+          enum: [classic, speedrun, null]
+        seed: {type: [integer, 'null']}
+    Garage:
+      type: object
+      required: [streak, nudge]
+      properties:
+        streak: {$ref: '#/components/schemas/Streak'}
+        nudge:
+          oneOf:
+            - $ref: '#/components/schemas/Nudge'
+            - type: 'null'
+    Trophies:
+      type: object
+      required: [medals, titles, banks]
+      properties:
+        medals:
+          $ref: '#/components/schemas/MedalTimes'
+          description: Count of courses per best medal (same shape as medal thresholds).
+        titles:
+          type: array
+          items:
+            type: object
+            required: [title, count]
+            properties:
+              title: {$ref: '#/components/schemas/Title'}
+              count: {type: integer}
+        banks:
+          type: array
+          items:
+            type: object
+            required: [bank_id, bank_name, item_count, fluency, courses]
+            properties:
+              bank_id: {$ref: '#/components/schemas/Id'}
+              bank_name: {type: string}
+              item_count: {type: integer}
+              fluency: {$ref: '#/components/schemas/FluencyCounts'}
+              courses:
+                type: array
+                description: Same as listCourses (default course always present).
+                items: {$ref: '#/components/schemas/Course'}

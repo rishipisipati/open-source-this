@@ -4,6 +4,12 @@
 pub const STREAM_SELECTION: u64 = 1;
 pub const STREAM_SHUFFLE: u64 = 2;
 pub const STREAM_SIM: u64 = 3;
+/// Speedrun course order (seeded by the course seed, seq 0).
+pub const STREAM_COURSE: u64 = 4;
+/// Rematch delay after a wrong answer (3-5 gates).
+pub const STREAM_REMATCH: u64 = 5;
+/// Road curve direction.
+pub const STREAM_CURVE: u64 = 6;
 
 pub fn splitmix64(mut x: u64) -> u64 {
     x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);

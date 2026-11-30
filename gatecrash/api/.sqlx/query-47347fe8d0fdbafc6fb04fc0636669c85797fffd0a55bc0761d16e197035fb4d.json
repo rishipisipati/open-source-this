@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT bank_id,\n                  count(*) FILTER (WHERE fluent_at IS NULL) AS \"learned!\",\n                  count(*) FILTER (WHERE fluent_at IS NOT NULL AND locked_at IS NULL) AS \"fluent!\",\n                  count(*) FILTER (WHERE locked_at IS NOT NULL) AS \"locked!\"\n           FROM item_fluency WHERE user_id = $1 AND bank_id = ANY($2) GROUP BY bank_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bank_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "learned!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "fluent!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "locked!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "47347fe8d0fdbafc6fb04fc0636669c85797fffd0a55bc0761d16e197035fb4d"
+}

@@ -256,3 +256,27 @@
   :focus-visible { outline: 2px solid var(--u-focus); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
 }
+
+/* ---- v2 additions (Speedrun, medals, fluency). Add-only. Solid-filled chips keep contrast in both themes. ---- */
+:root {
+  --medal-bronze: #b4682a; --medal-bronze-ink: #ffffff;
+  --medal-silver: #aab4c2; --medal-silver-ink: #1b2433;
+  --medal-gold: #f2b01e;   --medal-gold-ink: #3a2a00;
+  --medal-diamond: #5fd0f0; --medal-diamond-ink: #06243a;
+  --delta-ahead: #12804f; --delta-ahead-ink: #ffffff;   /* white on fill 5.2:1 */
+  --delta-behind: #c4281f; --delta-behind-ink: #ffffff; /* 5.9:1 */
+  --penalty: #ff8a1f;                                   /* +5 s flash, solid chip with --scene-sign-ink text */
+  --ghost-rider: #7fd6ff; --ghost-rider-alpha: 0.38;
+  --fluency-new: #8d99ab; --fluency-learned: #3d7fe0; --fluency-fluent: #1fa971; --fluency-locked: #f2b01e;
+  --flame: #ff6a1a; --flame-core: #ffc04a;
+  --strip-h: 76px;                                      /* bottom lane strip height */
+}
+@theme inline {
+  --color-medal-bronze: var(--medal-bronze); --color-medal-silver: var(--medal-silver);
+  --color-medal-gold: var(--medal-gold); --color-medal-diamond: var(--medal-diamond);
+  --color-delta-ahead: var(--delta-ahead); --color-delta-behind: var(--delta-behind);
+  --color-penalty: var(--penalty); --color-ghost-rider: var(--ghost-rider);
+  --color-fluency-new: var(--fluency-new); --color-fluency-learned: var(--fluency-learned);
+  --color-fluency-fluent: var(--fluency-fluent); --color-fluency-locked: var(--fluency-locked);
+  --color-flame: var(--flame);
+}

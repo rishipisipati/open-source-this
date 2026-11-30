@@ -44,10 +44,6 @@ async fn ensure_admin(conn: &mut PgConnection, cfg: &Config) -> AppResult<Option
 /// Demo banks (original items) as JSON: {"banks":[{"name", "items":[ImportRow-like]}]}.
 pub const BANKS_JSON: &str = include_str!("../seed/banks.json");
 
-/// Demo rides: (bank index, simulated true θ, pips, days ago, max gates before quitting).
-const DEMO_RIDES: [(usize, f64, i32, i64, i32); 6] =
-    [(0, 0.4, 5, 9, 18), (0, 0.9, 5, 3, 26), (1, -0.3, 3, 8, 14), (1, 0.5, 5, 2, 22), (2, 0.2, 5, 6, 20), (2, 0.8, 4, 1, 24)];
-
 /// Parse and validate the demo banks with the same rules as an import.
 pub fn demo_banks() -> AppResult<Vec<(String, Vec<ValidRow>)>> {
     let v: serde_json::Value = serde_json::from_str(BANKS_JSON).map_err(AppError::internal)?;
@@ -65,6 +61,41 @@ pub fn demo_banks() -> AppResult<Vec<(String, Vec<ValidRow>)>> {
     Ok(out)
 }
 
+
+use crate::domain::fluency::{self, Fluency};
+use crate::domain::speedrun;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+/// Demo Classic rides: (bank index, simulated true θ, pips, days ago, max gates before quitting).
+const DEMO_RIDES: [(usize, f64, i32, i64, i32); 6] =
+    [(0, 0.4, 5, 9, 18), (0, 0.9, 5, 3, 26), (1, -0.3, 3, 8, 14), (1, 0.5, 5, 2, 22), (2, 0.2, 5, 6, 20), (2, 0.8, 4, 1, 24)];
+
+/// Demo Speedrun runs on the default course: (bank index, days ago, P(wrong), pace = gate time / item par).
+/// Paces improve per attempt so PBs, medals, a comeback and the ghost all show up; the 4-day gap before the
+/// last Web run locks in items that became Fluent on run 3.
+const DEMO_RUNS: [(usize, i64, f64, f64); 7] = [
+    (0, 12, 0.12, 1.85),
+    (0, 9, 0.05, 1.45),
+    (0, 5, 0.03, 1.22),
+    (0, 1, 0.0, 1.08),
+    (1, 10, 0.10, 1.80),
+    (1, 6, 0.04, 1.40),
+    (1, 2, 0.0, 1.15),
+];
+
+/// Bank item for the simulator: (id, b, correct index, stem, options), in seq order.
+pub type SimItem = (i64, f64, i16, String, [String; 4]);
+
+/// How a simulated ride plays.
+#[derive(Debug, Clone, Copy)]
+pub enum SimMode {
+    /// Rasch-simulated answers at `true_theta`; quits after `max_gates`.
+    Classic { true_theta: f64, pips: i32, max_gates: i32 },
+    /// Default-course run until cleared: wrong with `wrong_p` (rematches are answered correctly),
+    /// gate time ≈ pace × item par.
+    Speedrun { course_seed: i32, wrong_p: f64, pace: f64 },
+}
+
 /// One simulated gate of a demo ride.
 #[derive(Debug, Clone)]
 pub struct SimGate {
@@ -75,83 +106,205 @@ pub struct SimGate {
     pub b: f64,
     pub speed: i32,
     pub distance: i32,
+    pub timeout_ms: i32,
+    pub curve: f64,
+    pub rematch: bool,
     pub lane: i16,
     pub commit: Commit,
     pub correct: bool,
     pub response_ms: i32,
+    pub gate_ms: i32,
+    pub penalty_ms: i32,
+    pub rematch_at: Option<i32>,
     pub points: i32,
     pub early_bonus: i32,
     pub theta: f64,
     pub se: f64,
+    pub words: usize,
 }
 
-/// Simulate a ride with the real rules (selection, shuffle, scoring, EAP). Deterministic per seed.
-/// `items` are (id, b, correct index, stem, options).
-pub fn simulate_ride(
-    items: &[(i64, f64, i16, String, [String; 4])],
-    true_theta: f64,
-    pips: i32,
-    max_gates: i32,
-    seed: i64,
-) -> (RideState, Vec<SimGate>, bool) {
-    let mut state = RideState::new(pips);
-    let mut pool: Vec<PoolItem> = items.iter().map(|i| PoolItem { id: i.0, b: i.1, last_seen: None }).collect();
+#[derive(Debug, Clone)]
+pub struct SimRide {
+    pub state: RideState,
+    pub gates: Vec<SimGate>,
+    pub died: bool,
+    pub target_count: i32,
+    pub cleared_count: i32,
+    pub par_ms: Option<i32>,
+    pub official_ms: i32,
+    pub penalty_ms: i32,
+    pub split_ms: Vec<i32>,
+}
+
+/// Simulate a ride with the real rules (selection, rematches, shuffle, scoring, pip regen, EAP without
+/// rematch gates, server timing, splits). Deterministic per seed.
+pub fn simulate_ride(items: &[SimItem], mode: SimMode, seed: i64) -> SimRide {
+    let ids: Vec<i64> = items.iter().map(|i| i.0).collect();
+    let (course, mut state, max_gates) = match mode {
+        SimMode::Classic { pips, max_gates, .. } => (ids.clone(), RideState::new(pips), max_gates),
+        SimMode::Speedrun { course_seed, .. } => (speedrun::course(&ids, course_seed), RideState::speedrun(), 1_000),
+    };
+    let speedrun_mode = matches!(mode, SimMode::Speedrun { .. });
+    let words_of = |i: &SimItem| speedrun::words(&i.3, &i.4);
+    let par_ms = speedrun_mode.then(|| {
+        speedrun::par_ms(course.iter().filter_map(|id| items.iter().find(|i| i.0 == *id)).map(words_of))
+    });
+    let mut pool: Vec<PoolItem> = items
+        .iter()
+        .filter(|i| course.contains(&i.0))
+        .map(|i| PoolItem { id: i.0, b: i.1, last_seen: None, rematch_at: None })
+        .collect();
+    let target = course.len() as i32;
+    let bounds = speedrun::split_boundaries(target);
+    let mut cleared: BTreeSet<i64> = BTreeSet::new();
+    let mut out = SimRide {
+        state,
+        gates: Vec::new(),
+        died: false,
+        target_count: target,
+        cleared_count: 0,
+        par_ms,
+        official_ms: 0,
+        penalty_ms: 0,
+        split_ms: Vec::new(),
+    };
     let mut hist: Vec<(f64, bool)> = Vec::new();
-    let mut gates = Vec::new();
-    let mut theta = 0.0;
+    let (mut theta, mut se) = (0.0, 1.0);
     let mut rng = Rng::for_gate(seed, 0, STREAM_SIM);
     for seq in 1..=max_gates {
-        let Some(id) = ride::select(&pool, theta, seed, seq) else { break };
-        let Some(item) = items.iter().find(|i| i.0 == id) else { break };
+        let pick = match mode {
+            SimMode::Classic { .. } => ride::select(&pool, theta, seed, seq),
+            SimMode::Speedrun { .. } => ride::select_course(&course, &pool, seq),
+        };
+        let Some(pick) = pick else { break };
+        let Some(item) = items.iter().find(|i| i.0 == pick.id) else { break };
         let order = ride::shuffle(seed, seq);
         let lane_opts: Vec<String> = order.iter().map(|&o| item.4[o as usize].clone()).collect();
         let speed = ride::speed_limit_kmh(item.1);
         let distance = ride::gate_distance_m(&item.3, &lane_opts);
+        let timeout_ms = speedrun::timeout_ms(speed, distance);
         let correct_lane = ride::correct_lane(&order, item.2);
-        let correct = rng.unit() < p_correct(true_theta, item.1);
-        let lane = if correct { correct_lane } else { ((correct_lane as usize + 1 + rng.below(3)) % 4) as i16 };
+        let words = words_of(item);
         let full_ms = distance as f64 / (speed as f64 / 3.6) * 1000.0;
-        let (commit, response_ms) = if rng.unit() < 0.8 {
-            (Commit::Boost, (full_ms * (0.35 + 0.6 * rng.unit())) as i32)
-        } else {
-            (Commit::Timeout, full_ms as i32)
+        let (correct, commit, response_ms) = match mode {
+            SimMode::Classic { true_theta, .. } => {
+                let correct = rng.unit() < p_correct(true_theta, item.1);
+                if rng.unit() < 0.8 {
+                    (correct, Commit::Boost, (full_ms * (0.35 + 0.6 * rng.unit())) as i32)
+                } else {
+                    (correct, Commit::Timeout, full_ms as i32)
+                }
+            }
+            SimMode::Speedrun { wrong_p, pace, .. } => {
+                let correct = pick.rematch || rng.unit() >= wrong_p;
+                let ms = f64::from(speedrun::item_par_ms(words)) * pace * (0.75 + 0.5 * rng.unit());
+                (correct, Commit::Boost, ms as i32)
+            }
         };
+        let lane = if correct { correct_lane } else { ((correct_lane as usize + 1 + rng.below(3)) % 4) as i16 };
+        let gate_ms = speedrun::gate_ms(i64::from(response_ms), 0, timeout_ms);
         let g = ride::apply(
             &mut state,
             &Gate { b_served: item.1, correct, commit, response_ms, speed_limit_kmh: speed, gate_distance_m: distance },
         );
-        hist.push((item.1, correct));
-        let (t, se) = eap(&hist);
-        theta = t;
-        if let Some(p) = pool.iter_mut().find(|p| p.id == id) {
-            p.last_seen = Some(seq);
+        if !pick.rematch {
+            hist.push((item.1, correct));
+            (theta, se) = eap(&hist);
         }
-        gates.push(SimGate {
-            item_id: id,
+        let rematch_at = (!correct).then(|| seq + ride::rematch_in(seed, seq));
+        if let Some(p) = pool.iter_mut().find(|p| p.id == pick.id) {
+            p.last_seen = Some(seq);
+            p.rematch_at = rematch_at;
+        }
+        out.official_ms += gate_ms + g.penalty_ms;
+        out.penalty_ms += g.penalty_ms;
+        if correct && cleared.insert(pick.id) && speedrun_mode && bounds.get(out.split_ms.len()) == Some(&(cleared.len() as i32)) {
+            out.split_ms.push(out.official_ms);
+        }
+        let curve_seed = match mode {
+            SimMode::Speedrun { course_seed, .. } => i64::from(course_seed),
+            SimMode::Classic { .. } => seed,
+        };
+        out.gates.push(SimGate {
+            item_id: pick.id,
             seq,
             order,
             correct_lane,
             b: item.1,
             speed,
             distance,
+            timeout_ms,
+            curve: ride::curve(item.1, curve_seed, seq),
+            rematch: pick.rematch,
             lane,
             commit,
             correct,
             response_ms,
+            gate_ms,
+            penalty_ms: g.penalty_ms,
+            rematch_at,
             points: g.points,
             early_bonus: g.early_bonus,
-            theta: t,
+            theta,
             se,
+            words,
         });
         if g.ended {
-            return (state, gates, true);
+            out.died = true;
+            break;
+        }
+        if speedrun_mode && cleared.len() as i32 == target {
+            break;
         }
     }
-    (state, gates, false)
+    out.state = state;
+    out.cleared_count = cleared.len() as i32;
+    out
 }
 
-/// Domain demo data: three original banks (UNNEST bulk inserts) and six past rides for the demo
-/// admin, simulated with the real ride rules. Idempotent: skipped when the admin already has banks.
+/// One demo ride ready to insert.
+struct DemoRide {
+    bank_id: i64,
+    seed: i64,
+    sim: SimRide,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+    reason: &'static str,
+    titles: Vec<String>,
+    freeze_earned: bool,
+    /// (served, opened, answered) per gate.
+    times: Vec<(DateTime<Utc>, DateTime<Utc>, DateTime<Utc>)>,
+}
+
+/// Gate timestamps under the server model: served = previous answered (prefetch), opened = served + 1 s,
+/// answered = opened + gate_ms (no pauses).
+fn gate_times(start: DateTime<Utc>, gates: &[SimGate]) -> Vec<(DateTime<Utc>, DateTime<Utc>, DateTime<Utc>)> {
+    let mut t = start;
+    gates
+        .iter()
+        .map(|g| {
+            let opened = t + Duration::milliseconds(speedrun::LEAD_MS);
+            let answered = opened + Duration::milliseconds(i64::from(g.gate_ms));
+            let out = (t, opened, answered);
+            t = answered;
+            out
+        })
+        .collect()
+}
+
+/// `{1,2,3}` array literal (UNNEST can't carry ragged arrays; the SQL casts it back).
+fn int_array(v: &[i32]) -> String {
+    format!("{{{}}}", v.iter().map(i32::to_string).collect::<Vec<_>>().join(","))
+}
+
+fn text_array(v: &[String]) -> String {
+    format!("{{{}}}", v.join(","))
+}
+
+/// Domain demo data: three original banks, six Classic rides and seven finished Speedrun runs on the
+/// default course of two banks (improving times, penalties, medals, titles), fluency rows replayed from
+/// those gates, and a few-day streak. All UNNEST bulk inserts; deterministic apart from `now`.
+/// Idempotent: skipped when the admin already has banks.
 async fn seed_demo(conn: &mut PgConnection, _cfg: &Config, admin_id: Option<i64>) -> AppResult<()> {
     let Some(uid) = admin_id else { return Ok(()) };
     let existing = sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM banks WHERE user_id = $1"#, uid)
@@ -163,7 +316,7 @@ async fn seed_demo(conn: &mut PgConnection, _cfg: &Config, admin_id: Option<i64>
     let banks = demo_banks()?;
     let now = Utc::now();
     let names: Vec<String> = banks.iter().map(|b| b.0.clone()).collect();
-    let created: Vec<DateTime<Utc>> = (0..banks.len()).map(|i| now - Duration::days(12) + Duration::minutes(i as i64)).collect();
+    let created: Vec<DateTime<Utc>> = (0..banks.len()).map(|i| now - Duration::days(14) + Duration::minutes(i as i64)).collect();
     let bank_rows = sqlx::query!(
         "INSERT INTO banks (user_id, name, created_at)
          SELECT $1, u.name, u.created FROM UNNEST($2::text[], $3::timestamptz[]) AS u(name, created)
@@ -176,7 +329,6 @@ async fn seed_demo(conn: &mut PgConnection, _cfg: &Config, admin_id: Option<i64>
     .await?;
     let bank_id = |name: &str| bank_rows.iter().find(|r| r.name == name).map(|r| r.id).unwrap_or(0);
 
-    // Items of all banks in one statement.
     let mut col_bank = Vec::new();
     let mut col_seq = Vec::new();
     let mut col_stem = Vec::new();
@@ -220,74 +372,104 @@ async fn seed_demo(conn: &mut PgConnection, _cfg: &Config, admin_id: Option<i64>
     )
     .fetch_all(&mut *conn)
     .await?;
-
-    // Simulate the rides.
-    let mut r_bank = Vec::new();
-    let mut r_seed = Vec::new();
-    let mut r_pips = Vec::new();
-    let mut r_state: Vec<RideState> = Vec::new();
-    let mut r_theta = Vec::new();
-    let mut r_se = Vec::new();
-    let mut r_reason = Vec::new();
-    let mut r_start = Vec::new();
-    let mut r_end = Vec::new();
-    let mut r_gates: Vec<Vec<SimGate>> = Vec::new();
-    for (k, &(bi, true_theta, pips, days_ago, max_gates)) in DEMO_RIDES.iter().enumerate() {
-        let bid = bank_id(&banks[bi].0);
-        let mut items: Vec<(i64, f64, i16, String, [String; 4])> = item_rows
+    let bank_items = |bid: i64| -> Vec<SimItem> {
+        let mut v: Vec<(i32, SimItem)> = item_rows
             .iter()
             .filter(|r| r.bank_id == bid && r.options.len() == 4)
             .map(|r| {
                 let o = &r.options;
-                (r.id, r.b, r.correct, r.stem.clone(), [o[0].clone(), o[1].clone(), o[2].clone(), o[3].clone()])
+                (r.seq, (r.id, r.b, r.correct, r.stem.clone(), [o[0].clone(), o[1].clone(), o[2].clone(), o[3].clone()]))
             })
             .collect();
-        items.sort_by_key(|i| i.0);
+        v.sort_by_key(|(seq, i)| (*seq, i.0));
+        v.into_iter().map(|(_, i)| i).collect()
+    };
+
+    let mut rides: Vec<DemoRide> = Vec::new();
+    for (k, &(bi, true_theta, pips, days_ago, max_gates)) in DEMO_RIDES.iter().enumerate() {
+        let bid = bank_id(&banks[bi].0);
         let seed = splitmix64(9000 + k as u64) as i64;
-        let (state, gates, died) = simulate_ride(&items, true_theta, pips, max_gates, seed);
+        let sim = simulate_ride(&bank_items(bid), SimMode::Classic { true_theta, pips, max_gates }, seed);
         let start = now - Duration::days(days_ago) - Duration::hours(2) + Duration::minutes(7 * k as i64);
-        let total_ms: i64 = gates.iter().map(|g| i64::from(g.response_ms) + 2_500).sum();
-        r_bank.push(bid);
-        r_seed.push(seed);
-        r_pips.push(pips as i16);
-        r_theta.push(gates.last().map(|g| g.theta).unwrap_or(0.0));
-        r_se.push(gates.last().map(|g| g.se).unwrap_or(1.0));
-        r_reason.push(if died { "health".to_string() } else { "quit".to_string() });
-        r_start.push(start);
-        r_end.push(start + Duration::milliseconds(total_ms));
-        r_state.push(state);
-        r_gates.push(gates);
+        let times = gate_times(start, &sim.gates);
+        let end = times.last().map_or(start, |t| t.2);
+        let reason = if sim.died { "health" } else { "quit" };
+        rides.push(DemoRide { bank_id: bid, seed, sim, start, end, reason, titles: Vec::new(), freeze_earned: false, times });
     }
+    // Speedrun runs, in attempt order per bank.
+    let mut pb: HashMap<usize, i32> = HashMap::new();
+    let mut attempts: HashMap<usize, i64> = HashMap::new();
+    for (k, &(bi, days_ago, wrong_p, pace)) in DEMO_RUNS.iter().enumerate() {
+        let bid = bank_id(&banks[bi].0);
+        let seed = splitmix64(9100 + k as u64) as i64;
+        let mode = SimMode::Speedrun { course_seed: speedrun::DEFAULT_SEED, wrong_p, pace };
+        let sim = simulate_ride(&bank_items(bid), mode, seed);
+        let start = now - Duration::days(days_ago) - Duration::hours(5) + Duration::minutes(11 * k as i64);
+        let times = gate_times(start, &sim.gates);
+        let end = times.last().map_or(start, |t| t.2);
+        let attempt = attempts.entry(bi).or_insert(0);
+        *attempt += 1;
+        let before = pb.get(&bi).copied();
+        let is_pb = before.is_none_or(|b| sim.official_ms < b);
+        let par = sim.par_ms.unwrap_or(1);
+        let step_up = speedrun::medal(sim.official_ms, par) > before.and_then(|b| speedrun::medal(b, par));
+        let commits: Vec<(bool, i32)> = sim.gates.iter().map(|g| (g.commit == Commit::Boost, g.gate_ms)).collect();
+        let titles = speedrun::titles(sim.penalty_ms, &commits, is_pb, *attempt).into_iter().map(String::from).collect();
+        if is_pb {
+            pb.insert(bi, sim.official_ms);
+        }
+        rides.push(DemoRide { bank_id: bid, seed, sim, start, end, reason: "finished", titles, freeze_earned: step_up, times });
+    }
+
+    let speedrun_of = |r: &DemoRide| r.sim.par_ms.is_some();
+    let col = |f: &dyn Fn(&DemoRide) -> i32| rides.iter().map(f).collect::<Vec<i32>>();
     let ride_rows = sqlx::query!(
         "INSERT INTO rides (user_id, bank_id, status, end_reason, seed, pips, health, score, streak, best_streak,
-                            gates, correct_count, theta, se, started_at, ended_at)
+                            gates, correct_count, theta, se, started_at, ended_at, mode, course_seed, par_ms,
+                            target_count, cleared_count, cleared_at, official_ms, penalty_ms, split_ms, titles,
+                            freeze_earned)
          SELECT $1, u.bank_id, 'ended', u.reason, u.seed, u.pips, u.health, u.score, u.streak, u.best_streak,
-                u.gates, u.correct_count, u.theta, u.se, u.started_at, u.ended_at
+                u.gates, u.correct_count, u.theta, u.se, u.started_at, u.ended_at, u.mode, u.course_seed, u.par_ms,
+                u.target_count, u.cleared_count, CASE WHEN u.cleared_count = u.target_count THEN u.ended_at END,
+                u.official_ms, u.penalty_ms, u.split_ms::int4[], u.titles::text[], u.freeze_earned
          FROM UNNEST($2::int8[], $3::text[], $4::int8[], $5::int2[], $6::int2[], $7::int4[], $8::int4[], $9::int4[],
-                     $10::int4[], $11::int4[], $12::float8[], $13::float8[], $14::timestamptz[], $15::timestamptz[])
+                     $10::int4[], $11::int4[], $12::float8[], $13::float8[], $14::timestamptz[], $15::timestamptz[],
+                     $16::text[], $17::int4[], $18::int4[], $19::int4[], $20::int4[], $21::int4[], $22::int4[],
+                     $23::text[], $24::text[], $25::bool[])
               AS u(bank_id, reason, seed, pips, health, score, streak, best_streak, gates, correct_count, theta, se,
-                   started_at, ended_at)
+                   started_at, ended_at, mode, course_seed, par_ms, target_count, cleared_count, official_ms,
+                   penalty_ms, split_ms, titles, freeze_earned)
          RETURNING id, seed",
         uid,
-        &r_bank,
-        &r_reason,
-        &r_seed,
-        &r_pips,
-        &r_state.iter().map(|s| s.health as i16).collect::<Vec<_>>(),
-        &r_state.iter().map(|s| s.score).collect::<Vec<_>>(),
-        &r_state.iter().map(|s| s.streak).collect::<Vec<_>>(),
-        &r_state.iter().map(|s| s.best_streak).collect::<Vec<_>>(),
-        &r_state.iter().map(|s| s.gates).collect::<Vec<_>>(),
-        &r_state.iter().map(|s| s.correct_count).collect::<Vec<_>>(),
-        &r_theta,
-        &r_se,
-        &r_start,
-        &r_end
+        &rides.iter().map(|r| r.bank_id).collect::<Vec<_>>(),
+        &rides.iter().map(|r| r.reason.to_string()).collect::<Vec<_>>(),
+        &rides.iter().map(|r| r.seed).collect::<Vec<_>>(),
+        &rides.iter().map(|r| r.sim.state.pips.map(|p| p as i16)).collect::<Vec<_>>() as &[Option<i16>],
+        &rides.iter().map(|r| r.sim.state.health.map(|h| h as i16)).collect::<Vec<_>>() as &[Option<i16>],
+        &col(&|r| r.sim.state.score),
+        &col(&|r| r.sim.state.streak),
+        &col(&|r| r.sim.state.best_streak),
+        &col(&|r| r.sim.state.gates),
+        &col(&|r| r.sim.state.correct_count),
+        &rides.iter().map(|r| r.sim.gates.last().map_or(0.0, |g| g.theta)).collect::<Vec<_>>(),
+        &rides.iter().map(|r| r.sim.gates.last().map_or(1.0, |g| g.se)).collect::<Vec<_>>(),
+        &rides.iter().map(|r| r.start).collect::<Vec<_>>(),
+        &rides.iter().map(|r| r.end).collect::<Vec<_>>(),
+        &rides.iter().map(|r| if speedrun_of(r) { "speedrun" } else { "classic" }.to_string()).collect::<Vec<_>>(),
+        &rides.iter().map(|r| speedrun_of(r).then_some(speedrun::DEFAULT_SEED)).collect::<Vec<_>>() as &[Option<i32>],
+        &rides.iter().map(|r| r.sim.par_ms).collect::<Vec<_>>() as &[Option<i32>],
+        &col(&|r| r.sim.target_count),
+        &col(&|r| r.sim.cleared_count),
+        &col(&|r| r.sim.official_ms),
+        &col(&|r| r.sim.penalty_ms),
+        &rides.iter().map(|r| int_array(&r.sim.split_ms)).collect::<Vec<_>>(),
+        &rides.iter().map(|r| text_array(&r.titles)).collect::<Vec<_>>(),
+        &rides.iter().map(|r| r.freeze_earned).collect::<Vec<_>>()
     )
     .fetch_all(&mut *conn)
     .await?;
+    let ride_id: HashMap<i64, i64> = ride_rows.iter().map(|r| (r.seed, r.id)).collect();
 
-    // Presentations of all rides in one statement (option_order passed as four columns).
     let mut p_ride = Vec::new();
     let mut p_item = Vec::new();
     let mut p_seq = Vec::new();
@@ -297,6 +479,7 @@ async fn seed_demo(conn: &mut PgConnection, _cfg: &Config, admin_id: Option<i64>
     let mut p_speed = Vec::new();
     let mut p_dist = Vec::new();
     let mut p_served = Vec::new();
+    let mut p_opened = Vec::new();
     let mut p_lane = Vec::new();
     let mut p_commit = Vec::new();
     let mut p_correct = Vec::new();
@@ -306,14 +489,21 @@ async fn seed_demo(conn: &mut PgConnection, _cfg: &Config, admin_id: Option<i64>
     let mut p_theta = Vec::new();
     let mut p_se = Vec::new();
     let mut p_answered = Vec::new();
-    let mut counts: std::collections::BTreeMap<i64, (i32, i32)> = std::collections::BTreeMap::new();
-    for (k, gates) in r_gates.iter().enumerate() {
-        let rid = ride_rows.iter().find(|r| r.seed == r_seed[k]).map(|r| r.id).unwrap_or(0);
-        let mut t = r_start[k];
-        for g in gates {
-            let served = t + Duration::milliseconds(1_500);
-            let answered = served + Duration::milliseconds(i64::from(g.response_ms));
-            t = answered + Duration::milliseconds(1_000);
+    let mut p_timeout = Vec::new();
+    let mut p_curve = Vec::new();
+    let mut p_rematch = Vec::new();
+    let mut p_gate = Vec::new();
+    let mut p_penalty = Vec::new();
+    let mut p_rematch_at: Vec<Option<i32>> = Vec::new();
+    let mut counts: BTreeMap<i64, (i32, i32)> = BTreeMap::new();
+    // Fluency replayed in time order with the real rule.
+    let mut order: Vec<usize> = (0..rides.len()).collect();
+    order.sort_by_key(|&i| rides[i].start);
+    let mut flu: BTreeMap<i64, Fluency> = BTreeMap::new();
+    for &k in &order {
+        let r = &rides[k];
+        let rid = ride_id.get(&r.seed).copied().unwrap_or(0);
+        for (g, &(served, opened, answered)) in r.sim.gates.iter().zip(&r.times) {
             p_ride.push(rid);
             p_item.push(g.item_id);
             p_seq.push(g.seq);
@@ -325,6 +515,7 @@ async fn seed_demo(conn: &mut PgConnection, _cfg: &Config, admin_id: Option<i64>
             p_speed.push(g.speed as i16);
             p_dist.push(g.distance as i16);
             p_served.push(served);
+            p_opened.push(opened);
             p_lane.push(g.lane);
             p_commit.push(g.commit.as_str().to_string());
             p_correct.push(g.correct);
@@ -334,22 +525,35 @@ async fn seed_demo(conn: &mut PgConnection, _cfg: &Config, admin_id: Option<i64>
             p_theta.push(g.theta);
             p_se.push(g.se);
             p_answered.push(answered);
+            p_timeout.push(g.timeout_ms);
+            p_curve.push(g.curve as f32);
+            p_rematch.push(g.rematch);
+            p_gate.push(g.gate_ms);
+            p_penalty.push(g.penalty_ms);
+            p_rematch_at.push(g.rematch_at);
             let c = counts.entry(g.item_id).or_default();
             c.0 += 1;
             c.1 += i32::from(g.correct);
+            let (row, _) = fluency::update(flu.get(&g.item_id), g.correct, g.gate_ms, g.words, rid, answered);
+            if let Some(f) = row {
+                flu.insert(g.item_id, f);
+            }
         }
     }
     sqlx::query!(
         "INSERT INTO presentations (ride_id, item_id, seq, option_order, correct_lane, b_served, speed_limit_kmh,
                                     gate_distance_m, served_at, lane, commit_kind, correct, response_ms, points,
-                                    early_bonus, theta_after, se_after, answered_at)
+                                    early_bonus, theta_after, se_after, answered_at, opened_at, timeout_ms, curve,
+                                    is_rematch, paused_ms, gate_ms, penalty_ms, rematch_at_seq)
          SELECT u.ride_id, u.item_id, u.seq, ARRAY[u.o0, u.o1, u.o2, u.o3], u.cl, u.b, u.speed, u.dist, u.served,
-                u.lane, u.commit_kind, u.correct, u.ms, u.points, u.bonus, u.theta, u.se, u.answered
+                u.lane, u.commit_kind, u.correct, u.ms, u.points, u.bonus, u.theta, u.se, u.answered, u.opened,
+                u.timeout, u.curve, u.rematch, 0, u.gate, u.penalty, u.rematch_at
          FROM UNNEST($1::int8[], $2::int8[], $3::int4[], $4::int2[], $5::int2[], $6::int2[], $7::int2[], $8::int2[],
                      $9::float8[], $10::int2[], $11::int2[], $12::timestamptz[], $13::int2[], $14::text[], $15::bool[],
-                     $16::int4[], $17::int4[], $18::int4[], $19::float8[], $20::float8[], $21::timestamptz[])
+                     $16::int4[], $17::int4[], $18::int4[], $19::float8[], $20::float8[], $21::timestamptz[],
+                     $22::timestamptz[], $23::int4[], $24::float4[], $25::bool[], $26::int4[], $27::int4[], $28::int4[])
               AS u(ride_id, item_id, seq, o0, o1, o2, o3, cl, b, speed, dist, served, lane, commit_kind, correct, ms,
-                   points, bonus, theta, se, answered)",
+                   points, bonus, theta, se, answered, opened, timeout, curve, rematch, gate, penalty, rematch_at)",
         &p_ride,
         &p_item,
         &p_seq,
@@ -370,7 +574,14 @@ async fn seed_demo(conn: &mut PgConnection, _cfg: &Config, admin_id: Option<i64>
         &p_bonus,
         &p_theta,
         &p_se,
-        &p_answered
+        &p_answered,
+        &p_opened,
+        &p_timeout,
+        &p_curve,
+        &p_rematch,
+        &p_gate,
+        &p_penalty,
+        &p_rematch_at as &[Option<i32>]
     )
     .execute(&mut *conn)
     .await?;
@@ -386,7 +597,43 @@ async fn seed_demo(conn: &mut PgConnection, _cfg: &Config, admin_id: Option<i64>
     )
     .execute(&mut *conn)
     .await?;
-    tracing::info!(banks = banks.len(), items = item_rows.len(), rides = ride_rows.len(), gates = p_ride.len(), "seeded demo data");
+
+    let f_item: Vec<i64> = flu.keys().copied().collect();
+    let fv: Vec<&Fluency> = flu.values().collect();
+    sqlx::query!(
+        "INSERT INTO item_fluency (item_id, user_id, bank_id, learned_at, fast_rides, last_fast_ride_id, fluent_at,
+                                   locked_at)
+         SELECT u.item_id, $1, i.bank_id, u.learned, u.fast, u.last_ride, u.fluent, u.locked
+         FROM UNNEST($2::int8[], $3::timestamptz[], $4::int2[], $5::int8[], $6::timestamptz[], $7::timestamptz[])
+              AS u(item_id, learned, fast, last_ride, fluent, locked)
+         JOIN items i ON i.id = u.item_id",
+        uid,
+        &f_item,
+        &fv.iter().map(|f| f.learned_at).collect::<Vec<_>>(),
+        &fv.iter().map(|f| f.fast_rides).collect::<Vec<_>>(),
+        &fv.iter().map(|f| f.last_fast_ride_id).collect::<Vec<_>>() as &[Option<i64>],
+        &fv.iter().map(|f| f.fluent_at).collect::<Vec<_>>() as &[Option<DateTime<Utc>>],
+        &fv.iter().map(|f| f.locked_at).collect::<Vec<_>>() as &[Option<DateTime<Utc>>]
+    )
+    .execute(&mut *conn)
+    .await?;
+    // A 4-day streak through yesterday (UTC) with one freeze: the garage shows it "at risk" today.
+    sqlx::query!(
+        "INSERT INTO player_streaks (user_id, tz, current_days, best_days, freezes, last_day)
+         VALUES ($1, 'UTC', 4, 6, 1, (now() AT TIME ZONE 'UTC')::date - 1)
+         ON CONFLICT (user_id) DO NOTHING",
+        uid
+    )
+    .execute(&mut *conn)
+    .await?;
+    tracing::info!(
+        banks = banks.len(),
+        items = item_rows.len(),
+        rides = ride_rows.len(),
+        gates = p_ride.len(),
+        fluency = f_item.len(),
+        "seeded demo data"
+    );
     Ok(())
 }
 
@@ -410,21 +657,50 @@ mod tests {
         assert!(sample.ok(), "{:?}", sample.errors);
     }
 
+    fn items(bank: usize) -> Vec<SimItem> {
+        let banks = demo_banks().expect("banks");
+        banks[bank].1.iter().map(|r| (r.row as i64, r.difficulty, r.correct, r.stem.clone(), r.options.clone())).collect()
+    }
+
     #[test]
     fn simulated_ride_is_deterministic_and_consistent() {
-        let banks = demo_banks().expect("banks");
-        let items: Vec<(i64, f64, i16, String, [String; 4])> =
-            banks[0].1.iter().map(|r| (r.row as i64, r.difficulty, r.correct, r.stem.clone(), r.options.clone())).collect();
-        let a = simulate_ride(&items, 0.5, 3, 60, 77);
-        let b = simulate_ride(&items, 0.5, 3, 60, 77);
-        assert_eq!(a.0, b.0);
-        let (state, gates, died) = a;
-        assert_eq!(state.gates as usize, gates.len());
-        assert_eq!(state.score, gates.iter().map(|g| g.points).sum::<i32>());
-        assert_eq!(died, state.health == 0);
-        // no repeats before the bank (40 items) is exhausted
-        let first: Vec<i64> = gates.iter().take(40).map(|g| g.item_id).collect();
+        let items = items(0);
+        let mode = SimMode::Classic { true_theta: 0.5, pips: 3, max_gates: 60 };
+        let a = simulate_ride(&items, mode, 77);
+        let b = simulate_ride(&items, mode, 77);
+        assert_eq!(a.state, b.state);
+        let s = a.state;
+        assert_eq!(s.gates as usize, a.gates.len());
+        assert_eq!(s.score, a.gates.iter().map(|g| g.points).sum::<i32>());
+        assert_eq!(a.died, s.health == Some(0));
+        assert_eq!(a.official_ms, a.gates.iter().map(|g| g.gate_ms).sum::<i32>());
+        // non-rematch gates never repeat an item before the bank is exhausted
+        let first: Vec<i64> = a.gates.iter().filter(|g| !g.rematch).take(40).map(|g| g.item_id).collect();
         let uniq: std::collections::BTreeSet<_> = first.iter().collect();
         assert_eq!(uniq.len(), first.len());
+        for g in a.gates.iter().filter(|g| !g.correct) {
+            assert!(g.rematch_at.is_some_and(|d| (g.seq + 3..=g.seq + 5).contains(&d)));
+        }
+    }
+
+    #[test]
+    fn demo_speedrun_runs_finish_and_improve() {
+        for bank in [0usize, 1] {
+            let its = items(bank);
+            let mut last = i32::MAX;
+            let mut penalties = 0;
+            for (k, &(bi, _, wrong_p, pace)) in DEMO_RUNS.iter().enumerate().filter(|(_, r)| r.0 == bank) {
+                let sim = simulate_ride(&its, SimMode::Speedrun { course_seed: 1, wrong_p, pace }, splitmix64(9100 + k as u64) as i64);
+                assert_eq!((sim.cleared_count, sim.target_count), (40, 40), "bank {bi} run {k} finished");
+                assert_eq!(sim.split_ms.len(), 5);
+                assert_eq!(sim.split_ms.last(), Some(&sim.official_ms));
+                assert_eq!(sim.official_ms, sim.gates.iter().map(|g| g.gate_ms + g.penalty_ms).sum::<i32>());
+                assert!(sim.official_ms < last, "bank {bi} run {k}: {} !< {last}", sim.official_ms);
+                assert!(speedrun::medal(sim.official_ms, sim.par_ms.unwrap_or(0)).is_some());
+                last = sim.official_ms;
+                penalties += sim.penalty_ms;
+            }
+            assert!(penalties > 0, "at least one run with penalties");
+        }
     }
 }

@@ -4,6 +4,7 @@
 
 pub mod auth;
 pub mod banks;
+pub mod records;
 pub mod rides;
 
 use axum::extract::{DefaultBodyLimit, FromRequest, Request};
@@ -138,6 +139,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/banks/{bank_id}/items", get(banks::items))
         .route("/api/banks/{bank_id}/recalibrate", post(banks::recalibrate))
         .route("/api/banks/{bank_id}/progress", get(banks::progress))
+        .route("/api/banks/{bank_id}/courses", get(records::courses))
+        .route("/api/banks/{bank_id}/courses/{seed}/ghost", get(records::ghost))
+        .route("/api/garage", get(records::garage))
+        .route("/api/trophies", get(records::trophies))
         .route("/api/rides", post(rides::start))
         .route("/api/rides/{ride_id}", get(rides::results))
         .route("/api/rides/{ride_id}/answers", post(rides::answer))

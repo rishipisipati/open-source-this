@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO presentations (ride_id, item_id, seq, option_order, correct_lane, b_served, speed_limit_kmh,\n                                    gate_distance_m, served_at, lane, commit_kind, correct, response_ms, points,\n                                    early_bonus, theta_after, se_after, answered_at, opened_at, timeout_ms, curve,\n                                    is_rematch, paused_ms, gate_ms, penalty_ms, rematch_at_seq)\n         SELECT u.ride_id, u.item_id, u.seq, ARRAY[u.o0, u.o1, u.o2, u.o3], u.cl, u.b, u.speed, u.dist, u.served,\n                u.lane, u.commit_kind, u.correct, u.ms, u.points, u.bonus, u.theta, u.se, u.answered, u.opened,\n                u.timeout, u.curve, u.rematch, 0, u.gate, u.penalty, u.rematch_at\n         FROM UNNEST($1::int8[], $2::int8[], $3::int4[], $4::int2[], $5::int2[], $6::int2[], $7::int2[], $8::int2[],\n                     $9::float8[], $10::int2[], $11::int2[], $12::timestamptz[], $13::int2[], $14::text[], $15::bool[],\n                     $16::int4[], $17::int4[], $18::int4[], $19::float8[], $20::float8[], $21::timestamptz[],\n                     $22::timestamptz[], $23::int4[], $24::float4[], $25::bool[], $26::int4[], $27::int4[], $28::int4[])\n              AS u(ride_id, item_id, seq, o0, o1, o2, o3, cl, b, speed, dist, served, lane, commit_kind, correct, ms,\n                   points, bonus, theta, se, answered, opened, timeout, curve, rematch, gate, penalty, rematch_at)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8Array",
+        "Int4Array",
+        "Int2Array",
+        "Int2Array",
+        "Int2Array",
+        "Int2Array",
+        "Int2Array",
+        "Float8Array",
+        "Int2Array",
+        "Int2Array",
+        "TimestamptzArray",
+        "Int2Array",
+        "TextArray",
+        "BoolArray",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Float8Array",
+        "Float8Array",
+        "TimestamptzArray",
+        "TimestamptzArray",
+        "Int4Array",
+        "Float4Array",
+        "BoolArray",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9eea1c613c10d2e6464a86d4f831bb65d96e61d2e05f50c75157be088783563e"
+}

@@ -13,12 +13,16 @@
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte';
   import ErrorState from '../lib/components/ErrorState.svelte';
   import Skeleton from '../lib/components/Skeleton.svelte';
+  import Segmented from '../lib/components/Segmented.svelte';
+  import FluencyStars from '../lib/game/FluencyStars.svelte';
   import type { Column, Sort } from '../lib/components/table';
   import { SAMPLE_CSV_URL } from '../lib/game/upload';
   import { DIFFICULTY, savedPips } from '../lib/game/lanes';
   import { int, percent, decimal, dateTime } from '../lib/format';
 
-  type SortKey = 'seq' | 'topic' | 'difficulty' | 'responses' | 'p_correct';
+  type SortKey = 'seq' | 'topic' | 'difficulty' | 'responses' | 'p_correct' | 'fluency';
+  type FluencyFilter = 'all' | 'new' | 'learned' | 'fluent' | 'locked';
+  let fluencyFilter = $state<FluencyFilter>('all');
   const PAGE = 200;
   const id = $derived(routeParam(router.path, 'id') ?? 0);
   const bank = new Resource<Bank>(() => unwrap(api.GET('/api/banks/{bank_id}', { params: { path: { bank_id: id } } })));
@@ -69,6 +73,7 @@
     { key: 'calibrated', label: 'Calibrated' },
     { key: 'responses', label: 'Responses', sortable: true, align: 'right' },
     { key: 'p_correct', label: '% correct', sortable: true, align: 'right' },
+    { key: 'fluency', label: 'Fluency', sortable: true },
   ];
   const topics = $derived([{ value: '', label: 'All topics' }, ...(bank.data?.topics ?? []).map((t) => ({ value: t.topic, label: `${t.topic} (${t.count})` }))]);
 
@@ -128,6 +133,7 @@
       </div>
       <div class="flex flex-wrap gap-2">
         <a href="/ride/{b.id}?pips={savedPips()}" onclick={link} class="u-btn u-btn-primary h-8 px-3">Ride</a>
+        <a href="/ride/{b.id}?mode=speedrun" onclick={link} class="u-btn u-btn-secondary h-8 px-3">Speedrun</a>
         <Button loading={recalibrating} onclick={recalibrate}>Recalibrate</Button>
         <a href={SAMPLE_CSV_URL} download="gatecrash-sample.csv" class="u-btn u-btn-secondary h-8 px-3">Download sample CSV</a>
         <Button variant="danger" onclick={() => (confirmDelete = true)}>Delete bank</Button>
@@ -136,6 +142,7 @@
 
     <div class="flex items-end gap-3" id="topic-filter">
       <Select label="Topic (press /)" options={topics} bind:value={topic} data-filter />
+      <Segmented label="Fluency" size="sm" bind:value={fluencyFilter} options={[{ value: 'all', label: 'All' }, { value: 'new', label: 'New' }, { value: 'learned', label: 'Learned' }, { value: 'fluent', label: 'Fluent' }, { value: 'locked', label: 'Locked in' }]} />
       <span class="pb-1.5 text-sm text-ink-2">{int(total)} {total === 1 ? 'question' : 'questions'}</span>
     </div>
 
@@ -143,7 +150,7 @@
       <ErrorState message="Couldn't load the questions. {itemsError}" onretry={() => loadItems(0)} />
     {:else}
       <div class="u-card overflow-x-auto">
-        <Table caption="Questions in {b.name}" {columns} rows={items} key={(i) => i.id} bind:sort manualSort loading={itemsLoading && items.length === 0} empty="No questions match this topic.">
+        <Table caption="Questions in {b.name}" {columns} rows={fluencyFilter === 'all' ? items : items.filter((i) => i.fluency === fluencyFilter)} key={(i) => i.id} bind:sort manualSort loading={itemsLoading && items.length === 0} empty="No questions match this topic.">
           {#snippet row(i)}
             <td>{i.topic ?? '-'}</td>
             <td class="max-w-[420px]"><div class="truncate" title={i.stem}>{i.stem}</div></td>
@@ -151,6 +158,7 @@
             <td>{#if i.calibrated}<Badge tone="ok">Calibrated</Badge>{:else}<Badge>Not yet</Badge>{/if}</td>
             <td class="r num">{i.responses ? int(i.responses) : '-'}</td>
             <td class="r num">{i.p_correct == null ? '-' : percent(i.p_correct)}</td>
+            <td><FluencyStars level={i.fluency} /></td>
           {/snippet}
         </Table>
       </div>

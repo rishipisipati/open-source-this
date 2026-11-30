@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT learned_at, fast_rides, last_fast_ride_id, fluent_at, locked_at\n         FROM item_fluency WHERE item_id = $1 AND user_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "learned_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "fast_rides",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "last_fast_ride_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "fluent_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "locked_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "b431ce10cf8f72baa3f79ce776b32b73b6b45a4230735a738d66fdcacc5a8e5e"
+}

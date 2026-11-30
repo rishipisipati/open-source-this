@@ -7,7 +7,7 @@ import { chromiumPath } from './tests/browser';
 export default defineConfig({
   testDir: 'tests/playtest',
   workers: 1,
-  timeout: 300_000,
+  timeout: 1_200_000,
   reporter: [['line']],
   use: {
     baseURL: process.env.SMOKE_BASE_URL ?? 'http://localhost:8080',

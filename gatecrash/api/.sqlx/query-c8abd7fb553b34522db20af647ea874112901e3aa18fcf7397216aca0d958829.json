@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT commit_kind = 'boost' AS \"boost!\", gate_ms AS \"gate_ms!\"\n           FROM presentations WHERE ride_id = $1 AND answered_at IS NOT NULL ORDER BY seq",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "boost!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "gate_ms!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      true
+    ]
+  },
+  "hash": "c8abd7fb553b34522db20af647ea874112901e3aa18fcf7397216aca0d958829"
+}

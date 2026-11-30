@@ -1,0 +1,185 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.bank_id, b.name AS bank_name, r.status, r.end_reason, r.seed, r.pips, r.health, r.score,\n                r.streak, r.best_streak, r.gates, r.correct_count, r.theta, r.se, r.started_at, r.ended_at,\n                r.mode, r.course_seed, r.par_ms, r.target_count, r.cleared_count, r.cleared_at, r.official_ms,\n                r.penalty_ms, r.split_ms, r.titles, r.freeze_earned\n         FROM rides r JOIN banks b ON b.id = r.bank_id\n         WHERE r.id = $1 AND r.user_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "bank_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "bank_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "end_reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "seed",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "pips",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 7,
+        "name": "health",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 8,
+        "name": "score",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "streak",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "best_streak",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "gates",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "correct_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 13,
+        "name": "theta",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 14,
+        "name": "se",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 15,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 16,
+        "name": "ended_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 17,
+        "name": "mode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 18,
+        "name": "course_seed",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 19,
+        "name": "par_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 20,
+        "name": "target_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 21,
+        "name": "cleared_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 22,
+        "name": "cleared_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 23,
+        "name": "official_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 24,
+        "name": "penalty_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 25,
+        "name": "split_ms",
+        "type_info": "Int4Array"
+      },
+      {
+        "ordinal": 26,
+        "name": "titles",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 27,
+        "name": "freeze_earned",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e85bd621f012cf07239083f4e84050c2585192f8622bba0f4ea600b36a9d5a4f"
+}

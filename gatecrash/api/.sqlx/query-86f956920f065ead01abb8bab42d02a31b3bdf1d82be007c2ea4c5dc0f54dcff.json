@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO rides (user_id, bank_id, status, end_reason, seed, pips, health, score, streak, best_streak,\n                            gates, correct_count, theta, se, started_at, ended_at, mode, course_seed, par_ms,\n                            target_count, cleared_count, cleared_at, official_ms, penalty_ms, split_ms, titles,\n                            freeze_earned)\n         SELECT $1, u.bank_id, 'ended', u.reason, u.seed, u.pips, u.health, u.score, u.streak, u.best_streak,\n                u.gates, u.correct_count, u.theta, u.se, u.started_at, u.ended_at, u.mode, u.course_seed, u.par_ms,\n                u.target_count, u.cleared_count, CASE WHEN u.cleared_count = u.target_count THEN u.ended_at END,\n                u.official_ms, u.penalty_ms, u.split_ms::int4[], u.titles::text[], u.freeze_earned\n         FROM UNNEST($2::int8[], $3::text[], $4::int8[], $5::int2[], $6::int2[], $7::int4[], $8::int4[], $9::int4[],\n                     $10::int4[], $11::int4[], $12::float8[], $13::float8[], $14::timestamptz[], $15::timestamptz[],\n                     $16::text[], $17::int4[], $18::int4[], $19::int4[], $20::int4[], $21::int4[], $22::int4[],\n                     $23::text[], $24::text[], $25::bool[])\n              AS u(bank_id, reason, seed, pips, health, score, streak, best_streak, gates, correct_count, theta, se,\n                   started_at, ended_at, mode, course_seed, par_ms, target_count, cleared_count, official_ms,\n                   penalty_ms, split_ms, titles, freeze_earned)\n         RETURNING id, seed",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "seed",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array",
+        "TextArray",
+        "Int8Array",
+        "Int2Array",
+        "Int2Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Float8Array",
+        "Float8Array",
+        "TimestamptzArray",
+        "TimestamptzArray",
+        "TextArray",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "BoolArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "86f956920f065ead01abb8bab42d02a31b3bdf1d82be007c2ea4c5dc0f54dcff"
+}

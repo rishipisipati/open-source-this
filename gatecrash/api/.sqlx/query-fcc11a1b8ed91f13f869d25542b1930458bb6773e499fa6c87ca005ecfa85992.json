@@ -1,0 +1,184 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.item_id, p.seq, p.option_order, p.correct_lane, p.b_served, p.speed_limit_kmh,\n                p.gate_distance_m, p.served_at, p.lane, p.commit_kind, p.correct, p.response_ms, p.points,\n                p.early_bonus, p.theta_after, p.se_after, p.timeout_ms, p.curve, p.is_rematch, p.paused_ms, p.gate_ms,\n                p.penalty_ms, p.rematch_at_seq, i.stem, i.options, i.topic, i.explanation\n         FROM presentations p JOIN items i ON i.id = p.item_id\n         WHERE p.ride_id = $1 AND p.answered_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "item_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "seq",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "option_order",
+        "type_info": "Int2Array"
+      },
+      {
+        "ordinal": 4,
+        "name": "correct_lane",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 5,
+        "name": "b_served",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 6,
+        "name": "speed_limit_kmh",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 7,
+        "name": "gate_distance_m",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 8,
+        "name": "served_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "lane",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 10,
+        "name": "commit_kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "correct",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 12,
+        "name": "response_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 13,
+        "name": "points",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 14,
+        "name": "early_bonus",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 15,
+        "name": "theta_after",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 16,
+        "name": "se_after",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 17,
+        "name": "timeout_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 18,
+        "name": "curve",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 19,
+        "name": "is_rematch",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 20,
+        "name": "paused_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 21,
+        "name": "gate_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 22,
+        "name": "penalty_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 23,
+        "name": "rematch_at_seq",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 24,
+        "name": "stem",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 25,
+        "name": "options",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 26,
+        "name": "topic",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 27,
+        "name": "explanation",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "fcc11a1b8ed91f13f869d25542b1930458bb6773e499fa6c87ca005ecfa85992"
+}

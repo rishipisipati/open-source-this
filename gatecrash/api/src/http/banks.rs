@@ -9,10 +9,12 @@ use axum::Json;
 use std::collections::{BTreeMap, HashMap};
 
 use super::auth::CurrentUser;
+use super::records::fluency_dto;
 use super::rides::ride_dto;
 use super::{path_id, AppState, Params};
 use crate::domain::calibrate::{self, ItemIn, Response as CalResponse};
 use crate::domain::import::{self, Format, Validation, MAX_LISTED_ERRORS, PREVIEW_ROWS};
+use crate::domain::fluency::Level;
 use crate::domain::ride::difficulty_label;
 use crate::domain::scale;
 use crate::error::{AppError, AppResult};
@@ -20,13 +22,14 @@ use crate::model::{
     Bank, BankList, BankProgress, ImportRow, ImportValidation, Item, ItemPage, Recalibration, RowError, TopicCount,
 };
 use crate::store::banks::{self as store, BankRow};
+use crate::store::records;
 use crate::store::rides;
 
 pub const SAMPLE_CSV: &str = include_str!("../../seed/sample.csv");
 
 // ------------------------------------------------------------------ helpers
 
-fn bank_dto(r: &BankRow, topics: &HashMap<i64, Vec<TopicCount>>) -> Bank {
+fn bank_dto(r: &BankRow, topics: &HashMap<i64, Vec<TopicCount>>, fl: &HashMap<i64, [i64; 3]>) -> Bank {
     Bank {
         id: r.id,
         name: r.name.clone(),
@@ -47,6 +50,7 @@ fn bank_dto(r: &BankRow, topics: &HashMap<i64, Vec<TopicCount>>) -> Bank {
         last_ride_at: r.last_ride_at,
         last_calibrated_at: r.last_calibrated_at,
         created_at: r.created_at,
+        fluency: fluency_dto(r.item_count, fl.get(&r.id)),
     }
 }
 
@@ -64,7 +68,8 @@ async fn banks_for(st: &AppState, user_id: i64, bank_id: Option<i64>) -> AppResu
             (k, v.into_iter().map(|(topic, count)| TopicCount { topic, count }).collect())
         })
         .collect();
-    Ok(rows.iter().map(|r| bank_dto(r, &topics)).collect())
+    let fl = records::fluency_counts(&st.pool, user_id, &ids).await?;
+    Ok(rows.iter().map(|r| bank_dto(r, &topics, &fl)).collect())
 }
 
 async fn one_bank(st: &AppState, user_id: i64, bank_id: i64) -> AppResult<Bank> {
@@ -235,8 +240,8 @@ pub async fn items(
     let limit = int_param(&q, "limit", 50, 1, 200)?;
     let offset = int_param(&q, "offset", 0, 0, i64::from(i32::MAX))?;
     let sort = q.get("sort").map(String::as_str).unwrap_or("seq");
-    if !["seq", "topic", "difficulty", "responses", "p_correct"].contains(&sort) {
-        return Err(AppError::BadRequest("sort must be seq, topic, difficulty, responses or p_correct.".into()));
+    if !["seq", "topic", "difficulty", "responses", "p_correct", "fluency"].contains(&sort) {
+        return Err(AppError::BadRequest("sort must be seq, topic, difficulty, responses, p_correct or fluency.".into()));
     }
     let desc = match q.get("order").map(String::as_str).unwrap_or("asc") {
         "asc" => false,
@@ -250,6 +255,8 @@ pub async fn items(
     if store::owned_name(&st.pool, me.user.id, id).await?.is_none() {
         return Err(AppError::NotFound(format!("Bank {id} does not exist.")));
     }
+    let levels = records::item_levels(&st.pool, me.user.id, id).await?;
+    let level = |item: i64| levels.get(&item).copied().unwrap_or(Level::New);
     let mut rows: Vec<Item> = store::items(&st.pool, id)
         .await?
         .into_iter()
@@ -265,6 +272,7 @@ pub async fn items(
             calibrated: r.calibrated,
             responses: r.n_responses,
             p_correct: (r.n_responses > 0).then(|| f64::from(r.n_correct) / f64::from(r.n_responses)),
+            fluency: level(r.id).as_str(),
         })
         .collect();
     rows.sort_by(|a, b| {
@@ -272,6 +280,7 @@ pub async fn items(
             "topic" => a.topic.is_none().cmp(&b.topic.is_none()).then_with(|| a.topic.cmp(&b.topic)),
             "difficulty" => a.difficulty.total_cmp(&b.difficulty),
             "responses" => a.responses.cmp(&b.responses),
+            "fluency" => level(a.id).cmp(&level(b.id)),
             "p_correct" => match (a.p_correct, b.p_correct) {
                 (Some(x), Some(y)) => x.total_cmp(&y),
                 (Some(_), None) => std::cmp::Ordering::Less,
