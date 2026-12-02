@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE outbox_messages o SET state = 'sent', body = t.body, sent_at = t.at, updated_at = t.at\n         FROM UNNEST($1::int8[], $2::text[], $3::timestamptz[]) AS t(id, body, at)\n         WHERE o.id = t.id AND o.state = 'queued'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b9d8f5b972bfedda3598054184acc4a4ef2d06b2ab9eac4e13fff384291b3437"
+}

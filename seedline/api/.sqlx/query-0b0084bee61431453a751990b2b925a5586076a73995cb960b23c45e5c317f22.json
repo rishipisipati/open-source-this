@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO creator_stage_events (creator_id, stage, at, actor_user_id, actor_label)\n         SELECT t.c, t.s, t.at, NULLIF(t.u, 0), t.l\n         FROM UNNEST($1::int8[], $2::text[], $3::timestamptz[], $4::int8[], $5::text[]) AS t(c, s, at, u, l)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray",
+        "TimestamptzArray",
+        "Int8Array",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0b0084bee61431453a751990b2b925a5586076a73995cb960b23c45e5c317f22"
+}

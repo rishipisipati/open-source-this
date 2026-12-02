@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.id, p.name AS product_name, v.posted_at, v.views,\n                  (SELECT count(*) FROM orders o WHERE o.video_id = v.id) AS \"orders!\",\n                  COALESCE((SELECT sum(o.gmv_cents) FROM orders o WHERE o.video_id = v.id), 0)::int8 AS \"gmv_cents!\"\n           FROM videos v JOIN products p ON p.id = v.product_id\n           WHERE v.creator_id = $1 ORDER BY v.posted_at DESC, v.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "product_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "posted_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "views",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "orders!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "gmv_cents!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "a47f6160035eaf81efbbaecbee9c8f8c55857ff98563e222a989764c242d4365"
+}

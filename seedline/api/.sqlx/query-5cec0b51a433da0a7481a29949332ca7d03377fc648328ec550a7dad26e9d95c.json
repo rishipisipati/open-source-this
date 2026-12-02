@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.id, o.creator_id, c.followers, o.sent_at AS \"sent_at!\", k.name AS campaign_name\n           FROM outbox_messages o JOIN creators c ON c.id = o.creator_id JOIN campaigns k ON k.id = o.campaign_id\n           WHERE o.state = 'sent' ORDER BY o.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "creator_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "followers",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "sent_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "campaign_name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "5cec0b51a433da0a7481a29949332ca7d03377fc648328ec550a7dad26e9d95c"
+}

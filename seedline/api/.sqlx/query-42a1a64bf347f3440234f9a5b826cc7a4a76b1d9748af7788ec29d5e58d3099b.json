@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.handle, c.display_name, c.tier AS \"tier!\", m.cost_cents AS \"cost_cents!\",\n                  m.attributed_gmv_cents AS \"attributed_gmv_cents!\", m.roi_bps\n           FROM creators c JOIN creator_metrics m ON m.creator_id = c.id\n           WHERE m.cost_cents > 0\n           ORDER BY CASE WHEN $1 THEN m.roi_bps END DESC, CASE WHEN $1 THEN NULL ELSE m.roi_bps END ASC,\n                    m.cost_cents DESC, c.id\n           LIMIT 5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "handle",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "display_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "tier!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "cost_cents!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "attributed_gmv_cents!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "roi_bps",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "42a1a64bf347f3440234f9a5b826cc7a4a76b1d9748af7788ec29d5e58d3099b"
+}

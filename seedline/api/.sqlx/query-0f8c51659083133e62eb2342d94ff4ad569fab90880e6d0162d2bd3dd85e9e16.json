@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO sim_state (id, seed, epoch, current_day, shop_name) VALUES (1, $1, $2, 0, $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0f8c51659083133e62eb2342d94ff4ad569fab90880e6d0162d2bd3dd85e9e16"
+}

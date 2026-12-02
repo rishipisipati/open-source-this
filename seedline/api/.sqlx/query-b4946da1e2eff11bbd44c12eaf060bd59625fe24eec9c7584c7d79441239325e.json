@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE products SET sample_stock = sample_stock - 1 WHERE id = $1 AND sample_stock > 0",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b4946da1e2eff11bbd44c12eaf060bd59625fe24eec9c7584c7d79441239325e"
+}

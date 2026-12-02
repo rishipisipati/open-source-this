@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id AS \"creator_id!\",\n                  COALESCE((SELECT sum(o.gmv_cents) FROM orders o\n                            WHERE o.creator_id = c.id AND o.ordered_at >= $2::timestamptz - interval '30 days' AND o.ordered_at < $2), 0)::int8\n                      AS \"gmv_30d_cents!\",\n                  COALESCE(s.closed, 0) AS \"closed!\", COALESCE(s.closed_posted, 0) AS \"closed_posted!\",\n                  COALESCE(s.open, 0) AS \"open_samples!\", COALESCE(s.hist_gmv, 0)::int8 AS \"hist_gmv!\",\n                  COALESCE(s.hist_n, 0) AS \"hist_n!\"\n           FROM creators c\n           LEFT JOIN LATERAL (\n               SELECT count(*) FILTER (WHERE r.status = 'shipped' AND (p.posted OR r.shipped_at < $2::timestamptz - interval '30 days')) AS closed,\n                      count(*) FILTER (WHERE r.status = 'shipped' AND p.posted) AS closed_posted,\n                      count(*) FILTER (WHERE r.status = 'approved'\n                                       OR (r.status = 'shipped' AND r.shipped_at >= $2::timestamptz - interval '30 days' AND NOT p.posted)) AS open,\n                      sum(p.gmv) FILTER (WHERE r.status = 'shipped' AND r.shipped_at >= $2::timestamptz - interval '90 days'\n                                         AND (p.posted OR r.shipped_at < $2::timestamptz - interval '30 days')) AS hist_gmv,\n                      count(*) FILTER (WHERE r.status = 'shipped' AND r.shipped_at >= $2::timestamptz - interval '90 days'\n                                       AND (p.posted OR r.shipped_at < $2::timestamptz - interval '30 days')) AS hist_n\n               FROM sample_requests r\n               CROSS JOIN LATERAL (\n                   SELECT EXISTS (SELECT 1 FROM videos v WHERE v.sample_request_id = r.id) AS posted,\n                          COALESCE((SELECT sum(o.gmv_cents) FROM orders o WHERE o.sample_request_id = r.id AND o.attributed), 0) AS gmv\n               ) p\n               WHERE r.creator_id = c.id\n           ) s ON true\n           WHERE c.id = ANY($1)\n           ORDER BY c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "creator_id!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "gmv_30d_cents!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "closed!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "closed_posted!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "open_samples!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "hist_gmv!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "hist_n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "1f9d3797c3286a2d55d0c72e843739a51a2f017b47e45c3d395cf322e27d8ecd"
+}

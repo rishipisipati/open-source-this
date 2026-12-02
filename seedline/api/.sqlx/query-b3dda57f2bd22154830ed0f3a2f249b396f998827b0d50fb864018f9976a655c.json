@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.creator_id, r.product_id, r.shipped_at AS \"shipped_at!\", c.followers, c.avg_views,\n                  (SELECT count(*) FROM videos v WHERE v.sample_request_id = r.id) AS \"videos!\"\n           FROM sample_requests r JOIN creators c ON c.id = r.creator_id\n           WHERE r.status = 'shipped' AND r.shipped_at >= $1 AND r.shipped_at < $2\n           ORDER BY r.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "creator_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "product_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "shipped_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "followers",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "avg_views",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "videos!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "b3dda57f2bd22154830ed0f3a2f249b396f998827b0d50fb864018f9976a655c"
+}

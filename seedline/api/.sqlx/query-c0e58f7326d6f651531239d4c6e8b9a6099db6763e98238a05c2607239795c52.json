@@ -1,0 +1,142 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.handle, c.display_name, c.tier AS \"tier!\", c.stage, c.followers, c.avg_views, c.categories,\n                  c.tags, c.notes, c.last_activity_at, m.posting_rate_bps, m.gmv_30d_cents AS \"gmv_30d_cents!\",\n                  m.sample_cogs_cents AS \"sample_cogs_cents!\", m.shipping_cents AS \"shipping_cents!\",\n                  m.commission_cents AS \"commission_cents!\", m.cost_cents AS \"cost_cents!\",\n                  m.attributed_gmv_cents AS \"attributed_gmv_cents!\", m.open_samples AS \"open_samples!\", m.roi_bps\n           FROM creators c JOIN creator_metrics m ON m.creator_id = c.id\n           WHERE (cardinality($1::text[]) = 0 OR c.tier = ANY($1))\n             AND (cardinality($2::text[]) = 0 OR c.stage = ANY($2))\n             AND (cardinality($3::text[]) = 0 OR c.categories && $3)\n             AND ($4::int4 IS NULL OR m.roi_bps >= $4)\n             AND ($5::int4 IS NULL OR m.roi_bps <= $5)\n             AND ($6::text IS NULL OR c.handle ILIKE $6 OR c.display_name ILIKE $6)\n             AND ($7::int8 IS NULL OR c.id = $7)\n           ORDER BY c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "handle",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "display_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "tier!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "stage",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "followers",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "avg_views",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "categories",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 8,
+        "name": "tags",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 9,
+        "name": "notes",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "last_activity_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "posting_rate_bps",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "gmv_30d_cents!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 13,
+        "name": "sample_cogs_cents!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 14,
+        "name": "shipping_cents!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 15,
+        "name": "commission_cents!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 16,
+        "name": "cost_cents!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 17,
+        "name": "attributed_gmv_cents!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 18,
+        "name": "open_samples!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 19,
+        "name": "roi_bps",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "c0e58f7326d6f651531239d4c6e8b9a6099db6763e98238a05c2607239795c52"
+}

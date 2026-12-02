@@ -1,0 +1,2500 @@
+openapi: 3.1.0
+info:
+  title: Seedline API
+  version: 1.0.0
+  description: |
+    Self-hosted affiliate-ops console for social-commerce affiliate programs (e.g. TikTok Shop-style).
+    Conventions:
+    - Money is integer cents (int64), suffix `_cents`. Rates and ROI are basis points (int32), suffix `_bps`
+      (10000 = 100% or 1.00x). ROI bps = round_half_up(attributed_gmv_cents * 10000 / cost_cents); null when cost is 0.
+    - "Now" is the simulator clock (sim_state), not wall clock. `*_at` fields are RFC 3339 timestamps on that clock.
+    - Errors are `application/problem+json` (RFC 9457); validation errors add `errors[]` with JSON pointers.
+    - Auth is a server-side session in the HttpOnly cookie `seedline_session`. Unsafe methods require a same-origin `Origin` header.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: /
+    description: Same origin as the web app (self-hosted; the dev server proxies /api)
+security:
+  - session: []
+tags:
+  - name: auth
+    description: Sign-in, sign-out and the app shell context.
+  - name: sim
+    description: Deterministic shop simulator clock.
+  - name: overview
+    description: Program health KPIs.
+  - name: requests
+    description: Sample-request triage inbox.
+  - name: rules
+    description: Versioned auto-approve rules with replay.
+  - name: creators
+    description: Creator CRM and per-creator ROI.
+  - name: products
+    description: Shop catalog.
+  - name: campaigns
+    description: Outreach campaigns and their outbox.
+paths:
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in and start a session
+      description: Verifies email + password (argon2id) and sets the `seedline_session` cookie. Rate limited per IP and per email.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Signed in. Sets `seedline_session` (HttpOnly, SameSite=Lax, Secure in production).
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+              examples:
+                me:
+                  $ref: '#/components/examples/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: End the current session
+      description: Deletes the session row and clears the cookie. Idempotent.
+      responses:
+        '204':
+          description: Signed out.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current user and app-shell context
+      description: Used on boot to detect a session and to render the sidebar footer (shop name, simulator day, pending count).
+      responses:
+        '200':
+          description: Current session context.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+              examples:
+                me:
+                  $ref: '#/components/examples/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/sim/advance:
+    post:
+      tags: [sim]
+      operationId: advanceSim
+      summary: Advance the simulator clock
+      description: Ticks the world N days; each simulated day commits atomically (new requests evaluated by the live rules, shipping, videos, orders, outbox). One advance at a time; a concurrent call gets 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimAdvanceRequest'
+      responses:
+        '200':
+          description: Advanced.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimAdvanceResult'
+              example:
+                sim_day: 125
+                new_requests: 9
+                auto_approved: 3
+                auto_rejected: 1
+                samples_shipped: 6
+                new_videos: 4
+                new_orders: 31
+                invites_sent: 40
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/overview:
+    get:
+      tags: [overview]
+      operationId: getOverview
+      summary: KPIs, funnel, GMV by day, top and bottom creators
+      description: KPIs always cover the last 30 sim days vs the 30 before. `days` only changes the GMV-by-day chart range.
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            enum: [30, 90]
+            default: 30
+      responses:
+        '200':
+          description: Overview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overview'
+              example:
+                sim_day: 124
+                pending_requests: 14
+                kpis:
+                  gmv_30d_cents:
+                    value: 7895000
+                    previous: 7049100
+                    delta_bps: 1200
+                    sparkline: [980000, 1010000, 1100000, 1050000, 1170000, 1240000, 1345000]
+                  sample_spend_30d_cents:
+                    value: 942000
+                    previous: 1010000
+                    delta_bps: -673
+                    sparkline: [140000, 130000, 136000, 128000, 135000, 139000, 134000]
+                  roi_bps:
+                    value: 26200
+                    previous: 24100
+                    delta_bps: 871
+                    sparkline: [23900, 24100, 24800, 25200, 25600, 25900, 26200]
+                  posted_rate_bps:
+                    value: 5200
+                    previous: 4900
+                    delta_bps: 612
+                    sparkline: [4800, 4900, 4950, 5000, 5100, 5150, 5200]
+                funnel:
+                  - stage: invited
+                    count: 312
+                    conversion_bps: null
+                  - stage: accepted
+                    count: 188
+                    conversion_bps: 6026
+                gmv_by_day:
+                  - date: '2026-11-30'
+                    gmv_cents: 284000
+                    sample_spend_cents: 31200
+                top_creators:
+                  - creator:
+                      id: 42
+                      handle: glowwithmaya
+                      display_name: Maya Chen
+                      tier: micro
+                    cost_cents: 8240
+                    attributed_gmv_cents: 214000
+                    roi_bps: 259708
+                bottom_creators:
+                  - creator:
+                      id: 77
+                      handle: dailydewdrop
+                      display_name: Ava Ortiz
+                      tier: nano
+                    cost_cents: 3100
+                    attributed_gmv_cents: 0
+                    roi_bps: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/requests:
+    get:
+      tags: [requests]
+      operationId: listRequests
+      summary: List sample requests (triage inbox)
+      description: Keyset-paginated, newest first. `verdict` filters by what the LIVE rule version says now (pending rows are re-evaluated on read against their stored snapshot).
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/RequestStatus'
+        - name: tier
+          in: query
+          schema:
+            $ref: '#/components/schemas/Tier'
+        - name: category
+          in: query
+          schema:
+            type: string
+            maxLength: 40
+        - name: verdict
+          in: query
+          schema:
+            $ref: '#/components/schemas/RuleAction'
+        - name: q
+          in: query
+          description: Case-insensitive match on creator handle/display name or product name.
+          schema:
+            type: string
+            maxLength: 80
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SampleRequest'
+                  next_cursor:
+                    type: [string, 'null']
+                  total:
+                    $ref: '#/components/schemas/Count'
+              example:
+                items:
+                  - id: 9001
+                    requested_at: '2026-11-30T14:05:00Z'
+                    status: pending
+                    creator:
+                      id: 42
+                      handle: glowwithmaya
+                      display_name: Maya Chen
+                      tier: micro
+                    product:
+                      id: 3
+                      sku: HS-30
+                      name: Hydra-Silk Serum 30ml
+                      category: skincare
+                    snapshot:
+                      followers: 22400
+                      avg_views: 18100
+                      gmv_30d_cents: 412000
+                      posting_rate_bps: 7500
+                      open_samples: 1
+                      category_match: true
+                      est_roi_bps: 31000
+                      product_price_cents: 3400
+                      product_stock: 120
+                    cogs_cents: 840
+                    shipping_cents: 520
+                    verdict:
+                      action: auto_approve
+                      rule_set_version: 7
+                      matched_rule_id: r_proven
+                      matched_rule_name: Proven sellers
+                      conditions:
+                        - field: followers
+                          op: gte
+                          expected: 20000
+                          actual: 22400
+                          passed: true
+                    decided_by: null
+                next_cursor: eyJ0IjoiMjAyNi0xMS0zMFQxNDowNTowMFoiLCJpZCI6OTAwMX0
+                total: 14
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/requests/{id}/explanation:
+    get:
+      tags: [requests]
+      operationId: explainRequest
+      summary: Full verdict trace for one request
+      description: Every rule in order with per-condition results, stopping at the first match. Pending requests are evaluated against the live version; decided ones return the trace stored at decision time.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Explanation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Explanation'
+              example:
+                request_id: 9001
+                rule_set_version: 7
+                action: auto_approve
+                matched_rule_id: r_proven
+                evaluated_at: '2026-11-30T14:05:00Z'
+                rules:
+                  - rule_id: r_block_low
+                    name: Block tiny accounts
+                    action: auto_reject
+                    status: not_matched
+                    conditions:
+                      - field: followers
+                        op: lte
+                        expected: 1000
+                        actual: 22400
+                        passed: false
+                  - rule_id: r_proven
+                    name: Proven sellers
+                    action: auto_approve
+                    status: matched
+                    conditions:
+                      - field: gmv_30d_cents
+                        op: gte
+                        expected: 100000
+                        actual: 412000
+                        passed: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/requests/{id}/decision:
+    post:
+      tags: [requests]
+      operationId: decideRequest
+      summary: Approve, reject or revert one request
+      description: approve/reject require status pending; approve reserves one unit of sample stock. revert (Undo) returns an approved/rejected, not-yet-shipped request to pending. Wrong state or no stock gives 409.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionRequest'
+      responses:
+        '200':
+          description: Updated request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SampleRequest'
+              examples:
+                sampleRequest:
+                  $ref: '#/components/examples/SampleRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/requests/bulk-decision:
+    post:
+      tags: [requests]
+      operationId: bulkDecideRequests
+      summary: Approve, reject or revert many requests
+      description: Each id is applied independently in one transaction per item; per-item failures are reported, not fatal. Max 200 ids.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkDecisionRequest'
+      responses:
+        '200':
+          description: Per-item results.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkDecisionResult'
+              example:
+                succeeded: 5
+                failed: 1
+                results:
+                  - id: 9001
+                    ok: true
+                    status: approved
+                    error: null
+                  - id: 9002
+                    ok: false
+                    status: shipped
+                    error: Request was already shipped.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/rules:
+    get:
+      tags: [rules]
+      operationId: getRules
+      summary: Live rule set and current draft
+      responses:
+        '200':
+          description: Live version (null before the first publish) and draft (null when none).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [live, draft]
+                properties:
+                  live:
+                    oneOf:
+                      - $ref: '#/components/schemas/RuleSet'
+                      - type: 'null'
+                  draft:
+                    oneOf:
+                      - $ref: '#/components/schemas/RuleSet'
+                      - type: 'null'
+              example:
+                live:
+                  version: 7
+                  status: live
+                  revision: 12
+                  base_version: 6
+                  fallthrough: send_to_review
+                  note: Raise follower floor to 20k
+                  author: Demo Admin
+                  updated_at: '2026-11-28T09:12:00Z'
+                  published_at: '2026-11-28T09:12:00Z'
+                  rules:
+                    - id: r_proven
+                      name: Proven sellers
+                      action: auto_approve
+                      conditions:
+                        - field: gmv_30d_cents
+                          op: gte
+                          value: 100000
+                draft: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/rules/draft:
+    put:
+      tags: [rules]
+      operationId: saveRuleDraft
+      summary: Create or replace the draft
+      description: Upsert of the single draft (version = live + 1). Send `revision` from the last read to avoid lost updates (409 on mismatch); omit it to create.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleDraftInput'
+      responses:
+        '200':
+          description: Saved draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleSet'
+              examples:
+                ruleSetDraft:
+                  $ref: '#/components/examples/RuleSetDraft'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [rules]
+      operationId: discardRuleDraft
+      summary: Discard the draft
+      responses:
+        '204':
+          description: Draft deleted (also when none existed).
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/rules/replay:
+    post:
+      tags: [rules]
+      operationId: replayRules
+      summary: Replay a candidate rule list over the last 90 days
+      description: |
+        Read-only. Re-evaluates every request of the last 90 sim days against its stored snapshot, once with the live version
+        (before) and once with the posted rules (after; may be unsaved edits). send_to_review resolves to the request's
+        actual human decision. Called debounced (~150 ms) while editing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplayRequest'
+      responses:
+        '200':
+          description: Replay result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplayResult'
+              example:
+                window_days: 90
+                request_count: 412
+                baseline_version: 7
+                elapsed_ms: 142
+                before:
+                  approved: 188
+                  sample_spend_cents: 255600
+                  attributed_gmv_cents: 6159960
+                  estimated_gmv_cents: 0
+                  roi_bps: 24100
+                  posted_rate_bps: 4900
+                after:
+                  approved: 233
+                  sample_spend_cents: 316800
+                  attributed_gmv_cents: 8300160
+                  estimated_gmv_cents: 412000
+                  roi_bps: 26200
+                  posted_rate_bps: 5200
+                rule_matches:
+                  - rule_id: r_proven
+                    matched: 233
+                fallthrough_matched: 141
+                weekly:
+                  - week_start: '2026-11-23'
+                    before_roi_bps: 24000
+                    after_roi_bps: 26500
+                flips:
+                  total: 57
+                  offset: 0
+                  limit: 50
+                  items:
+                    - request_id: 8120
+                      requested_at: '2026-10-02T10:00:00Z'
+                      creator:
+                        id: 51
+                        handle: skinbyjun
+                        display_name: Jun Park
+                        tier: micro
+                      product:
+                        id: 3
+                        sku: HS-30
+                        name: Hydra-Silk Serum 30ml
+                        category: skincare
+                      from: rejected
+                      to: approved
+                      outcome:
+                        basis: estimated
+                        sold_gmv_cents: 214000
+                        posted_videos: 2
+                        wasted_cost_cents: 0
+                      trace:
+                        action: auto_approve
+                        rule_set_version: null
+                        matched_rule_id: r_proven
+                        matched_rule_name: Proven sellers
+                        conditions:
+                          - field: gmv_30d_cents
+                            op: gte
+                            expected: 80000
+                            actual: 91000
+                            passed: true
+                            changed_by_draft: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/rules/publish:
+    post:
+      tags: [rules]
+      operationId: publishRules
+      summary: Publish the saved draft as the new live version
+      description: Draft becomes live, previous live becomes archived, atomically. `revision` must match the stored draft (409 otherwise). Does not re-decide pending requests.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishRequest'
+      responses:
+        '200':
+          description: The new live version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleSet'
+              examples:
+                ruleSetLive:
+                  $ref: '#/components/examples/RuleSetLive'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/rules/versions:
+    get:
+      tags: [rules]
+      operationId: listRuleVersions
+      summary: Version history, newest first
+      responses:
+        '200':
+          description: Versions (live, archived; draft excluded).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RuleVersionSummary'
+              example:
+                items:
+                  - version: 7
+                    status: live
+                    note: Raise follower floor to 20k
+                    author: Demo Admin
+                    published_at: '2026-11-28T09:12:00Z'
+                    rule_count: 4
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/rules/versions/{version}:
+    get:
+      tags: [rules]
+      operationId: getRuleVersion
+      summary: One published version (for History and Restore as draft)
+      description: Restore as draft = PUT /rules/draft with this version's rules.
+      parameters:
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        '200':
+          description: The version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleSet'
+              examples:
+                ruleSetArchived:
+                  $ref: '#/components/examples/RuleSetArchived'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/creators:
+    get:
+      tags: [creators]
+      operationId: listCreators
+      summary: Creator CRM table
+      description: Page-based (sorting by computed ROI needs totals). Array filters repeat the param (`tier=micro&tier=mid`).
+      parameters:
+        - name: tier
+          in: query
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/Tier'
+        - name: stage
+          in: query
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/Stage'
+        - name: category
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+              maxLength: 40
+        - name: roi_min_bps
+          in: query
+          schema:
+            $ref: '#/components/schemas/Bps'
+        - name: roi_max_bps
+          in: query
+          schema:
+            $ref: '#/components/schemas/Bps'
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 80
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [handle, tier, stage, followers, posting_rate_bps, gmv_30d_cents, cost_cents, roi_bps, last_activity_at]
+            default: roi_bps
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+        - name: page
+          in: query
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: A page of creators. Nulls sort last in both directions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, page_size, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CreatorRow'
+                  page:
+                    $ref: '#/components/schemas/Count'
+                  page_size:
+                    $ref: '#/components/schemas/Count'
+                  total:
+                    $ref: '#/components/schemas/Count'
+              example:
+                items:
+                  - id: 42
+                    handle: glowwithmaya
+                    display_name: Maya Chen
+                    tier: micro
+                    stage: selling
+                    followers: 22400
+                    posting_rate_bps: 7500
+                    gmv_30d_cents: 412000
+                    cost_cents: 8240
+                    attributed_gmv_cents: 214000
+                    roi_bps: 259708
+                    last_activity_at: '2026-11-29T18:00:00Z'
+                page: 1
+                page_size: 50
+                total: 312
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/creators/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [creators]
+      operationId: getCreator
+      summary: Creator drawer (stats, ROI breakdown, timeline, requests, videos)
+      responses:
+        '200':
+          description: Creator detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatorDetail'
+              examples:
+                creatorDetail:
+                  $ref: '#/components/examples/CreatorDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [creators]
+      operationId: updateCreator
+      summary: Edit notes, tags or stage
+      description: Partial update (JSON merge semantics). A stage change appends a timeline event attributed to the user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatorPatch'
+      responses:
+        '200':
+          description: Updated creator detail (same shape as GET).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatorDetail'
+              examples:
+                creatorDetail:
+                  $ref: '#/components/examples/CreatorDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/creators/{id}/orders:
+    get:
+      tags: [creators]
+      operationId: listCreatorOrders
+      summary: Orders attributed to a creator's videos (drawer Orders tab)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Orders, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Order'
+                  next_cursor:
+                    type: [string, 'null']
+              example:
+                items:
+                  - id: 70011
+                    ordered_at: '2026-11-29T18:00:00Z'
+                    video_id: 501
+                    product_name: Hydra-Silk Serum 30ml
+                    qty: 2
+                    gmv_cents: 6800
+                    commission_cents: 1020
+                    attributed: true
+                next_cursor: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/products:
+    get:
+      tags: [products]
+      operationId: listProducts
+      summary: Catalog (filters, campaign product picker, category list)
+      responses:
+        '200':
+          description: All products (catalog is small; no pagination).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+              example:
+                items:
+                  - id: 3
+                    sku: HS-30
+                    name: Hydra-Silk Serum 30ml
+                    category: skincare
+                    price_cents: 3400
+                    cogs_cents: 840
+                    shipping_cents: 520
+                    commission_bps: 1500
+                    sample_stock: 120
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/campaigns:
+    get:
+      tags: [campaigns]
+      operationId: listCampaigns
+      summary: Campaign list with outbox counts
+      responses:
+        '200':
+          description: All campaigns, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Campaign'
+              example:
+                items:
+                  - id: 4
+                    name: Spring Serum Seeding
+                    status: running
+                    product_id: 3
+                    audience:
+                      tiers: [micro, mid]
+                      stages: [prospect]
+                      categories: [skincare]
+                      roi_min_bps: null
+                      roi_max_bps: null
+                    template: Hi {{first_name}}, want to try {{product}}? {{commission}} commission.
+                    daily_cap: 40
+                    counts:
+                      queued: 272
+                      sent: 40
+                      accepted: 11
+                      declined: 6
+                    sending_today: 0
+                    created_at: '2026-11-20T10:00:00Z'
+                    launched_at: '2026-11-21T09:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [campaigns]
+      operationId: createCampaign
+      summary: Create a draft campaign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignInput'
+      responses:
+        '201':
+          description: Created (status draft).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+              examples:
+                campaign:
+                  $ref: '#/components/examples/Campaign'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/campaigns/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [campaigns]
+      operationId: getCampaign
+      summary: One campaign (composer)
+      responses:
+        '200':
+          description: Campaign.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+              examples:
+                campaign:
+                  $ref: '#/components/examples/Campaign'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [campaigns]
+      operationId: updateCampaign
+      summary: Save the composer (draft or paused campaign)
+      description: Replaces all editable fields. Changing audience or product after launch gives 409; name, template and daily_cap stay editable while paused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignInput'
+      responses:
+        '200':
+          description: Updated campaign.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+              examples:
+                campaign:
+                  $ref: '#/components/examples/Campaign'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/campaigns/audience-preview:
+    post:
+      tags: [campaigns]
+      operationId: previewAudience
+      summary: Live count of creators matching an audience filter
+      description: Excludes creators already contacted by any campaign (same rule as launch). Called debounced (~150 ms).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AudienceFilter'
+      responses:
+        '200':
+          description: Count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [count]
+                properties:
+                  count:
+                    $ref: '#/components/schemas/Count'
+              example:
+                count: 312
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/campaigns/template-preview:
+    post:
+      tags: [campaigns]
+      operationId: previewTemplate
+      summary: Render a template for the Nth matching creator
+      description: Unknown `{{variables}}` are reported (not an error) so the composer can show inline validation; create/launch reject them with 422.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplatePreviewRequest'
+      responses:
+        '200':
+          description: Rendered preview. `creator` is null when the audience is empty.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplatePreview'
+              example:
+                rendered: Hi Maya, want to try Hydra-Silk Serum 30ml? 15% commission.
+                creator:
+                  id: 42
+                  handle: glowwithmaya
+                  display_name: Maya Chen
+                  tier: micro
+                sample_index: 0
+                audience_count: 312
+                unknown_variables: []
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/campaigns/{id}/launch:
+    post:
+      tags: [campaigns]
+      operationId: launchCampaign
+      summary: Launch a draft or resume a paused campaign
+      description: On first launch the audience is materialized into outbox rows (state queued). Each sim day sends up to daily_cap. 409 if running/done.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Running campaign (`sending_today` = invites that go out on the current sim day).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+              examples:
+                campaign:
+                  $ref: '#/components/examples/CampaignRunning'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/campaigns/{id}/pause:
+    post:
+      tags: [campaigns]
+      operationId: pauseCampaign
+      summary: Pause a running campaign
+      description: Queued messages stay queued; nothing is sent until launch (resume). 409 unless running.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Paused campaign.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+              examples:
+                campaign:
+                  $ref: '#/components/examples/CampaignPaused'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/campaigns/{id}/outbox:
+    get:
+      tags: [campaigns]
+      operationId: listCampaignOutbox
+      summary: Outbox messages for a campaign
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: state
+          in: query
+          schema:
+            $ref: '#/components/schemas/OutboxState'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Messages, most recently changed first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OutboxMessage'
+                  next_cursor:
+                    type: [string, 'null']
+              example:
+                items:
+                  - id: 3301
+                    creator:
+                      id: 42
+                      handle: glowwithmaya
+                      display_name: Maya Chen
+                      tier: micro
+                    state: accepted
+                    queued_at: '2026-11-21T09:00:00Z'
+                    sent_at: '2026-11-21T09:00:00Z'
+                    resolved_at: '2026-11-22T09:00:00Z'
+                next_cursor: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: seedline_session
+      description: Opaque 256-bit token (base64url). Server stores only its SHA-256.
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque keyset cursor from `next_cursor`.
+      schema:
+        type: string
+        maxLength: 200
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 200
+        default: 50
+  responses:
+    Unauthorized:
+      description: No valid session (or wrong credentials on login).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:seedline:problem:unauthorized
+            title: Unauthorized
+            status: 401
+            detail: Sign in to continue.
+    Forbidden:
+      description: Cross-origin unsafe request rejected (CSRF Origin check).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:seedline:problem:bad-origin
+            title: Forbidden
+            status: 403
+            detail: Origin header missing or not allowed.
+    NotFound:
+      description: Resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:seedline:problem:not-found
+            title: Not Found
+            status: 404
+            detail: Creator 999 does not exist.
+    Conflict:
+      description: State or version conflict (wrong status, stale revision, out of stock, advance in progress).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:seedline:problem:conflict
+            title: Conflict
+            status: 409
+            detail: Request 9002 is shipped and can no longer be changed.
+    ValidationFailed:
+      description: Body or query failed validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:seedline:problem:validation
+            title: Validation failed
+            status: 422
+            detail: 1 field is invalid.
+            errors:
+              - pointer: /template
+                message: Template uses {{discount}}, which isn't a known variable.
+    TooManyRequests:
+      description: Login rate limit hit. `Retry-After` is in seconds.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:seedline:problem:rate-limited
+            title: Too Many Requests
+            status: 429
+            detail: Too many sign-in attempts. Try again in 15 minutes.
+  examples:
+    Me:
+      value:
+        user:
+          id: 1
+          email: admin@seedline.local
+          display_name: Demo Admin
+        shop_name: Lumen Skin Co.
+        sim_day: 124
+        pending_requests: 14
+    SampleRequest:
+      value:
+        id: 9001
+        requested_at: '2026-11-30T14:05:00Z'
+        status: approved
+        creator:
+          id: 42
+          handle: glowwithmaya
+          display_name: Maya Chen
+          tier: micro
+        product:
+          id: 3
+          sku: HS-30
+          name: Hydra-Silk Serum 30ml
+          category: skincare
+        snapshot:
+          followers: 22400
+          avg_views: 18100
+          gmv_30d_cents: 412000
+          posting_rate_bps: 7500
+          open_samples: 1
+          category_match: true
+          est_roi_bps: 31000
+          product_price_cents: 3400
+          product_stock: 120
+        cogs_cents: 840
+        shipping_cents: 520
+        verdict:
+          action: auto_approve
+          rule_set_version: 7
+          matched_rule_id: r_proven
+          matched_rule_name: Proven sellers
+          conditions: []
+        decided_by:
+          kind: user
+          user_display_name: Demo Admin
+          rule_set_version: null
+          decided_at: '2026-11-30T14:09:00Z'
+    CreatorDetail:
+      value:
+        id: 42
+        handle: glowwithmaya
+        display_name: Maya Chen
+        tier: micro
+        stage: selling
+        followers: 22400
+        avg_views: 18100
+        categories: [skincare]
+        posting_rate_bps: 7500
+        open_samples: 1
+        gmv_30d_cents: 412000
+        tags: [reliable]
+        notes: Prefers fragrance-free products.
+        cost_cents: 8240
+        attributed_gmv_cents: 214000
+        roi_bps: 259708
+        last_activity_at: '2026-11-29T18:00:00Z'
+        roi:
+          sample_cogs_cents: 3360
+          shipping_cents: 2080
+          commission_cents: 2800
+          payback_days: 4
+        timeline:
+          - stage: invited
+            at: '2026-08-12T09:00:00Z'
+            actor: Outreach campaign
+        requests:
+          - id: 9001
+            product_name: Hydra-Silk Serum 30ml
+            requested_at: '2026-11-30T14:05:00Z'
+            status: approved
+            attributed_gmv_cents: 0
+        videos:
+          - id: 501
+            product_name: Hydra-Silk Serum 30ml
+            posted_at: '2026-10-20T19:00:00Z'
+            views: 41200
+            orders: 63
+            gmv_cents: 214000
+    Campaign:
+      value:
+        id: 5
+        name: Holiday Mist
+        status: draft
+        product_id: 7
+        audience:
+          tiers: [nano]
+          stages: [prospect]
+          categories: []
+          roi_min_bps: null
+          roi_max_bps: null
+        template: Hi {{first_name}}!
+        daily_cap: 25
+        counts:
+          queued: 0
+          sent: 0
+          accepted: 0
+          declined: 0
+        sending_today: 0
+        created_at: '2026-11-30T16:00:00Z'
+        launched_at: null
+    RuleSetDraft:
+      value:
+        version: 8
+        status: draft
+        revision: 3
+        base_version: 7
+        fallthrough: send_to_review
+        note: null
+        author: Demo Admin
+        updated_at: '2026-11-30T15:01:00Z'
+        published_at: null
+        rules:
+          - id: r_proven
+            name: Proven sellers
+            action: auto_approve
+            conditions:
+              - field: gmv_30d_cents
+                op: gte
+                value: 80000
+    RuleSetLive:
+      value:
+        version: 8
+        status: live
+        revision: 3
+        base_version: 7
+        fallthrough: send_to_review
+        note: Lower GMV floor to $800
+        author: Demo Admin
+        updated_at: '2026-11-30T15:04:00Z'
+        published_at: '2026-11-30T15:04:00Z'
+        rules:
+          - id: r_proven
+            name: Proven sellers
+            action: auto_approve
+            conditions:
+              - field: gmv_30d_cents
+                op: gte
+                value: 80000
+    RuleSetArchived:
+      value:
+        version: 1
+        status: archived
+        revision: 1
+        base_version: null
+        fallthrough: send_to_review
+        note: Initial version. Everything goes to review.
+        author: Demo Admin
+        updated_at: '2026-08-01T09:00:00Z'
+        published_at: '2026-08-01T09:00:00Z'
+        rules: []
+    CampaignRunning:
+      value:
+        id: 5
+        name: Holiday Mist
+        status: running
+        product_id: 7
+        audience:
+          tiers: [nano]
+          stages: [prospect]
+          categories: []
+          roi_min_bps: null
+          roi_max_bps: null
+        template: Hi {{first_name}}!
+        daily_cap: 25
+        counts:
+          queued: 140
+          sent: 0
+          accepted: 0
+          declined: 0
+        sending_today: 25
+        created_at: '2026-11-30T16:00:00Z'
+        launched_at: '2026-11-30T16:05:00Z'
+    CampaignPaused:
+      value:
+        id: 5
+        name: Holiday Mist
+        status: paused
+        product_id: 7
+        audience:
+          tiers: [nano]
+          stages: [prospect]
+          categories: []
+          roi_min_bps: null
+          roi_max_bps: null
+        template: Hi {{first_name}}!
+        daily_cap: 25
+        counts:
+          queued: 115
+          sent: 25
+          accepted: 4
+          declined: 2
+        sending_today: 0
+        created_at: '2026-11-30T16:00:00Z'
+        launched_at: '2026-11-30T16:05:00Z'
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+    Cents:
+      type: integer
+      format: int64
+      description: Money in integer cents (USD). Never floats.
+    Bps:
+      type: integer
+      format: int32
+      description: Basis points. 10000 = 100% for rates, 1.00x for ROI.
+    NullableBps:
+      type: [integer, 'null']
+      format: int32
+      description: Basis points, null when undefined (e.g. ROI with zero cost, rate with no history).
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC 3339, on the simulator clock.
+    NullableTimestamp:
+      type: [string, 'null']
+      format: date-time
+    Version:
+      type: integer
+      format: int32
+      minimum: 1
+    NullableVersion:
+      type: [integer, 'null']
+      format: int32
+    Count:
+      type: integer
+      format: int32
+      minimum: 0
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          description: Stable URN, e.g. urn:seedline:problem:validation.
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required: [pointer, message]
+            properties:
+              pointer:
+                type: string
+                description: JSON Pointer into the request body (or `/query/<name>`).
+              message:
+                type: string
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+    User:
+      type: object
+      required: [id, email, display_name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        email:
+          type: string
+        display_name:
+          type: string
+    Me:
+      type: object
+      required: [user, shop_name, sim_day, pending_requests]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        shop_name:
+          type: string
+        sim_day:
+          $ref: '#/components/schemas/Count'
+          description: Current simulator day (0 = epoch).
+        pending_requests:
+          $ref: '#/components/schemas/Count'
+    SimAdvanceRequest:
+      type: object
+      required: [days]
+      properties:
+        days:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 30
+    SimAdvanceResult:
+      type: object
+      required: [sim_day, new_requests, auto_approved, auto_rejected, samples_shipped, new_videos, new_orders, invites_sent]
+      properties:
+        sim_day:
+          $ref: '#/components/schemas/Count'
+        new_requests:
+          $ref: '#/components/schemas/Count'
+        auto_approved:
+          $ref: '#/components/schemas/Count'
+        auto_rejected:
+          $ref: '#/components/schemas/Count'
+        samples_shipped:
+          $ref: '#/components/schemas/Count'
+        new_videos:
+          $ref: '#/components/schemas/Count'
+        new_orders:
+          $ref: '#/components/schemas/Count'
+        invites_sent:
+          $ref: '#/components/schemas/Count'
+    Tier:
+      type: string
+      description: Derived from followers. nano < 10k <= micro < 100k <= mid < 500k <= macro.
+      enum: [nano, micro, mid, macro]
+    Stage:
+      type: string
+      enum: [prospect, invited, accepted, sample_requested, sample_approved, shipped, posted, selling, declined, rejected, ghosted]
+    RequestStatus:
+      type: string
+      enum: [pending, approved, rejected, shipped]
+    RuleAction:
+      type: string
+      enum: [auto_approve, auto_reject, send_to_review]
+    ConditionField:
+      type: string
+      description: |
+        Closed set, all read from the request snapshot. Units: followers, avg_views, open_samples, product_stock = count;
+        gmv_30d_cents, product_price_cents = cents; posting_rate_bps, est_roi_bps = basis points;
+        category_match = boolean (product category is one of the creator's categories; only op eq).
+      enum: [followers, avg_views, gmv_30d_cents, posting_rate_bps, open_samples, category_match, est_roi_bps, product_price_cents, product_stock]
+    ConditionOp:
+      type: string
+      enum: [gte, lte, eq]
+    ConditionValue:
+      description: Integer (int64) for numeric fields, boolean for category_match.
+      type: [integer, boolean]
+    Condition:
+      type: object
+      required: [field, op, value]
+      properties:
+        field:
+          $ref: '#/components/schemas/ConditionField'
+        op:
+          $ref: '#/components/schemas/ConditionOp'
+        value:
+          $ref: '#/components/schemas/ConditionValue'
+    Rule:
+      type: object
+      description: All conditions must hold (AND). Zero conditions matches every request.
+      required: [id, name, action, conditions]
+      properties:
+        id:
+          type: string
+          pattern: '^[a-z0-9_-]{1,32}$'
+          description: Client-generated, stable across versions (used for match counts and "changed" diffing).
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        action:
+          $ref: '#/components/schemas/RuleAction'
+        conditions:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/Condition'
+    RuleList:
+      type: array
+      description: Ordered, first match wins. Ids unique. Fallthrough is always send_to_review.
+      maxItems: 20
+      items:
+        $ref: '#/components/schemas/Rule'
+    RuleSet:
+      type: object
+      required: [version, status, revision, base_version, fallthrough, rules, note, author, updated_at, published_at]
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        status:
+          type: string
+          enum: [live, draft, archived]
+        revision:
+          $ref: '#/components/schemas/Version'
+          description: Increments on each draft save; optimistic-concurrency token.
+        base_version:
+          $ref: '#/components/schemas/NullableVersion'
+          description: Live version the draft was started from.
+        fallthrough:
+          type: string
+          const: send_to_review
+        rules:
+          $ref: '#/components/schemas/RuleList'
+        note:
+          type: [string, 'null']
+        author:
+          type: string
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+        published_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+    RuleVersionSummary:
+      type: object
+      required: [version, status, note, author, published_at, rule_count]
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        status:
+          type: string
+          enum: [live, archived]
+        note:
+          type: [string, 'null']
+        author:
+          type: string
+        published_at:
+          $ref: '#/components/schemas/Timestamp'
+        rule_count:
+          $ref: '#/components/schemas/Count'
+    RuleDraftInput:
+      type: object
+      required: [rules]
+      properties:
+        revision:
+          $ref: '#/components/schemas/Version'
+          description: Revision of the draft being replaced; omit when creating.
+        rules:
+          $ref: '#/components/schemas/RuleList'
+    PublishRequest:
+      type: object
+      required: [revision, note]
+      properties:
+        revision:
+          $ref: '#/components/schemas/Version'
+        note:
+          type: string
+          minLength: 1
+          maxLength: 140
+    ConditionResult:
+      type: object
+      required: [field, op, expected, actual, passed]
+      properties:
+        field:
+          $ref: '#/components/schemas/ConditionField'
+        op:
+          $ref: '#/components/schemas/ConditionOp'
+        expected:
+          $ref: '#/components/schemas/ConditionValue'
+        actual:
+          description: Snapshot value; null when unknown (e.g. no shipped samples yet). A null actual never passes.
+          type: [integer, boolean, 'null']
+        passed:
+          type: boolean
+        changed_by_draft:
+          type: boolean
+          description: Replay only. True when this condition is new or edited relative to the live rule with the same id.
+    Verdict:
+      type: object
+      required: [action, rule_set_version, matched_rule_id, matched_rule_name, conditions]
+      properties:
+        action:
+          $ref: '#/components/schemas/RuleAction'
+        rule_set_version:
+          $ref: '#/components/schemas/NullableVersion'
+          description: Null for an unsaved replay draft or when no rules have been published.
+        matched_rule_id:
+          type: [string, 'null']
+          description: Null = fallthrough (send_to_review).
+        matched_rule_name:
+          type: [string, 'null']
+        conditions:
+          type: array
+          description: Conditions of the matched rule.
+          items:
+            $ref: '#/components/schemas/ConditionResult'
+    Explanation:
+      type: object
+      required: [request_id, rule_set_version, action, matched_rule_id, evaluated_at, rules]
+      properties:
+        request_id:
+          $ref: '#/components/schemas/Id'
+        rule_set_version:
+          $ref: '#/components/schemas/NullableVersion'
+        action:
+          $ref: '#/components/schemas/RuleAction'
+        matched_rule_id:
+          type: [string, 'null']
+        evaluated_at:
+          $ref: '#/components/schemas/Timestamp'
+        rules:
+          type: array
+          items:
+            type: object
+            required: [rule_id, name, action, status, conditions]
+            properties:
+              rule_id:
+                type: string
+              name:
+                type: string
+              action:
+                $ref: '#/components/schemas/RuleAction'
+              status:
+                type: string
+                enum: [matched, not_matched, skipped]
+                description: skipped = after the first match, not evaluated.
+              conditions:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConditionResult'
+    CreatorRef:
+      type: object
+      required: [id, handle, display_name, tier]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        handle:
+          type: string
+        display_name:
+          type: string
+        tier:
+          $ref: '#/components/schemas/Tier'
+    ProductRef:
+      type: object
+      required: [id, sku, name, category]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        sku:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+    RequestSnapshot:
+      type: object
+      description: Creator and product facts frozen at request time; rules and replay evaluate only these.
+      required: [followers, avg_views, gmv_30d_cents, posting_rate_bps, open_samples, category_match, est_roi_bps, product_price_cents, product_stock]
+      properties:
+        followers:
+          type: integer
+          format: int64
+        avg_views:
+          type: integer
+          format: int64
+        gmv_30d_cents:
+          $ref: '#/components/schemas/Cents'
+        posting_rate_bps:
+          $ref: '#/components/schemas/NullableBps'
+        open_samples:
+          $ref: '#/components/schemas/Count'
+        category_match:
+          type: boolean
+        est_roi_bps:
+          $ref: '#/components/schemas/NullableBps'
+        product_price_cents:
+          $ref: '#/components/schemas/Cents'
+        product_stock:
+          $ref: '#/components/schemas/Count'
+    SampleRequest:
+      type: object
+      required: [id, requested_at, status, creator, product, snapshot, cogs_cents, shipping_cents, verdict, decided_by]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        requested_at:
+          $ref: '#/components/schemas/Timestamp'
+        status:
+          $ref: '#/components/schemas/RequestStatus'
+        creator:
+          $ref: '#/components/schemas/CreatorRef'
+        product:
+          $ref: '#/components/schemas/ProductRef'
+        snapshot:
+          $ref: '#/components/schemas/RequestSnapshot'
+        cogs_cents:
+          $ref: '#/components/schemas/Cents'
+        shipping_cents:
+          $ref: '#/components/schemas/Cents'
+        verdict:
+          $ref: '#/components/schemas/Verdict'
+        decided_by:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [kind, user_display_name, rule_set_version, decided_at]
+              properties:
+                kind:
+                  type: string
+                  enum: [user, rule]
+                user_display_name:
+                  type: [string, 'null']
+                rule_set_version:
+                  $ref: '#/components/schemas/NullableVersion'
+                decided_at:
+                  $ref: '#/components/schemas/Timestamp'
+    DecisionRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject, revert]
+    BulkDecisionRequest:
+      type: object
+      required: [ids, decision]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          uniqueItems: true
+          items:
+            type: integer
+            format: int64
+        decision:
+          type: string
+          enum: [approve, reject, revert]
+    BulkDecisionResult:
+      type: object
+      required: [succeeded, failed, results]
+      properties:
+        succeeded:
+          $ref: '#/components/schemas/Count'
+        failed:
+          $ref: '#/components/schemas/Count'
+        results:
+          type: array
+          items:
+            type: object
+            required: [id, ok, status, error]
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              ok:
+                type: boolean
+              status:
+                oneOf:
+                  - $ref: '#/components/schemas/RequestStatus'
+                  - type: 'null'
+              error:
+                type: [string, 'null']
+    ReplayRequest:
+      type: object
+      required: [rules]
+      properties:
+        rules:
+          $ref: '#/components/schemas/RuleList'
+        flip_filter:
+          type: string
+          enum: [all, would_sell, wasted]
+          default: all
+          description: would_sell = outcome sold_gmv_cents > 0; wasted = wasted_cost_cents > 0.
+        flip_offset:
+          type: integer
+          format: int32
+          minimum: 0
+          default: 0
+        flip_limit:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 200
+          default: 50
+    ReplayTotals:
+      type: object
+      required: [approved, sample_spend_cents, attributed_gmv_cents, estimated_gmv_cents, roi_bps, posted_rate_bps]
+      properties:
+        approved:
+          $ref: '#/components/schemas/Count'
+        sample_spend_cents:
+          type: integer
+          format: int64
+          description: COGS + shipping of approved requests.
+        attributed_gmv_cents:
+          type: integer
+          format: int64
+          description: Realized GMV of approved requests plus estimated GMV of would-be approvals.
+        estimated_gmv_cents:
+          type: integer
+          format: int64
+          description: Portion of attributed_gmv_cents that is estimated (request was not actually shipped).
+        roi_bps:
+          $ref: '#/components/schemas/NullableBps'
+          description: attributed_gmv_cents / (sample_spend_cents + commission) in bps; null if cost is 0.
+        posted_rate_bps:
+          $ref: '#/components/schemas/NullableBps'
+          description: Share of approved requests with >= 1 video (realized or estimated).
+    Flip:
+      type: object
+      required: [request_id, requested_at, creator, product, from, to, outcome, trace]
+      properties:
+        request_id:
+          $ref: '#/components/schemas/Id'
+        requested_at:
+          $ref: '#/components/schemas/Timestamp'
+        creator:
+          $ref: '#/components/schemas/CreatorRef'
+        product:
+          $ref: '#/components/schemas/ProductRef'
+        from:
+          type: string
+          enum: [approved, rejected]
+        to:
+          type: string
+          enum: [approved, rejected]
+        outcome:
+          type: object
+          required: [basis, sold_gmv_cents, posted_videos, wasted_cost_cents]
+          properties:
+            basis:
+              type: string
+              enum: [realized, estimated, none]
+              description: realized = sample actually shipped; estimated = creator's realized average on other shipped samples in the window; none = no history.
+            sold_gmv_cents:
+              $ref: '#/components/schemas/Cents'
+            posted_videos:
+              $ref: '#/components/schemas/Count'
+            wasted_cost_cents:
+              type: integer
+              format: int64
+              description: Sample cost with zero attributed GMV.
+        trace:
+          $ref: '#/components/schemas/Verdict'
+    ReplayResult:
+      type: object
+      required: [window_days, request_count, baseline_version, elapsed_ms, before, after, rule_matches, fallthrough_matched, weekly, flips]
+      properties:
+        window_days:
+          $ref: '#/components/schemas/Count'
+        request_count:
+          $ref: '#/components/schemas/Count'
+        baseline_version:
+          $ref: '#/components/schemas/NullableVersion'
+        elapsed_ms:
+          type: integer
+          format: int32
+          description: Server-side compute time.
+        before:
+          $ref: '#/components/schemas/ReplayTotals'
+        after:
+          $ref: '#/components/schemas/ReplayTotals'
+        rule_matches:
+          type: array
+          description: Matches per posted rule (first match wins), request order; feeds "N of M matched".
+          items:
+            type: object
+            required: [rule_id, matched]
+            properties:
+              rule_id:
+                type: string
+              matched:
+                $ref: '#/components/schemas/Count'
+        fallthrough_matched:
+          $ref: '#/components/schemas/Count'
+        weekly:
+          type: array
+          items:
+            type: object
+            required: [week_start, before_roi_bps, after_roi_bps]
+            properties:
+              week_start:
+                type: string
+                format: date
+              before_roi_bps:
+                $ref: '#/components/schemas/NullableBps'
+              after_roi_bps:
+                $ref: '#/components/schemas/NullableBps'
+        flips:
+          type: object
+          required: [total, offset, limit, items]
+          properties:
+            total:
+              $ref: '#/components/schemas/Count'
+            offset:
+              $ref: '#/components/schemas/Count'
+            limit:
+              $ref: '#/components/schemas/Count'
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/Flip'
+    Kpi:
+      type: object
+      required: [value, previous, delta_bps, sparkline]
+      properties:
+        value:
+          type: [integer, 'null']
+          format: int64
+        previous:
+          type: [integer, 'null']
+          format: int64
+        delta_bps:
+          $ref: '#/components/schemas/NullableBps'
+          description: (value - previous) / previous in bps; null if previous is 0 or null.
+        sparkline:
+          type: array
+          description: 7 points, oldest first.
+          minItems: 7
+          maxItems: 7
+          items:
+            type: [integer, 'null']
+            format: int64
+    CreatorRoiRow:
+      type: object
+      required: [creator, cost_cents, attributed_gmv_cents, roi_bps]
+      properties:
+        creator:
+          $ref: '#/components/schemas/CreatorRef'
+        cost_cents:
+          $ref: '#/components/schemas/Cents'
+        attributed_gmv_cents:
+          $ref: '#/components/schemas/Cents'
+        roi_bps:
+          $ref: '#/components/schemas/NullableBps'
+    Overview:
+      type: object
+      required: [sim_day, pending_requests, kpis, funnel, gmv_by_day, top_creators, bottom_creators]
+      properties:
+        sim_day:
+          $ref: '#/components/schemas/Count'
+        pending_requests:
+          $ref: '#/components/schemas/Count'
+        kpis:
+          type: object
+          required: [gmv_30d_cents, sample_spend_30d_cents, roi_bps, posted_rate_bps]
+          properties:
+            gmv_30d_cents:
+              $ref: '#/components/schemas/Kpi'
+            sample_spend_30d_cents:
+              $ref: '#/components/schemas/Kpi'
+            roi_bps:
+              $ref: '#/components/schemas/Kpi'
+            posted_rate_bps:
+              $ref: '#/components/schemas/Kpi'
+        funnel:
+          type: array
+          description: Pipeline stages in order with conversion from the previous stage.
+          items:
+            type: object
+            required: [stage, count, conversion_bps]
+            properties:
+              stage:
+                $ref: '#/components/schemas/Stage'
+              count:
+                $ref: '#/components/schemas/Count'
+              conversion_bps:
+                $ref: '#/components/schemas/NullableBps'
+        gmv_by_day:
+          type: array
+          items:
+            type: object
+            required: [date, gmv_cents, sample_spend_cents]
+            properties:
+              date:
+                type: string
+                format: date
+              gmv_cents:
+                $ref: '#/components/schemas/Cents'
+              sample_spend_cents:
+                $ref: '#/components/schemas/Cents'
+        top_creators:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/CreatorRoiRow'
+        bottom_creators:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/CreatorRoiRow'
+    CreatorRow:
+      type: object
+      required: [id, handle, display_name, tier, stage, followers, posting_rate_bps, gmv_30d_cents, cost_cents, attributed_gmv_cents, roi_bps, last_activity_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        handle:
+          type: string
+        display_name:
+          type: string
+        tier:
+          $ref: '#/components/schemas/Tier'
+        stage:
+          $ref: '#/components/schemas/Stage'
+        followers:
+          type: integer
+          format: int64
+        posting_rate_bps:
+          $ref: '#/components/schemas/NullableBps'
+        gmv_30d_cents:
+          $ref: '#/components/schemas/Cents'
+        cost_cents:
+          type: integer
+          format: int64
+          description: Lifetime sample COGS + shipping + commission paid.
+        attributed_gmv_cents:
+          $ref: '#/components/schemas/Cents'
+        roi_bps:
+          $ref: '#/components/schemas/NullableBps'
+        last_activity_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+    CreatorDetail:
+      description: Drawer payload. Row fields plus profile, ROI breakdown, timeline, requests and videos.
+      allOf:
+        - $ref: '#/components/schemas/CreatorRow'
+        - type: object
+          required: [avg_views, categories, open_samples, tags, notes, roi, timeline, requests, videos]
+          properties:
+            avg_views:
+              type: integer
+              format: int64
+            categories:
+              type: array
+              items:
+                type: string
+            open_samples:
+              $ref: '#/components/schemas/Count'
+            tags:
+              type: array
+              items:
+                type: string
+            notes:
+              type: string
+            roi:
+              type: object
+              description: Cost parts (sum = cost_cents) and payback.
+              required: [sample_cogs_cents, shipping_cents, commission_cents, payback_days]
+              properties:
+                sample_cogs_cents:
+                  $ref: '#/components/schemas/Cents'
+                shipping_cents:
+                  $ref: '#/components/schemas/Cents'
+                commission_cents:
+                  $ref: '#/components/schemas/Cents'
+                payback_days:
+                  type: [integer, 'null']
+                  format: int32
+                  description: Days from first ship until cumulative attributed GMV >= cumulative cost; null if not yet.
+            timeline:
+              type: array
+              description: Stage events, oldest first.
+              items:
+                type: object
+                required: [stage, at, actor]
+                properties:
+                  stage:
+                    $ref: '#/components/schemas/Stage'
+                  at:
+                    $ref: '#/components/schemas/Timestamp'
+                  actor:
+                    type: string
+            requests:
+              type: array
+              items:
+                type: object
+                required: [id, product_name, requested_at, status, attributed_gmv_cents]
+                properties:
+                  id:
+                    $ref: '#/components/schemas/Id'
+                  product_name:
+                    type: string
+                  requested_at:
+                    $ref: '#/components/schemas/Timestamp'
+                  status:
+                    $ref: '#/components/schemas/RequestStatus'
+                  attributed_gmv_cents:
+                    $ref: '#/components/schemas/Cents'
+            videos:
+              type: array
+              items:
+                type: object
+                required: [id, product_name, posted_at, views, orders, gmv_cents]
+                properties:
+                  id:
+                    $ref: '#/components/schemas/Id'
+                  product_name:
+                    type: string
+                  posted_at:
+                    $ref: '#/components/schemas/Timestamp'
+                  views:
+                    type: integer
+                    format: int64
+                  orders:
+                    $ref: '#/components/schemas/Count'
+                  gmv_cents:
+                    $ref: '#/components/schemas/Cents'
+    CreatorPatch:
+      type: object
+      minProperties: 1
+      properties:
+        notes:
+          type: string
+          maxLength: 4000
+        tags:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: '^[a-z0-9][a-z0-9-]{0,23}$'
+        stage:
+          $ref: '#/components/schemas/Stage'
+    Order:
+      type: object
+      required: [id, ordered_at, video_id, product_name, qty, gmv_cents, commission_cents, attributed]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        ordered_at:
+          $ref: '#/components/schemas/Timestamp'
+        video_id:
+          $ref: '#/components/schemas/Id'
+        product_name:
+          type: string
+        qty:
+          $ref: '#/components/schemas/Count'
+        gmv_cents:
+          $ref: '#/components/schemas/Cents'
+        commission_cents:
+          $ref: '#/components/schemas/Cents'
+        attributed:
+          type: boolean
+          description: True when within 30 days of the matching sample's ship date (counts toward ROI).
+    Product:
+      type: object
+      required: [id, sku, name, category, price_cents, cogs_cents, shipping_cents, commission_bps, sample_stock]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        sku:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        price_cents:
+          $ref: '#/components/schemas/Cents'
+        cogs_cents:
+          $ref: '#/components/schemas/Cents'
+        shipping_cents:
+          type: integer
+          format: int64
+          description: Flat sample shipping cost.
+        commission_bps:
+          $ref: '#/components/schemas/Bps'
+        sample_stock:
+          $ref: '#/components/schemas/Count'
+    AudienceFilter:
+      type: object
+      description: Same filter set as the Creators table. Empty arrays mean "any".
+      properties:
+        tiers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tier'
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Stage'
+        categories:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+        roi_min_bps:
+          $ref: '#/components/schemas/NullableBps'
+        roi_max_bps:
+          $ref: '#/components/schemas/NullableBps'
+    CampaignStatus:
+      type: string
+      enum: [draft, running, paused, done]
+    Campaign:
+      allOf:
+        - $ref: '#/components/schemas/CampaignInput'
+        - type: object
+          required: [id, status, counts, sending_today, created_at, launched_at]
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            status:
+              $ref: '#/components/schemas/CampaignStatus'
+            counts:
+              type: object
+              required: [queued, sent, accepted, declined]
+              properties:
+                queued:
+                  $ref: '#/components/schemas/Count'
+                sent:
+                  $ref: '#/components/schemas/Count'
+                accepted:
+                  $ref: '#/components/schemas/Count'
+                declined:
+                  $ref: '#/components/schemas/Count'
+            sending_today:
+              $ref: '#/components/schemas/Count'
+              description: Invites still to send on the current sim day (min of remaining cap and queued); 0 unless running.
+            created_at:
+              $ref: '#/components/schemas/Timestamp'
+            launched_at:
+              $ref: '#/components/schemas/NullableTimestamp'
+    CampaignInput:
+      type: object
+      description: Template variables allowed are handle, first_name, product, commission.
+      required: [name, product_id, audience, template, daily_cap]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        product_id:
+          $ref: '#/components/schemas/Id'
+        audience:
+          $ref: '#/components/schemas/AudienceFilter'
+        template:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        daily_cap:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 500
+    TemplatePreviewRequest:
+      type: object
+      required: [template, product_id, audience]
+      properties:
+        template:
+          type: string
+          maxLength: 2000
+        product_id:
+          $ref: '#/components/schemas/Id'
+        audience:
+          $ref: '#/components/schemas/AudienceFilter'
+        sample_index:
+          type: integer
+          format: int32
+          minimum: 0
+          default: 0
+          description: Wraps modulo the audience size (stable order by creator id).
+    TemplatePreview:
+      type: object
+      required: [rendered, creator, sample_index, audience_count, unknown_variables]
+      properties:
+        rendered:
+          type: string
+        creator:
+          oneOf:
+            - $ref: '#/components/schemas/CreatorRef'
+            - type: 'null'
+        sample_index:
+          $ref: '#/components/schemas/Count'
+        audience_count:
+          $ref: '#/components/schemas/Count'
+        unknown_variables:
+          type: array
+          items:
+            type: string
+    OutboxState:
+      type: string
+      enum: [queued, sent, accepted, declined]
+    OutboxMessage:
+      type: object
+      required: [id, creator, state, queued_at, sent_at, resolved_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        creator:
+          $ref: '#/components/schemas/CreatorRef'
+        state:
+          $ref: '#/components/schemas/OutboxState'
+        queued_at:
+          $ref: '#/components/schemas/Timestamp'
+        sent_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        resolved_at:
+          $ref: '#/components/schemas/NullableTimestamp'

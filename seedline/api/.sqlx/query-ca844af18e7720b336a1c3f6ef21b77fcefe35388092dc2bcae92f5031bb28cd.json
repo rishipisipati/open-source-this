@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sample_requests r SET status = t.st, decided_at = GREATEST($4, r.requested_at), decided_by_user_id = $3,\n                decided_by_rule_version = NULL, verdict_trace = t.tr::jsonb\n         FROM UNNEST($1::int8[], $2::text[], $5::text[]) AS t(id, st, tr)\n         WHERE r.id = t.id AND r.status = 'pending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray",
+        "Int8",
+        "Timestamptz",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ca844af18e7720b336a1c3f6ef21b77fcefe35388092dc2bcae92f5031bb28cd"
+}

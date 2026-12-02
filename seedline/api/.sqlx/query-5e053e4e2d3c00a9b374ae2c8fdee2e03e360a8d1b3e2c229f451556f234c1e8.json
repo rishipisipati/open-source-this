@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT floor(extract(epoch FROM (o.ordered_at - $1)) / 86400)::int4 AS \"day!\",\n                  sum(o.gmv_cents)::int8 AS \"gmv!\",\n                  COALESCE(sum(o.gmv_cents) FILTER (WHERE o.attributed), 0)::int8 AS \"attributed_gmv!\",\n                  COALESCE(sum(o.commission_cents) FILTER (WHERE o.attributed), 0)::int8 AS \"attributed_commission!\"\n           FROM orders o WHERE o.ordered_at >= $2 AND o.ordered_at < $3\n           GROUP BY 1 ORDER BY 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "day!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "gmv!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "attributed_gmv!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "attributed_commission!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "5e053e4e2d3c00a9b374ae2c8fdee2e03e360a8d1b3e2c229f451556f234c1e8"
+}

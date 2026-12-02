@@ -1,0 +1,173 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.requested_at, r.status, r.creator_id, c.handle, c.display_name, c.tier AS \"tier!\",\n                  r.product_id, p.sku, p.name AS product_name, p.category, p.commission_bps,\n                  r.snap_followers, r.snap_avg_views, r.snap_gmv_30d_cents, r.snap_posting_rate_bps, r.snap_open_samples,\n                  r.snap_category_match, r.snap_est_roi_bps, r.snap_product_price_cents, r.snap_product_stock,\n                  r.cogs_cents + r.shipping_cents AS \"cost!\", r.shipped_at,\n                  COALESCE(v.n, 0)::int4 AS \"videos!\", COALESCE(o.gmv, 0)::int8 AS \"gmv!\", COALESCE(o.comm, 0)::int8 AS \"comm!\"\n           FROM sample_requests r\n           JOIN creators c ON c.id = r.creator_id\n           JOIN products p ON p.id = r.product_id\n           LEFT JOIN LATERAL (SELECT count(*) AS n FROM videos v WHERE v.sample_request_id = r.id) v ON true\n           LEFT JOIN LATERAL (\n               SELECT sum(o.gmv_cents) AS gmv, sum(o.commission_cents) AS comm\n               FROM orders o WHERE o.sample_request_id = r.id AND o.attributed\n           ) o ON true\n           WHERE r.requested_at >= $1 AND r.requested_at < $2\n           ORDER BY r.requested_at, r.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "requested_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "creator_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "handle",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "display_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "tier!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "product_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "sku",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "product_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "category",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "commission_bps",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "snap_followers",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 13,
+        "name": "snap_avg_views",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 14,
+        "name": "snap_gmv_30d_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 15,
+        "name": "snap_posting_rate_bps",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 16,
+        "name": "snap_open_samples",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 17,
+        "name": "snap_category_match",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 18,
+        "name": "snap_est_roi_bps",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 19,
+        "name": "snap_product_price_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 20,
+        "name": "snap_product_stock",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 21,
+        "name": "cost!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 22,
+        "name": "shipped_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 23,
+        "name": "videos!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 24,
+        "name": "gmv!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 25,
+        "name": "comm!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      null,
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "048a13e4aa75cfeb53eb900a80e6fd9d92837289d0d04b4a01c61aa54945ac10"
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE campaigns SET status = $2, updated_at = $3, launched_at = CASE WHEN $4 THEN $3 ELSE launched_at END WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Timestamptz",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "36551065bbfe2aee36c45793d386e0b09411ef1c4887d6a569bf162d4570516d"
+}

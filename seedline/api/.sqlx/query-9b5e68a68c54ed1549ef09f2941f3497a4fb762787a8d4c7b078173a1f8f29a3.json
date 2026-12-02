@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, creator_id, product_id, snap_followers, snap_avg_views, snap_gmv_30d_cents, snap_posting_rate_bps,\n                snap_open_samples, snap_category_match, snap_est_roi_bps, snap_product_price_cents, snap_product_stock\n         FROM sample_requests WHERE status = 'pending' AND requested_at < $1 ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "creator_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "product_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "snap_followers",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "snap_avg_views",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "snap_gmv_30d_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "snap_posting_rate_bps",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "snap_open_samples",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "snap_category_match",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 9,
+        "name": "snap_est_roi_bps",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "snap_product_price_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "snap_product_stock",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "9b5e68a68c54ed1549ef09f2941f3497a4fb762787a8d4c7b078173a1f8f29a3"
+}

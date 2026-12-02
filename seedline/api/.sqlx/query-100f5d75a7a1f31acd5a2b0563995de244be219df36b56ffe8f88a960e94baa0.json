@@ -1,0 +1,179 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.requested_at, r.status, r.creator_id, c.handle, c.display_name, c.tier AS \"tier!\",\n                  r.product_id, p.sku, p.name AS product_name, p.category,\n                  r.snap_followers, r.snap_avg_views, r.snap_gmv_30d_cents, r.snap_posting_rate_bps, r.snap_open_samples,\n                  r.snap_category_match, r.snap_est_roi_bps, r.snap_product_price_cents, r.snap_product_stock,\n                  r.cogs_cents, r.shipping_cents, r.verdict_trace, r.decided_at, r.decided_by_rule_version,\n                  u.display_name AS \"decider_name?\"\n           FROM sample_requests r\n           JOIN creators c ON c.id = r.creator_id\n           JOIN products p ON p.id = r.product_id\n           LEFT JOIN users u ON u.id = r.decided_by_user_id\n           WHERE ($1::text IS NULL OR r.status = $1)\n             AND ($2::text IS NULL OR c.tier = $2)\n             AND ($3::text IS NULL OR p.category = $3)\n             AND ($4::text IS NULL OR c.handle ILIKE $4 OR c.display_name ILIKE $4 OR p.name ILIKE $4)\n             AND ($5::timestamptz IS NULL OR (r.requested_at, r.id) < ($5, $6::int8))\n             AND ($7::int8 IS NULL OR r.id = $7)\n           ORDER BY r.requested_at DESC, r.id DESC\n           LIMIT $8",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "requested_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "creator_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "handle",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "display_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "tier!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "product_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "sku",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "product_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "category",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "snap_followers",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 12,
+        "name": "snap_avg_views",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 13,
+        "name": "snap_gmv_30d_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 14,
+        "name": "snap_posting_rate_bps",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 15,
+        "name": "snap_open_samples",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 16,
+        "name": "snap_category_match",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 17,
+        "name": "snap_est_roi_bps",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 18,
+        "name": "snap_product_price_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 19,
+        "name": "snap_product_stock",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 20,
+        "name": "cogs_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 21,
+        "name": "shipping_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 22,
+        "name": "verdict_trace",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 23,
+        "name": "decided_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 24,
+        "name": "decided_by_rule_version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 25,
+        "name": "decider_name?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "100f5d75a7a1f31acd5a2b0563995de244be219df36b56ffe8f88a960e94baa0"
+}

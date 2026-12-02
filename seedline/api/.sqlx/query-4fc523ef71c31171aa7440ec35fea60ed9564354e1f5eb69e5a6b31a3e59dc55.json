@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE campaigns k SET status = 'done', updated_at = $1\n         WHERE k.status = 'running'\n           AND NOT EXISTS (SELECT 1 FROM outbox_messages o WHERE o.campaign_id = k.id AND o.state IN ('queued', 'sent'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4fc523ef71c31171aa7440ec35fea60ed9564354e1f5eb69e5a6b31a3e59dc55"
+}

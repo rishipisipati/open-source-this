@@ -1,0 +1,101 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT k.id, k.name, k.status, k.product_id, k.audience, k.template, k.daily_cap, k.created_at, k.launched_at,\n                  COALESCE(o.queued, 0) AS \"queued!\", COALESCE(o.sent, 0) AS \"sent!\", COALESCE(o.accepted, 0) AS \"accepted!\",\n                  COALESCE(o.declined, 0) AS \"declined!\", COALESCE(o.sent_today, 0) AS \"sent_today!\"\n           FROM campaigns k\n           LEFT JOIN LATERAL (\n               SELECT count(*) FILTER (WHERE m.state = 'queued') AS queued,\n                      count(*) FILTER (WHERE m.state = 'sent') AS sent,\n                      count(*) FILTER (WHERE m.state = 'accepted') AS accepted,\n                      count(*) FILTER (WHERE m.state = 'declined') AS declined,\n                      count(*) FILTER (WHERE m.sent_at >= $2) AS sent_today\n               FROM outbox_messages m WHERE m.campaign_id = k.id\n           ) o ON true\n           WHERE ($1::int8 IS NULL OR k.id = $1)\n           ORDER BY k.created_at DESC, k.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "product_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "audience",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 5,
+        "name": "template",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "daily_cap",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "launched_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "queued!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "sent!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "accepted!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 12,
+        "name": "declined!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 13,
+        "name": "sent_today!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "b9a7ab45a4f34d63bb72b8de66bd3a64f9f3299eb8f3f549ab839ddec7f1695b"
+}

@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, p.name AS product_name, r.requested_at, r.status,\n                  COALESCE((SELECT sum(o.gmv_cents) FROM orders o WHERE o.sample_request_id = r.id AND o.attributed), 0)::int8\n                      AS \"attributed_gmv_cents!\",\n                  r.shipped_at, r.cogs_cents + r.shipping_cents AS \"cost_cents!\"\n           FROM sample_requests r JOIN products p ON p.id = r.product_id\n           WHERE r.creator_id = $1 ORDER BY r.requested_at DESC, r.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "product_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "requested_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "attributed_gmv_cents!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "shipped_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "cost_cents!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      true,
+      null
+    ]
+  },
+  "hash": "a5d287da5513ce8cf8b390719a3c3b266408802003ab424da951f2d27c4a9020"
+}

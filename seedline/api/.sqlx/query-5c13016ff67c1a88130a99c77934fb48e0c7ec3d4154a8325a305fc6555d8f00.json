@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO creators (handle, display_name, followers, avg_views, categories, stage)\n         SELECT t.h, t.n, t.f, t.v, string_to_array(t.c, ','), 'prospect'\n         FROM UNNEST($1::text[], $2::text[], $3::int8[], $4::int8[], $5::text[]) WITH ORDINALITY AS t(h, n, f, v, c, ord)\n         ORDER BY t.ord\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "Int8Array",
+        "Int8Array",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5c13016ff67c1a88130a99c77934fb48e0c7ec3d4154a8325a305fc6555d8f00"
+}

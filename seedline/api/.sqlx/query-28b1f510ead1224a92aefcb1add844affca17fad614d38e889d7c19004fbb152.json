@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT seed, epoch, current_day, shop_name FROM sim_state WHERE id = 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seed",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "epoch",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "current_day",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "shop_name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "28b1f510ead1224a92aefcb1add844affca17fad614d38e889d7c19004fbb152"
+}

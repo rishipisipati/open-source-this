@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sample_requests\n         SET status = 'pending', decided_at = NULL, decided_by_user_id = NULL, decided_by_rule_version = NULL,\n             verdict_trace = NULL\n         WHERE id = $1 AND status = $2 AND status IN ('approved', 'rejected')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0ccd03ef4b7c65e59913f73bc59c0fc702b8e502f2814e8c99797f9fbaaf3baf"
+}

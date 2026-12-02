@@ -1,0 +1,45 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO sample_requests (creator_id, product_id, requested_at, status,\n               snap_followers, snap_avg_views, snap_gmv_30d_cents, snap_posting_rate_bps, snap_open_samples,\n               snap_category_match, snap_est_roi_bps, snap_product_price_cents, snap_product_stock,\n               cogs_cents, shipping_cents, arrival_rule_version, arrival_action,\n               decided_at, decided_by_rule_version, verdict_trace)\n           SELECT t.c, t.p, t.at, t.st, t.f, t.av, t.g, NULLIF(t.pr, -1), t.os, t.cm, NULLIF(t.er, -1), t.price, t.stock,\n                  t.cogs, t.ship, NULLIF(t.ver, 0), NULLIF(t.act, ''),\n                  CASE WHEN t.st = 'pending' THEN NULL ELSE t.at END,\n                  CASE WHEN t.st = 'pending' THEN NULL ELSE NULLIF(t.ver, 0) END,\n                  CASE WHEN t.st = 'pending' THEN NULL ELSE NULLIF(t.tr, '')::jsonb END\n           FROM UNNEST($1::int8[], $2::int8[], $3::timestamptz[], $4::text[], $5::int8[], $6::int8[], $7::int8[], $8::int4[],\n                       $9::int4[], $10::bool[], $11::int4[], $12::int8[], $13::int4[], $14::int8[], $15::int8[], $16::int4[],\n                       $17::text[], $18::text[])\n                AS t(c, p, at, st, f, av, g, pr, os, cm, er, price, stock, cogs, ship, ver, act, tr)\n           RETURNING id, creator_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "creator_id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8Array",
+        "TimestamptzArray",
+        "TextArray",
+        "Int8Array",
+        "Int8Array",
+        "Int8Array",
+        "Int4Array",
+        "Int4Array",
+        "BoolArray",
+        "Int4Array",
+        "Int8Array",
+        "Int4Array",
+        "Int8Array",
+        "Int8Array",
+        "Int4Array",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "a48cefab0f516679a6fb72ef4e0e31d1aad93e432ee4dc045e31a8bc4477c200"
+}

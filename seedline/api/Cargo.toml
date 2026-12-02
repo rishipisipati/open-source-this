@@ -1,0 +1,50 @@
+[package]
+name = "seedline-api"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+rust-version = "1.85"
+
+[lib]
+name = "seedline"
+path = "src/lib.rs"
+
+[[bin]]
+name = "seedline-api"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio", "tower-log", "tracing", "matched-path"] }
+serde_html_form = "0.2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "sync", "time", "net"] }
+tower-http = { version = "0.6", default-features = false, features = ["trace", "cors"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "macros", "migrate", "chrono", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+utoipa = { version = "5", features = ["chrono"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi"] }
+argon2 = { version = "0.5", features = ["std"] }
+rand = { version = "0.8", default-features = false, features = ["std", "std_rng", "getrandom"] }
+rand_chacha = "0.3"
+sha2 = "0.10"
+base64 = "0.22"
+thiserror = "2"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+serde_yaml = "0.9"
+
+[profile.dev]
+debug = 0
+
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.release]
+codegen-units = 4
+lto = "thin"
+strip = true

@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.id, v.creator_id, v.product_id, v.sample_request_id, r.shipped_at AS \"sample_shipped_at?\", v.posted_at, v.views\n           FROM videos v LEFT JOIN sample_requests r ON r.id = v.sample_request_id\n           WHERE v.posted_at >= $1 AND v.posted_at < $2 ORDER BY v.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "creator_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "product_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "sample_request_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "sample_shipped_at?",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "posted_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "views",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "85329951889aaa339e445744c2cb9ee96c66ba3455982946e427914a4338b01f"
+}

@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE campaigns SET name = $2, product_id = $3, audience = $4, template = $5, daily_cap = $6, updated_at = $7 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Int8",
+        "Jsonb",
+        "Text",
+        "Int4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "591e43ea4c20bd779177cb5cb2f2474366944acdc5a1a1f7352d6a4d4e451338"
+}

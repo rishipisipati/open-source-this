@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.handle, c.display_name, c.followers, c.avg_views, c.categories, c.stage,\n                  EXISTS (SELECT 1 FROM creator_stage_events e WHERE e.creator_id = c.id AND e.stage = 'accepted') AS \"ever_accepted!\",\n                  EXISTS (SELECT 1 FROM sample_requests r WHERE r.creator_id = c.id AND r.status = 'pending') AS \"has_pending!\"\n           FROM creators c ORDER BY c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "handle",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "display_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "followers",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "avg_views",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "categories",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 6,
+        "name": "stage",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "ever_accepted!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "has_pending!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "0655def1c9ff24ea153536d73e8c887875d605d453f5f8f86a9ad2cf21212a1b"
+}

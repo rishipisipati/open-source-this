@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Seedline - Rules</title>
+<style>
+@font-face{font-family:"Instrument Sans Variable";src:url(fonts/instrument-sans-latin-wght-normal.woff2) format("woff2");font-weight:400 700;}
+@font-face{font-family:"JetBrains Mono Variable";src:url(fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 800;}
+/* values mirror web/src/tokens.css */
+:root{
+--bg:#f4f6f5;--surface:#fff;--sunken:#eaeeed;--border:#dbe1df;--border-strong:#c0c9c6;
+--fg:#161c1a;--muted:#56635f;--subtle:#73807c;--on-accent:#fff;
+--accent:#0b7a62;--accent-hover:#09654f;--accent-subtle:#dff4ec;--accent-fg:#07533f;
+--success:#15803d;--success-subtle:#dcf5e4;--success-fg:#0f5f2c;
+--warn:#b45309;--warn-subtle:#fdefd0;--warn-fg:#7a3a06;
+--danger:#c2312d;--danger-subtle:#fde4e2;--danger-fg:#8f1f1c;
+--info:#1d5fc4;--info-subtle:#e0ecfd;--info-fg:#174a99;
+--c1:#0b7a62;--c2:#3b6fd4;--grid:#e3e8e6;--shadow-md:0 4px 14px rgb(15 20 19/.08),0 0 0 1px rgb(15 20 19/.04);
+--sans:"Instrument Sans Variable",Inter,system-ui,sans-serif;--mono:"JetBrains Mono Variable","DejaVu Sans Mono",monospace;
+}
+[data-theme=dark]{
+--bg:#0f1413;--surface:#161c1a;--sunken:#0b0f0e;--border:#28312e;--border-strong:#3b4642;
+--fg:#f4f6f5;--muted:#98a4a0;--subtle:#73807c;--on-accent:#04130e;
+--accent:#3fd6a6;--accent-hover:#6fe6c0;--accent-subtle:#0f2e25;--accent-fg:#7ceccb;
+--success:#4ade80;--success-subtle:#0f2a1a;--success-fg:#86efac;
+--warn:#fbbf24;--warn-subtle:#302208;--warn-fg:#fcd34d;
+--danger:#f87171;--danger-subtle:#321212;--danger-fg:#fca5a5;
+--info:#60a5fa;--info-subtle:#10233f;--info-fg:#93c5fd;
+--c1:#3fd6a6;--c2:#7aa7ff;--grid:#1f2a27;--shadow-md:0 4px 16px rgb(0 0 0/.5),0 0 0 1px rgb(255 255 255/.04);
+color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:400 13px/20px var(--sans);display:grid;grid-template-columns:216px 1fr;width:1440px;height:900px;overflow:hidden;-webkit-font-smoothing:antialiased}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums slashed-zero;letter-spacing:-.01em}
+.label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--subtle)}
+kbd{font:500 10.5px var(--mono);padding:0 5px;min-width:20px;text-align:center;border:1px solid var(--border-strong);border-bottom-width:2px;border-radius:4px;background:var(--sunken);color:var(--muted);display:inline-block;line-height:16px}
+button{font:inherit;color:inherit}
+/* sidebar */
+nav{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:14px 10px}
+.brand{display:flex;align-items:center;gap:9px;padding:2px 8px 16px;font-weight:650;font-size:16px;letter-spacing:-.02em}
+.mark{width:22px;height:22px}
+nav a{display:flex;align-items:center;gap:9px;height:32px;padding:0 8px;border-radius:6px;color:var(--muted);text-decoration:none;font-weight:500}
+nav a svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6}
+nav a .k{margin-left:auto;display:flex;gap:2px;opacity:.9}
+nav a.on{background:var(--accent-subtle);color:var(--accent-fg);box-shadow:inset 2px 0 0 var(--accent)}
+nav .cnt{margin-left:auto;font:600 11px var(--mono);background:var(--warn-subtle);color:var(--warn-fg);border-radius:10px;padding:0 6px}
+nav .sp{flex:1}
+.shop{border-top:1px solid var(--border);padding:12px 8px 0;display:flex;flex-direction:column;gap:6px;font-size:12px}
+.shop b{font-weight:600}.sim{display:flex;justify-content:space-between;color:var(--muted)}
+.theme{display:flex;gap:2px;background:var(--sunken);border-radius:6px;padding:2px;width:max-content}
+.theme span{padding:1px 8px;border-radius:4px;font-size:11px;color:var(--muted)}[data-theme=light] .tl,[data-theme=dark] .td{background:var(--surface);color:var(--fg);box-shadow:0 1px 0 rgb(0 0 0/.08)}
+/* main */
+main{display:grid;grid-template-columns:1fr 416px;grid-template-rows:52px 1fr;min-width:0;height:900px}
+header{grid-column:1/3;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid var(--border);background:var(--surface)}
+.crumb{font-size:15px;font-weight:600;letter-spacing:-.01em}.crumb span{color:var(--subtle);font-weight:500}
+.pill{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:10px;font-size:11.5px;font-weight:600}
+.pill i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.p-ok{background:var(--success-subtle);color:var(--success-fg)}.p-warn{background:var(--warn-subtle);color:var(--warn-fg)}
+.p-bad{background:var(--danger-subtle);color:var(--danger-fg)}.p-info{background:var(--info-subtle);color:var(--info-fg)}.p-acc{background:var(--accent-subtle);color:var(--accent-fg)}
+.p-n{background:var(--sunken);color:var(--muted)}
+header .sp{flex:1}
+.btn{height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--border-strong);background:var(--surface);font-weight:550;display:inline-flex;align-items:center;gap:8px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.btn.pri kbd{background:transparent;border-color:rgb(255 255 255/.4);color:inherit}
+[data-theme=dark] .btn.pri kbd{border-color:rgb(0 0 0/.35)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+/* editor */
+.editor{padding:18px 20px;overflow:hidden;min-width:0;display:flex;flex-direction:column;gap:12px}
+.eh{display:flex;align-items:baseline;gap:10px}.eh h1{font-size:18px;line-height:24px;font-weight:650;letter-spacing:-.02em}
+.eh p{color:var(--muted);font-size:12.5px}.eh .sp{flex:1}
+.rule{background:var(--surface);border:1px solid var(--border);border-radius:8px;display:grid;grid-template-columns:34px 1fr}
+.rule .gut{border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding-top:11px;gap:7px;color:var(--subtle);background:var(--sunken);border-radius:8px 0 0 8px}
+.rule .gut b{font:600 12px var(--mono);color:var(--fg)}
+.grip{width:10px;height:14px;background:radial-gradient(circle,var(--subtle) 1.1px,transparent 1.3px) 0 0/5px 5px}
+.rb{padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.rt{display:flex;align-items:center;gap:8px}.rt h3{font-size:14px;font-weight:600;letter-spacing:-.01em}.rt .sp{flex:1}
+.hits{font-size:11.5px;color:var(--muted)}
+.rule.edit{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-subtle)}
+.conds{display:flex;flex-direction:column;gap:5px}
+.cond{display:grid;grid-template-columns:22px 130px 54px 96px 1fr auto;align-items:center;gap:8px;height:30px;padding:0 8px 0 4px;border:1px solid var(--border);border-radius:6px;background:var(--bg)}
+.cond .ix{font:500 11px var(--mono);color:var(--subtle);text-align:center}
+.cond .f{font-weight:550}.cond .op{font:500 12px var(--mono);color:var(--muted);text-align:center;background:var(--sunken);border-radius:4px;height:20px;line-height:20px}
+.cond .v{font:600 12.5px var(--mono);border:1px solid var(--border-strong);background:var(--surface);border-radius:4px;height:22px;line-height:20px;padding:0 7px}
+.cond.chg{border-color:var(--warn);background:var(--warn-subtle)}.cond.chg .v{border-color:var(--warn)}
+.cond .was{font-size:11.5px;color:var(--warn-fg)}.cond .was s{font-family:var(--mono)}
+.cond .x{color:var(--subtle);font-size:14px}
+.and{font:600 10px var(--sans);letter-spacing:.08em;color:var(--subtle);padding-left:30px;line-height:8px}
+.act{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12.5px;padding-top:2px}
+.addc{color:var(--accent);font-weight:550;font-size:12.5px}
+.rule.mini .rb{padding:9px 14px}
+.chips{display:flex;gap:5px;flex-wrap:wrap}
+.chip{font:500 11.5px var(--mono);background:var(--sunken);border-radius:4px;padding:0 6px;line-height:20px;color:var(--muted);white-space:nowrap}
+.fall{border:1px dashed var(--border-strong);border-radius:8px;padding:9px 14px;display:flex;align-items:center;gap:10px;color:var(--muted)}
+/* replay */
+aside{border-left:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.ah{padding:14px 16px 10px;display:flex;flex-direction:column;gap:3px}
+.ah .r{display:flex;align-items:center;gap:8px}.ah h2{font-size:14px;font-weight:650;letter-spacing:-.01em}.ah .sp{flex:1}
+.live{display:inline-flex;align-items:center;gap:5px;font:500 11px var(--mono);color:var(--accent-fg)}
+.live i{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-subtle)}
+.ah small{color:var(--muted);font-size:12px}
+.cmp{margin:0 16px;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.cmp .row{display:grid;grid-template-columns:1fr 82px 82px 92px;align-items:center;height:30px;padding:0 10px;border-top:1px solid var(--border);font-size:12.5px}
+.cmp .row:first-child{border-top:0;height:26px;background:var(--sunken)}
+.cmp .row span:not(:first-child){text-align:right}
+.cmp .row .num{font-size:12.5px}.cmp .bef{color:var(--muted)}
+.dpos{color:var(--success-fg);font-weight:600}.dneg{color:var(--danger-fg);font-weight:600}
+.roi{margin:10px 16px 0;padding:10px 12px;border-radius:8px;background:var(--accent-subtle);display:flex;align-items:center;gap:12px}
+.roi .big{font:650 24px/28px var(--mono);letter-spacing:-.03em;color:var(--accent-fg)}
+.roi .t{font-size:12px;color:var(--accent-fg);line-height:16px}
+.spark{margin-left:auto}
+.fh{display:flex;align-items:center;gap:8px;padding:14px 16px 6px}.fh .sp{flex:1}
+.seg{display:flex;background:var(--sunken);border-radius:6px;padding:2px}.seg span{font-size:11.5px;padding:1px 8px;border-radius:4px;color:var(--muted)}.seg .a{background:var(--surface);color:var(--fg);font-weight:600;box-shadow:0 1px 0 rgb(0 0 0/.08)}
+.flips{flex:1;overflow:hidden;padding:0 16px 0;display:flex;flex-direction:column}
+.flip{border-top:1px solid var(--border);padding:8px 0 9px;display:flex;flex-direction:column;gap:5px}
+.flip .l{display:flex;align-items:center;gap:8px}.flip .h{font:600 12.5px var(--mono)}
+.flip .tier{font-size:11px;color:var(--subtle)}.flip .sp{flex:1}
+.flip .o{font:600 12px var(--mono)}
+.chip.ok{background:var(--success-subtle);color:var(--success-fg)}.chip.no{background:var(--danger-subtle);color:var(--danger-fg)}.chip.new{outline:1.5px solid var(--warn);outline-offset:-1.5px;background:transparent;color:var(--warn-fg)}
+.flip.sel{background:var(--accent-subtle);margin:0 -16px;padding:8px 16px 9px;border-top-color:transparent}
+.foot{border-top:1px solid var(--border);padding:9px 16px;display:flex;gap:12px;color:var(--muted);font-size:11.5px;align-items:center}
+</style>
+</head>
+<body>
+<nav aria-label="Primary">
+ <div class="brand"><svg class="mark" viewBox="0 0 22 22"><rect width="22" height="22" rx="6" fill="var(--accent)"/><path d="M5 15.5h12M5 11h8M5 6.5h4" stroke="var(--on-accent)" stroke-width="2" stroke-linecap="round"/></svg>Seedline</div>
+ <a><svg viewBox="0 0 16 16"><path d="M2 13V7m4 6V3m4 10V8m4 5V5"/></svg>Overview<span class="k"><kbd>g</kbd><kbd>o</kbd></span></a>
+ <a><svg viewBox="0 0 16 16"><path d="M2 3h12v7H9l-3 3v-3H2z"/></svg>Requests<span class="cnt">14</span></a>
+ <a class="on" aria-current="page"><svg viewBox="0 0 16 16"><path d="M3 3h10M3 8h7M3 13h4"/></svg>Rules<span class="k"><kbd>g</kbd><kbd>u</kbd></span></a>
+ <a><svg viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c0-3 2-4.5 5-4.5s5 1.500 5 4.500"/></svg>Creators<span class="k"><kbd>g</kbd><kbd>c</kbd></span></a>
+ <a><svg viewBox="0 0 16 16"><path d="M2 8l12-5-4 11-2-4.500z"/></svg>Outreach<span class="k"><kbd>g</kbd><kbd>m</kbd></span></a>
+ <div class="sp"></div>
+ <div class="shop"><b>Glowhaus Beauty</b><div class="sim"><span>Simulator</span><span class="num">day 124</span></div><div class="theme"><span class="tl">Light</span><span class="td">Dark</span><span>Auto</span></div><div style="color:var(--subtle)"><kbd>?</kbd> shortcuts</div></div>
+</nav>
+<main>
+<header>
+ <div class="crumb"><span>Rules /</span> Sample approval</div>
+ <span class="pill p-n"><i></i>Live v7</span>
+ <span class="pill p-warn"><i></i>Draft v8, 2 changes</span>
+ <div class="sp"></div>
+ <button class="btn ghost">History <kbd>h</kbd></button>
+ <button class="btn">Discard</button>
+ <button class="btn pri">Publish v8 <kbd>&#8984;&#8629;</kbd></button>
+</header>
+<section class="editor" aria-label="Rule list">
+ <div class="eh"><h1>Evaluated top to bottom, first match wins</h1><div class="sp"></div><p>4 rules, then fallthrough</p></div>
+
+ <div class="rule mini"><div class="gut"><i class="grip"></i><b>1</b></div><div class="rb">
+  <div class="rt"><h3>Proven sellers</h3><span class="pill p-ok">Auto-approve</span><span class="sp"></span><span class="hits"><span class="num">68</span> of 412 matched</span></div>
+  <div class="chips"><span class="chip">gmv_30d &ge; $2,000</span><span class="chip">posting_rate &ge; 60%</span></div></div></div>
+
+ <div class="rule edit"><div class="gut"><i class="grip"></i><b>2</b></div><div class="rb">
+  <div class="rt"><h3>Mid reach, posts reliably</h3><span class="pill p-ok">Auto-approve</span><span class="pill p-warn">Edited</span><span class="sp"></span><span class="hits"><span class="num">163</span> of 344 matched</span></div>
+  <div class="conds">
+   <div class="cond chg"><span class="ix">1</span><span class="f">Followers</span><span class="op">&ge;</span><span class="v num">20,000</span><span class="was">was <s>25,000</s></span><span class="x">&times;</span></div>
+   <div class="and">AND</div>
+   <div class="cond"><span class="ix">2</span><span class="f">Posting rate</span><span class="op">&ge;</span><span class="v num">45%</span><span></span><span class="x">&times;</span></div>
+   <div class="and">AND</div>
+   <div class="cond chg"><span class="ix">3</span><span class="f">Est. ROI</span><span class="op">&ge;</span><span class="v num">1.2x</span><span class="was">was <s class="">1.5x</s></span><span class="x">&times;</span></div>
+   <div class="and">AND</div>
+   <div class="cond"><span class="ix">4</span><span class="f">Category</span><span class="op">=</span><span class="v">Product's</span><span></span><span class="x">&times;</span></div>
+   <div class="and">AND</div>
+   <div class="cond"><span class="ix">5</span><span class="f">Open samples</span><span class="op">&le;</span><span class="v num">1</span><span></span><span class="x">&times;</span></div>
+  </div>
+  <div class="act"><span class="addc">+ Add condition <kbd>c</kbd></span><span style="margin-left:auto">Then</span><span class="pill p-ok">Auto-approve</span></div>
+ </div></div>
+
+ <div class="rule mini"><div class="gut"><i class="grip"></i><b>3</b></div><div class="rb">
+  <div class="rt"><h3>Thin signal, high-price product</h3><span class="pill p-info">Send to review</span><span class="sp"></span><span class="hits"><span class="num">41</span> of 181 matched</span></div>
+  <div class="chips"><span class="chip">product.price &ge; $60</span><span class="chip">posting_rate &lt; 45%</span></div></div></div>
+
+ <div class="rule mini"><div class="gut"><i class="grip"></i><b>4</b></div><div class="rb">
+  <div class="rt"><h3>Weak fit</h3><span class="pill p-bad">Auto-reject</span><span class="sp"></span><span class="hits"><span class="num">52</span> of 140 matched</span></div>
+  <div class="chips"><span class="chip">followers &lt; 2,000</span><span class="chip">posting_rate &lt; 10%</span></div></div></div>
+
+ <div class="fall"><span class="label">Fallthrough</span><span class="pill p-info">Send to review</span><span>Anything no rule matched goes to the Requests inbox.</span></div>
+</section>
+
+<aside aria-label="Replay over last 90 days">
+ <div class="ah"><div class="r"><h2>Replay, last 90 days</h2><span class="sp"></span><span class="live"><i></i>142 ms</span></div><small><span class="num">412</span> real requests, v7 (live) vs draft v8</small></div>
+ <div class="cmp">
+  <div class="row label"><span>Metric</span><span>v7</span><span>v8</span><span>Change</span></div>
+  <div class="row"><span>Approved</span><span class="num bef">186</span><span class="num">231</span><span class="num dpos">+45</span></div>
+  <div class="row"><span>Sample spend</span><span class="num bef">$9,420</span><span class="num">$11,870</span><span class="num dneg">+$2,450</span></div>
+  <div class="row"><span>Attributed GMV</span><span class="num bef">$61,300</span><span class="num">$78,950</span><span class="num dpos">+$17,650</span></div>
+  <div class="row"><span>Posted rate</span><span class="num bef">58%</span><span class="num">54%</span><span class="num dneg">-4 pts</span></div>
+ </div>
+ <div class="roi"><div class="big">+0.21x</div><div class="t">ROI delta<br><span class="num">2.41x</span> to <span class="num">2.62x</span></div>
+  <svg class="spark" width="96" height="34" viewBox="0 0 96 34" aria-label="ROI by week, v7 vs v8"><path d="M2 26 L18 24 L34 25 L50 20 L66 21 L82 15 L94 12" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="3 3"/><path d="M2 26 L18 22 L34 21 L50 14 L66 14 L82 8 L94 4" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="94" cy="4" r="3" fill="var(--accent)"/></svg></div>
+ <div class="fh"><span class="label">Verdicts that flip</span><span class="num" style="font-size:12px;color:var(--muted)">23</span><span class="sp"></span><div class="seg"><span class="a">All</span><span>Would sell</span><span>Wasted</span></div></div>
+ <div class="flips">
+  <div class="flip sel"><div class="l"><span class="h">@glowwithmaya</span><span class="tier">micro</span><span class="sp"></span><span class="pill p-ok">Reject &rarr; Approve</span></div>
+   <div class="l"><span style="color:var(--muted);font-size:12px">Hydra-Silk Serum 30ml</span><span class="sp"></span><span class="o" style="color:var(--success-fg)">sold $2,140</span></div>
+   <div class="chips"><span class="chip new">followers 22,400 &ge; 20,000</span><span class="chip ok">posting 52% &ge; 45%</span><span class="chip ok">ROI 1.4x &ge; 1.2x</span><span class="chip ok">category match</span></div></div>
+  <div class="flip"><div class="l"><span class="h">@dewybyjules</span><span class="tier">micro</span><span class="sp"></span><span class="pill p-ok">Reject &rarr; Approve</span></div>
+   <div class="l"><span style="color:var(--muted);font-size:12px">Cloud Balm SPF 50</span><span class="sp"></span><span class="o" style="color:var(--success-fg)">sold $1,385</span></div>
+   <div class="chips"><span class="chip new">followers 20,900 &ge; 20,000</span><span class="chip ok">posting 61% &ge; 45%</span><span class="chip new">ROI 1.2x &ge; 1.2x</span></div></div>
+  <div class="flip"><div class="l"><span class="h">@skinlog.priya</span><span class="tier">micro</span><span class="sp"></span><span class="pill p-ok">Review &rarr; Approve</span></div>
+   <div class="l"><span style="color:var(--muted);font-size:12px">Hydra-Silk Serum 30ml</span><span class="sp"></span><span class="o" style="color:var(--danger-fg)">posted 0 videos, -$31</span></div>
+   <div class="chips"><span class="chip new">followers 24,100 &ge; 20,000</span><span class="chip ok">posting 46% &ge; 45%</span><span class="chip ok">open samples 0 &le; 1</span></div></div>
+  <div class="flip"><div class="l"><span class="h">@tidyshelfco</span><span class="tier">mid</span><span class="sp"></span><span class="pill p-ok">Review &rarr; Approve</span></div>
+   <div class="l"><span style="color:var(--muted);font-size:12px">Oat Milk Face Wash 150ml</span><span class="sp"></span><span class="o" style="color:var(--danger-fg)">no post, -$18</span></div>
+   <div class="chips"><span class="chip ok">followers 41,000 &ge; 20,000</span><span class="chip ok">posting 47% &ge; 45%</span><span class="chip no">open samples 2 &gt; 1</span></div></div>
+  <div class="flip"><div class="l"><span class="h">@marenmakes</span><span class="tier">micro</span><span class="sp"></span><span class="pill p-ok">Reject &rarr; Approve</span></div>
+   <div class="l"><span style="color:var(--muted);font-size:12px">Clay Mask 100g</span><span class="sp"></span><span class="o" style="color:var(--success-fg)">sold $612</span></div></div>
+ </div>
+ <div class="foot"><span><kbd>j</kbd><kbd>k</kbd> move</span><span><kbd>e</kbd> explain</span><span style="margin-left:auto">5 of 23 shown</span></div>
+</aside>
+</main>
+</body>
+</html>

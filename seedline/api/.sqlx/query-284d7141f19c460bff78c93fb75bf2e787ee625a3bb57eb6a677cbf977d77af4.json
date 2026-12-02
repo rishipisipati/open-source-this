@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO rule_sets (version, status, rules, revision, base_version, note, author_user_id, updated_at, published_at)\n         VALUES ($1, 'live', $2, 1, NULL, $3, $4, $5, $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Jsonb",
+        "Text",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "284d7141f19c460bff78c93fb75bf2e787ee625a3bb57eb6a677cbf977d77af4"
+}

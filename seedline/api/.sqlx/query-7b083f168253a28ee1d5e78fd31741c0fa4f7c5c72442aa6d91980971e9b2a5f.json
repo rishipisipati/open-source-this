@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO orders (video_id, creator_id, product_id, sample_request_id, ordered_at, qty, gmv_cents, commission_cents, attributed)\n         SELECT t.v, t.c, t.p, NULLIF(t.r, 0), t.at, t.q, t.g, t.cm, t.a\n         FROM UNNEST($1::int8[], $2::int8[], $3::int8[], $4::int8[], $5::timestamptz[], $6::int4[], $7::int8[], $8::int8[], $9::bool[])\n              AS t(v, c, p, r, at, q, g, cm, a)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8Array",
+        "Int8Array",
+        "Int8Array",
+        "TimestamptzArray",
+        "Int4Array",
+        "Int8Array",
+        "Int8Array",
+        "BoolArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7b083f168253a28ee1d5e78fd31741c0fa4f7c5c72442aa6d91980971e9b2a5f"
+}

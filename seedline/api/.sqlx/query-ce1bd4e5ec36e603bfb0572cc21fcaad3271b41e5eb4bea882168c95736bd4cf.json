@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM rule_sets WHERE status = 'draft'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "ce1bd4e5ec36e603bfb0572cc21fcaad3271b41e5eb4bea882168c95736bd4cf"
+}

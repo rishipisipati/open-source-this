@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ordered_at, gmv_cents, commission_cents FROM orders WHERE creator_id = $1 AND attributed ORDER BY ordered_at, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ordered_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "gmv_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "commission_cents",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "70a8d6acb5a1e6819688aac648a7b044144b3a2c644cdc6748998cbb5dc098fb"
+}

@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT k.id, k.name, k.template, k.daily_cap, p.name AS product_name, p.commission_bps\n         FROM campaigns k JOIN products p ON p.id = k.product_id WHERE k.status = 'running' ORDER BY k.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "template",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "daily_cap",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "product_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "commission_bps",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "da465806ec21a601c9e81af011dac361f63e3153204da45cadb4677dc77b9211"
+}

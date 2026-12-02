@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\"\n           FROM sample_requests r\n           JOIN creators c ON c.id = r.creator_id\n           JOIN products p ON p.id = r.product_id\n           WHERE ($1::text IS NULL OR r.status = $1)\n             AND ($2::text IS NULL OR c.tier = $2)\n             AND ($3::text IS NULL OR p.category = $3)\n             AND ($4::text IS NULL OR c.handle ILIKE $4 OR c.display_name ILIKE $4 OR p.name ILIKE $4)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0c9f3f8e331f9913ec5673ce946fc6054f499dd41c6a59002a479a7804956cdb"
+}

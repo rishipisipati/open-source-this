@@ -1,0 +1,67 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.id, o.ordered_at, o.video_id, p.name AS product_name, o.qty, o.gmv_cents, o.commission_cents, o.attributed\n         FROM orders o JOIN products p ON p.id = o.product_id\n         WHERE o.creator_id = $1 AND ($2::timestamptz IS NULL OR (o.ordered_at, o.id) < ($2, $3::int8))\n         ORDER BY o.ordered_at DESC, o.id DESC LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "ordered_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "video_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "product_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "qty",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "gmv_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "commission_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "attributed",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d13286c012c7cf6181d0adc306a5392df813c58b0375e2e15c6d5a2076005bbc"
+}

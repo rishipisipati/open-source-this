@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM creators c\n           WHERE (cardinality($1::text[]) = 0 OR c.tier = ANY($1))\n             AND (cardinality($2::text[]) = 0 OR c.stage = ANY($2))\n             AND (cardinality($3::text[]) = 0 OR c.categories && $3)\n             AND ($4::int4 IS NULL OR (SELECT m.roi_bps FROM creator_metrics m WHERE m.creator_id = c.id) >= $4)\n             AND ($5::int4 IS NULL OR (SELECT m.roi_bps FROM creator_metrics m WHERE m.creator_id = c.id) <= $5)\n             AND NOT EXISTS (SELECT 1 FROM outbox_messages o WHERE o.creator_id = c.id)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "5bbc35796f2809f36af7c2aa49901e8edd11faa3f4d738e7f43d19ac4b40a041"
+}
