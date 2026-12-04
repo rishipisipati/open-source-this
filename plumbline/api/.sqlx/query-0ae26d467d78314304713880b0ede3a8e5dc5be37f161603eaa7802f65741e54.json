@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE attempts SET submitted_at = $2, submit_reason = $3, score = $4, passed = $5 WHERE id = $1 AND submitted_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0ae26d467d78314304713880b0ede3a8e5dc5be37f161603eaa7802f65741e54"
+}

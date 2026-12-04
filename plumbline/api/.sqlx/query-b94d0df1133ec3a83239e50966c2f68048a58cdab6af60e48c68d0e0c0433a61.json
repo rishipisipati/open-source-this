@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*)::int AS \"n!\", max(a.submitted_at) AS last\n           FROM attempts a JOIN candidates c ON c.id = a.candidate_id\n           WHERE a.form_id = $1 AND a.submitted_at IS NOT NULL AND ($2::bigint = 0 OR c.sitting_id = $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "last",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "b94d0df1133ec3a83239e50966c2f68048a58cdab6af60e48c68d0e0c0433a61"
+}

@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT fi.item_id, fi.snapshot->>'key' AS key, fi.snapshot->>'level' AS level FROM form_items fi WHERE fi.form_id = $1 ORDER BY fi.position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "item_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "key",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "level",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "2a8597797a5eced31bdc93bbc1f26ee6c199c741a92fea09a81663a4830e01b9"
+}

@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT attempts_n, last_submitted_at, payload FROM form_analysis_cache WHERE form_id = $1 AND sitting_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "attempts_n",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "last_submitted_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "payload",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "012d87a02005360a1c8d944616568c63797f3eb3f581bcf8e86f4a6a7fa192e0"
+}

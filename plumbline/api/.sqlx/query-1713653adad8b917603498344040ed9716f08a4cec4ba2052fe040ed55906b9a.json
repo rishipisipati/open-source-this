@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM attempts a JOIN candidates c ON c.id = a.candidate_id WHERE c.sitting_id = $1 AND a.submitted_at IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1713653adad8b917603498344040ed9716f08a4cec4ba2052fe040ed55906b9a"
+}

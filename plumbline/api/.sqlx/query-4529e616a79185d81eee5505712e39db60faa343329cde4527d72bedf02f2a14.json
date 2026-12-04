@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT capacity, (SELECT count(*) FROM candidates c WHERE c.sitting_id = s.id AND NOT c.simulated) AS \"registered!\"\n               FROM sittings s WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "capacity",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "registered!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "4529e616a79185d81eee5505712e39db60faa343329cde4527d72bedf02f2a14"
+}

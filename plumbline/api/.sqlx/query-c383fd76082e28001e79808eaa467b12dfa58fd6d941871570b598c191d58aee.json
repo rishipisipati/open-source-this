@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT name, form_length, default_cut_score, target_p_min, target_p_max, kr20_target, max_exposure, min_n_for_stats\n         FROM program WHERE id = 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "form_length",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "default_cut_score",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "target_p_min",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 4,
+        "name": "target_p_max",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 5,
+        "name": "kr20_target",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 6,
+        "name": "max_exposure",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "min_n_for_stats",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "c383fd76082e28001e79808eaa467b12dfa58fd6d941871570b598c191d58aee"
+}

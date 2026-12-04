@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH a AS (\n             SELECT id FROM attempts WHERE id = $1 AND submitted_at IS NULL AND deadline_at + make_interval(secs => $6) >= $5 FOR SHARE\n           )\n           INSERT INTO responses (attempt_id, position, choice, flagged, saved_at)\n           SELECT a.id, $2, $3, $4, $5 FROM a\n           ON CONFLICT (attempt_id, position) DO UPDATE SET choice = EXCLUDED.choice, flagged = EXCLUDED.flagged, saved_at = EXCLUDED.saved_at\n           RETURNING saved_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "saved_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int2",
+        "Text",
+        "Bool",
+        "Timestamptz",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "af1af683d3376ebccc4c22f587afc9cfdffe339d40e81547122c729daa84bfa4"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO program (id, name) VALUES (1, $1) ON CONFLICT (id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "131950255fbdcc516e744d70d1718a4ba1fc5e47a70ae4071c8ec2e4e7aab607"
+}

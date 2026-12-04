@@ -1,0 +1,2499 @@
+openapi: 3.1.0
+info:
+  title: Plumbline API
+  version: 1.0.0
+  summary: Item bank, form assembly, delivery and item analysis for one certification program.
+  description: |
+    Contract frozen 2026-12-03. Changes after the freeze go through handoff/arch/changes.md (lead approves).
+
+    - Every path is under `/api`. JSON in and out; errors are `application/problem+json` (Problem schema, stable `code`).
+    - Staff: server-side session cookie `pl_session` (HttpOnly, Secure, SameSite=Lax, Path=/api).
+    - Candidates: attempt cookie `pl_attempt` (HttpOnly, Secure, SameSite=Strict, Path=/api/delivery). Keys never leave the server.
+    - CSRF: every POST/PUT/PATCH/DELETE must send an `Origin` equal to the configured public origin, else 403 `bad-origin`.
+    - Statistics are doubles rounded half-away-from-zero to 4 decimals at the API edge; proportions are 0..1.
+      Scores, counts and cut scores are integers. Timestamps are RFC 3339 UTC.
+    - Optimistic concurrency: items and forms carry `version`; a stale `version` returns 409 `version-conflict`.
+    - Every number the UI can explain is a `Stat` carrying an `ExplainTrace` (formula, inputs, steps, result).
+  license:
+    name: MIT
+    url: https://opensource.org/license/mit
+servers:
+  - url: /
+tags:
+  - name: auth
+    description: Staff sign-in and session.
+  - name: program
+    description: Blueprint (domains, weights, targets).
+  - name: items
+    description: Item bank, review workflow, per-item statistics.
+  - name: forms
+    description: Drafts, live evaluation, auto-fill, publishing.
+  - name: sittings
+    description: Windows, rosters, access codes, demo simulator.
+  - name: delivery
+    description: Candidate player. Attempt cookie only; answer keys are never returned.
+  - name: results
+    description: Score distribution and item analysis of published forms.
+  - name: ops
+    description: Health check for compose and the load balancer.
+security:
+  - staffSession: []
+paths:
+  /api/health:
+    get:
+      tags: [ops]
+      operationId: getHealth
+      summary: Liveness plus database reachability
+      security: []
+      responses:
+        '200':
+          description: API and database are reachable (503 problem otherwise).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+  /api/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password
+      description: Verifies the argon2id hash and issues a fresh `pl_session`. 5 failures in 60 s per email or IP return 429.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/MeOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadCredentials'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Sign out (deletes the server-side session)
+      responses:
+        '204':
+          description: Session deleted; cookie cleared.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current staff user and program name (app shell boot)
+      responses:
+        '200':
+          $ref: '#/components/responses/MeOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/blueprint:
+    get:
+      tags: [program]
+      operationId: getBlueprint
+      summary: Domains, weights, levels and assembly targets
+      responses:
+        '200':
+          description: The single program's blueprint.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Blueprint'
+              example:
+                program_name: Certified Cloud Operations Associate
+                form_length: 60
+                default_cut_score: 42
+                target_p_min: 0.4
+                target_p_max: 0.85
+                kr20_target: 0.85
+                max_exposure: 500
+                min_n_for_stats: 30
+                levels:
+                  - recall
+                  - application
+                  - analysis
+                domains:
+                  - id: 3
+                    code: SEC
+                    name: Security & IAM
+                    weight: 0.25
+                    position: 3
+                    prior_p: 0.62
+                    prior_r_pb: 0.25
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/items:
+    get:
+      tags: [items]
+      operationId: listItems
+      summary: Filter, search, sort and page the bank (Items table, builder bank pane)
+      parameters:
+        - name: q
+          in: query
+          description: Exact item code (PL-0142) or a stem substring.
+          schema:
+            type: string
+            maxLength: 200
+        - name: domain_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: level
+          in: query
+          schema:
+            $ref: '#/components/schemas/CognitiveLevel'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ItemStatus'
+        - name: hide_over_exposed
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: sort
+          in: query
+          description: Prefix `-` for descending. Ties break on code ascending.
+          schema:
+            type: string
+            enum: [code, '-code', p, '-p', r_pb, '-r_pb', exposure, '-exposure']
+            default: code
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: One page of items plus the filtered total.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemPage'
+              example:
+                items:
+                  - id: 142
+                    code: PL-0142
+                    domain_id: 3
+                    level: application
+                    status: approved
+                    stem_preview: A service account needs read access to one storage bucket only. Which policy...
+                    p: 0.71
+                    r_pb: 0.41
+                    exposure: 400
+                    stats_estimated: false
+                    over_exposed: false
+                    enemy_ids:
+                      - 231
+                total: 240
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [items]
+      operationId: createItem
+      summary: Create a draft item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemCreate'
+      responses:
+        '201':
+          $ref: '#/components/responses/ItemOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/items/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [items]
+      operationId: getItem
+      summary: Full item for the editor drawer (key, rationale, last 20 workflow events)
+      responses:
+        '200':
+          $ref: '#/components/responses/ItemOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [items]
+      operationId: updateItem
+      summary: Edit item content or enemies
+      description: 'Content (stem, options, key, rationale, domain_id, level) is editable only in draft or in_review, else 409 `item-locked`. `enemy_ids` replaces the whole (symmetric) enemy set and is editable unless retired. Published forms hold a snapshot and are never affected.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemUpdate'
+      responses:
+        '200':
+          $ref: '#/components/responses/ItemOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/items/{itemId}/transitions:
+    parameters:
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      tags: [items]
+      operationId: transitionItem
+      summary: Change workflow status with a required comment (also "Send to review")
+      description: 'Allowed: draft to in_review or retired; in_review to draft, approved or retired; approved to in_review or retired; retired to draft. Anything else is 409 `invalid-transition`. Results "Send to review" is approved to in_review.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+            example:
+              to: in_review
+              comment: Flagged on Form A as a possible miskey (option C r_pb 0.03).
+              version: 5
+      responses:
+        '200':
+          $ref: '#/components/responses/ItemOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/items/{itemId}/stats:
+    parameters:
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [items]
+      operationId: getItemStats
+      summary: Pooled bank stats with explain traces and per-form history (stats strip)
+      responses:
+        '200':
+          description: Pooled p, r_pb and exposure plus one row per form the item was administered on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemStats'
+              example:
+                item_id: 142
+                n: 400
+                p:
+                  value: 0.71
+                  trace:
+                    key: p
+                    label: p-value
+                    formula: p = correct / n
+                    inputs:
+                      - name: Correct responses
+                        value: 284
+                        source: Form A, 400 submitted attempts
+                    steps:
+                      - p = 284 / 400 = 0.71
+                    result: 0.71
+                    sentence: 71% of candidates chose the key.
+                r_pb:
+                  value: 0.41
+                  trace:
+                    key: r_pb
+                    label: Point-biserial (corrected)
+                    formula: r_pb = (M1 - M0) / s_rest * sqrt(p * q)
+                    inputs:
+                      - name: Mean rest-score of correct responders
+                        value: 33.9
+                        source: Form A
+                    steps:
+                      - r_pb = (33.9 - 28.6) / 5.84 * sqrt(0.71 * 0.29) = 0.41
+                    result: 0.41
+                    sentence: Candidates who got this right scored higher on the rest of the test.
+                exposure: 400
+                over_exposed: false
+                by_form:
+                  - form_id: 1
+                    form_name: Form A
+                    n: 400
+                    p: 0.71
+                    r_pb: 0.41
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/forms:
+    get:
+      tags: [forms]
+      operationId: listForms
+      summary: Forms for the builder, results and new-sitting pickers
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/FormStatus'
+      responses:
+        '200':
+          description: All forms, most recently updated first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FormSummary'
+              example:
+                - id: 3
+                  name: Form C
+                  status: draft
+                  length: 60
+                  cut_score: 42
+                  item_count: 36
+                  attempt_count: 0
+                  version: 17
+                  published_at: null
+                  updated_at: '2026-12-02T16:40:03Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [forms]
+      operationId: createForm
+      summary: Create an empty draft (length and cut default from the blueprint)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormCreate'
+      responses:
+        '201':
+          $ref: '#/components/responses/FormOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/forms/evaluate:
+    post:
+      tags: [forms]
+      operationId: evaluateDraft
+      summary: Evaluate an unsaved draft (coverage, difficulty, projected stats, violations)
+      description: Pure computation, nothing stored; called ~150 ms after each builder change. Unknown or duplicate ids become violations (not 422) so a stale client still gets numbers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluateRequest'
+            example:
+              length: 60
+              cut_score: 42
+              item_ids:
+                - 142
+                - 107
+                - 231
+      responses:
+        '200':
+          description: Evaluation of the posted draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evaluation'
+              example:
+                length: 60
+                item_count: 3
+                estimated_item_count: 0
+                publishable: false
+                blueprint:
+                  - domain_id: 3
+                    target_count: 15
+                    actual_count: 3
+                    target_share: 0.25
+                    actual_share: 0.05
+                    delta: -12
+                difficulty:
+                  bins:
+                    - lo: 0.6
+                      hi: 0.7
+                      count: 3
+                  mean_p: 0.68
+                  in_band_count: 3
+                expected_mean:
+                  value: 2.04
+                  trace:
+                    key: expected_mean
+                    label: Expected mean score
+                    formula: E[X] = sum(p_i)
+                    inputs:
+                      - name: Sum of item p
+                        value: 2.04
+                        source: bank stats
+                    steps:
+                      - E[X] = 0.71 + 0.66 + 0.67 = 2.04
+                    result: 2.04
+                    sentence: An average candidate would answer 2.04 of these items correctly.
+                projected_sd:
+                  value: 0.79
+                  trace:
+                    key: projected_sd
+                    label: Projected SD
+                    formula: sd_X ~= sum(r_pb_i * sqrt(p_i * q_i))
+                    inputs:
+                      - name: Sum of r_pb_i * s_i
+                        value: 0.79
+                        source: bank stats
+                    steps:
+                      - sd_X ~= 0.19 + 0.31 + 0.29 = 0.79
+                    result: 0.79
+                    sentence: Projected spread of total scores.
+                    caveats:
+                      - Approximation - uses bank r_pb in place of the item-total correlation on this form.
+                projected_kr20:
+                  value: 0.31
+                  trace:
+                    key: projected_kr20
+                    label: Projected KR-20
+                    formula: KR20 = k/(k-1) * (1 - sum(p_i * q_i) / sd_X^2)
+                    inputs:
+                      - name: Items
+                        value: 3
+                        source: draft
+                    steps:
+                      - KR20 = 3/2 * (1 - 0.65 / 0.79^2) = 0.31
+                    result: 0.31
+                    sentence: Reliability is low because the draft has only 3 items.
+                projected_pass_rate:
+                  value: 0
+                  trace:
+                    key: projected_pass_rate
+                    label: Projected pass rate
+                    formula: P(X >= c) ~= 1 - Phi((c - 0.5 - mean) / sd)
+                    inputs:
+                      - name: Cut score
+                        value: 42
+                        source: draft
+                    steps:
+                      - 1 - Phi((42 - 0.5 - 2.04) / 0.79) = 0
+                    result: 0
+                    sentence: No candidate is expected to reach 42 on a 3-item draft.
+                violations:
+                  - code: enemy_pair
+                    severity: blocking
+                    message: PL-0107 and PL-0231 are enemies. Remove one.
+                    item_ids:
+                      - 107
+                      - 231
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/forms/assemble:
+    post:
+      tags: [forms]
+      operationId: assembleDraft
+      summary: Deterministic auto-fill of empty slots with a reason per pick
+      description: 'Keeps `item_ids` and fills each domain to quota: approved, not over-exposed, no enemy of a chosen item; within the target p band first, then highest r_pb, ties by lowest id. Same input and bank state, same output. Nothing is stored.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssembleRequest'
+      responses:
+        '200':
+          description: Full ordered item list (kept then picked) and why each pick was made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssembleResult'
+              example:
+                item_ids:
+                  - 142
+                  - 188
+                picks:
+                  - item_id: 188
+                    domain_id: 3
+                    reason: Highest r_pb (0.41) in Security & IAM within p 0.40-0.85, no enemies
+                unfilled:
+                  - domain_id: 5
+                    missing: 2
+                    reason: Only 7 eligible items in Cost & Governance for a quota of 9.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/forms/{formId}:
+    parameters:
+      - $ref: '#/components/parameters/FormId'
+    get:
+      tags: [forms]
+      operationId: getForm
+      summary: Form with its ordered items (builder centre pane)
+      responses:
+        '200':
+          $ref: '#/components/responses/FormOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [forms]
+      operationId: updateForm
+      summary: Autosave a draft (name, cut score, ordered item ids)
+      description: 'Draft only (published: 409 `form-published`). `item_ids` replaces the ordered list. Blueprint rules are not enforced on save (drafts may be incomplete); duplicate or unknown ids return 422.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormUpdate'
+      responses:
+        '200':
+          $ref: '#/components/responses/FormOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/forms/{formId}/publish:
+    parameters:
+      - $ref: '#/components/parameters/FormId'
+    post:
+      tags: [forms]
+      operationId: publishForm
+      summary: Re-evaluate, snapshot item content and lock the form forever
+      description: 'One transaction: lock the form row, re-run the evaluation on the saved draft; any blocking violation is 422 `publish-blocked` with `violations`; else copy each item''s stem/options/key into the snapshot and set published.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionOnly'
+      responses:
+        '200':
+          $ref: '#/components/responses/FormOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/PublishBlocked'
+  /api/forms/{formId}/results:
+    parameters:
+      - $ref: '#/components/parameters/FormId'
+      - $ref: '#/components/parameters/SittingFilter'
+    get:
+      tags: [results]
+      operationId: getFormResults
+      summary: KPIs, score histogram and item analysis table for a published form
+      description: 'Submitted attempts from all sittings (or one, with `sitting_id`). With none, `kpis.n.value` is 0, other KPI values are null and item stats are null. Draft forms: 409 `form-not-published`.'
+      responses:
+        '200':
+          description: Form-level analysis.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormResults'
+              example:
+                form_id: 1
+                form_name: Form A
+                sitting_id: null
+                length: 60
+                cut_score: 42
+                computed_at: '2026-12-03T10:15:00Z'
+                kpis:
+                  n:
+                    value: 400
+                    trace:
+                      key: n
+                      label: Candidates
+                      formula: n = count(submitted attempts)
+                      inputs:
+                        - name: Submitted attempts
+                          value: 400
+                          source: Form A, all sittings
+                      steps:
+                        - n = 400
+                      result: 400
+                      sentence: 400 candidates submitted this form.
+                  mean:
+                    value: 43.12
+                    trace:
+                      key: mean
+                      label: Mean score
+                      formula: mean = sum(X) / n
+                      inputs:
+                        - name: Sum of scores
+                          value: 17248
+                          source: submitted attempts
+                      steps:
+                        - mean = 17248 / 400 = 43.12
+                      result: 43.12
+                      sentence: The average candidate answered 43.12 of 60 correctly.
+                  sd:
+                    value: 7.84
+                    trace:
+                      key: sd
+                      label: Standard deviation
+                      formula: sd = sqrt(sum((X - mean)^2) / n)
+                      inputs:
+                        - name: Sum of squared deviations
+                          value: 24586.2
+                          source: submitted attempts
+                      steps:
+                        - sd = sqrt(24586.2 / 400) = 7.84
+                      result: 7.84
+                      sentence: Most scores fall within 7.84 points of the mean.
+                  kr20:
+                    value: 0.87
+                    trace:
+                      key: kr20
+                      label: KR-20
+                      formula: KR20 = k/(k-1) * (1 - sum(p_i * q_i) / sd^2)
+                      inputs:
+                        - name: Sum of p*q over 60 items
+                          value: 8.01
+                          source: item analysis
+                      steps:
+                        - KR20 = 60/59 * (1 - 8.01 / 61.47) = 0.87
+                      result: 0.87
+                      sentence: Scores are consistent enough for a pass/fail decision.
+                  sem:
+                    value: 2.83
+                    trace:
+                      key: sem
+                      label: Standard error of measurement
+                      formula: SEM = sd * sqrt(1 - KR20)
+                      inputs:
+                        - name: KR-20
+                          value: 0.87
+                          source: computed above
+                      steps:
+                        - SEM = 7.84 * sqrt(0.13) = 2.83
+                      result: 2.83
+                      sentence: An observed score is typically within 2.83 points of the true score.
+                  pass_rate:
+                    value: 0.6125
+                    trace:
+                      key: pass_rate
+                      label: Pass rate
+                      formula: pass_rate = count(X >= cut) / n
+                      inputs:
+                        - name: Candidates at or above 42
+                          value: 245
+                          source: submitted attempts
+                      steps:
+                        - pass_rate = 245 / 400 = 0.6125
+                      result: 0.6125
+                      sentence: 61.3% of candidates scored 42 or more.
+                histogram:
+                  - score: 42
+                    count: 23
+                items:
+                  - item_id: 142
+                    code: PL-0142
+                    position: 1
+                    domain_id: 3
+                    status: approved
+                    p: 0.71
+                    r_pb: 0.41
+                    flags: []
+                    option_shares:
+                      - label: A
+                        share: 0.08
+                      - label: B
+                        share: 0.71
+                      - label: C
+                        share: 0.15
+                      - label: D
+                        share: 0.06
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/forms/{formId}/results/items/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/FormId'
+      - $ref: '#/components/parameters/ItemId'
+      - $ref: '#/components/parameters/SittingFilter'
+    get:
+      tags: [results]
+      operationId: getResultItem
+      summary: Item detail with distractor analysis (upper/lower 27%) and flag traces
+      responses:
+        '200':
+          description: One item's analysis on this form (staff only; includes the key).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultItemDetail'
+              example:
+                item_id: 142
+                code: PL-0142
+                position: 1
+                status: approved
+                stem: A service account needs read access to one storage bucket only. Which policy grants least privilege?
+                key: B
+                n: 400
+                upper_n: 108
+                lower_n: 108
+                p:
+                  value: 0.71
+                  trace:
+                    key: p
+                    label: p-value
+                    formula: p = correct / n
+                    inputs:
+                      - name: Correct responses
+                        value: 284
+                        source: Form A
+                    steps:
+                      - p = 284 / 400 = 0.71
+                    result: 0.71
+                    sentence: 71% of candidates chose the key.
+                r_pb:
+                  value: 0.41
+                  trace:
+                    key: r_pb
+                    label: Point-biserial (corrected)
+                    formula: r_pb = (M1 - M0) / s_rest * sqrt(p * q)
+                    inputs:
+                      - name: Mean rest-score of correct responders
+                        value: 33.9
+                        source: Form A
+                    steps:
+                      - r_pb = (33.9 - 28.6) / 5.84 * sqrt(0.71 * 0.29) = 0.41
+                    result: 0.41
+                    sentence: Candidates who got this right scored higher on the rest of the test.
+                flags:
+                  - code: possible_miskey
+                    label: Possible miskey
+                    trace:
+                      key: flag.possible_miskey
+                      label: Possible miskey
+                      formula: flag if r_pb(distractor) > 0
+                      inputs:
+                        - name: r_pb of option C
+                          value: 0.03
+                          source: distractor analysis
+                      steps:
+                        - 0.03 > 0, so flagged
+                      result: 0.03
+                      sentence: Stronger candidates chose C slightly more than weaker ones. Check the key.
+                distractors:
+                  - label: C
+                    text: Grant storage admin on the project
+                    is_key: false
+                    share: 0.15
+                    share_upper: 0.12
+                    share_lower: 0.09
+                    r_pb: 0.03
+                    flags:
+                      - possible_miskey
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/sittings:
+    get:
+      tags: [sittings]
+      operationId: listSittings
+      summary: Upcoming or past sittings (list pane tabs)
+      parameters:
+        - name: when
+          in: query
+          description: upcoming = closes_at >= now, by opens_at ascending; past = closes_at < now, by opens_at descending.
+          schema:
+            type: string
+            enum: [upcoming, past]
+            default: upcoming
+      responses:
+        '200':
+          description: Sittings without rosters.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SittingSummary'
+              example:
+                - id: 7
+                  name: December window
+                  form_id: 1
+                  form_name: Form A
+                  opens_at: '2026-12-14T08:00:00Z'
+                  closes_at: '2026-12-18T20:00:00Z'
+                  capacity: 40
+                  seats_used: 12
+                  duration_minutes: 60
+                  submitted_count: 0
+                  simulated_count: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [sittings]
+      operationId: createSitting
+      summary: Schedule a sitting for a published form
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SittingCreate'
+      responses:
+        '201':
+          $ref: '#/components/responses/SittingOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/sittings/{sittingId}:
+    parameters:
+      - $ref: '#/components/parameters/SittingId'
+    get:
+      tags: [sittings]
+      operationId: getSitting
+      summary: Sitting detail with roster (registered, non-simulated candidates)
+      responses:
+        '200':
+          $ref: '#/components/responses/SittingOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [sittings]
+      operationId: updateSitting
+      summary: Edit name, window, capacity, duration or form
+      description: '`form_id` and `duration_minutes` can change only before any attempt starts (409 `sitting-started`). Capacity below the registered count, closes_at <= opens_at or a draft form return 422. Last write wins.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SittingFields'
+      responses:
+        '200':
+          $ref: '#/components/responses/SittingOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/sittings/{sittingId}/candidates:
+    parameters:
+      - $ref: '#/components/parameters/SittingId'
+    post:
+      tags: [sittings]
+      operationId: addCandidate
+      summary: Register a candidate and generate their access code
+      description: 409 `sitting-full` at capacity; 409 `candidate-exists` for an email already in this sitting.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateCreate'
+      responses:
+        '201':
+          description: Registered; the access code is in the body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Candidate'
+              example:
+                id: 55
+                name: Dana Whitfield
+                email: dana.whitfield@example.org
+                access_code: PLX-7K2M-9QD4
+                accommodation: 1.5
+                attempt_status: not_started
+                started_at: null
+                submitted_at: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/sittings/{sittingId}/candidates/{candidateId}:
+    parameters:
+      - $ref: '#/components/parameters/SittingId'
+      - $ref: '#/components/parameters/CandidateId'
+    delete:
+      tags: [sittings]
+      operationId: removeCandidate
+      summary: Remove a candidate; their code and any attempt session stop working at once
+      description: A candidate whose attempt is submitted cannot be removed (409 `attempt-submitted`).
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/sittings/{sittingId}/simulate:
+    parameters:
+      - $ref: '#/components/parameters/SittingId'
+    post:
+      tags: [sittings]
+      operationId: simulateSitting
+      summary: Demo - N seeded simulated candidates answer the form and submit
+      description: 'Engine simulator (ChaCha, seeded). Adds `n` simulated candidates with submitted attempts (ignores capacity, hidden from the roster) in one transaction, then refreshes the form''s item statistics. Same seed, same answers.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulateRequest'
+      responses:
+        '200':
+          description: Simulation stored; results are ready.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimulateResult'
+              example:
+                simulated: 400
+                submitted_total: 412
+                seed: 20261203
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/delivery/session:
+    post:
+      tags: [delivery]
+      operationId: redeemAccessCode
+      summary: Redeem an access code; sets the attempt cookie and returns the instructions
+      description: 'Case-insensitive, dashes optional. Unknown or removed code: 404 `code-not-recognised`. Outside the window: 409 `sitting-not-open`. Already submitted: 409 `attempt-submitted`. After 10 failed codes in 60 s from one IP: 429 (only failures count, so a test centre behind one NAT is fine).'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessCodeRequest'
+      responses:
+        '200':
+          description: Code accepted. `Set-Cookie` carries `pl_attempt`.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SetAttemptCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryOverview'
+              example:
+                exam_name: Certified Cloud Operations Associate
+                candidate_name: Dana Whitfield
+                item_count: 60
+                accommodation: 1.5
+                allowed_minutes: 90
+                closes_at: '2026-12-18T20:00:00Z'
+                attempt_status: not_started
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/delivery/attempt:
+    get:
+      tags: [delivery]
+      operationId: getAttempt
+      summary: Resume the attempt (items without keys, saved responses, deadline)
+      description: 409 `attempt-not-started` before start. Past the deadline the server finalises it and returns it as submitted.
+      security:
+        - attemptSession: []
+      responses:
+        '200':
+          $ref: '#/components/responses/AttemptOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/delivery/attempt/start:
+    post:
+      tags: [delivery]
+      operationId: startAttempt
+      summary: Start the clock (idempotent); deadline = now + duration x accommodation
+      description: 409 `sitting-not-open` outside the window; a second call returns the running attempt unchanged.
+      security:
+        - attemptSession: []
+      responses:
+        '200':
+          $ref: '#/components/responses/AttemptOk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/delivery/attempt/responses/{position}:
+    parameters:
+      - $ref: '#/components/parameters/Position'
+    put:
+      tags: [delivery]
+      operationId: saveResponse
+      summary: Save the answer and flag at one position (idempotent upsert)
+      description: '`choice: null` clears the answer. 409 `attempt-closed` when submitted or when now > deadline_at + 5 s grace. 404 when the position is beyond the form length.'
+      security:
+        - attemptSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResponseSave'
+      responses:
+        '200':
+          description: Saved state for the position.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseState'
+              example:
+                position: 12
+                choice: B
+                flagged: true
+                saved_at: '2026-12-14T09:21:44Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/delivery/attempt/submit:
+    post:
+      tags: [delivery]
+      operationId: submitAttempt
+      summary: Submit and grade server-side; the candidate gets no score
+      description: Idempotent. After the deadline it still succeeds with `reason = timeout` and `submitted_at = deadline_at`.
+      security:
+        - attemptSession: []
+      responses:
+        '200':
+          description: Submitted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmitResult'
+              example:
+                status: submitted
+                submitted_at: '2026-12-14T10:31:02Z'
+                reason: candidate
+                answered: 52
+                item_count: 60
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+components:
+  securitySchemes:
+    staffSession:
+      type: apiKey
+      in: cookie
+      name: pl_session
+      description: Opaque 256-bit token; the server stores only its SHA-256. 12 h idle, 7 d absolute expiry.
+    attemptSession:
+      type: apiKey
+      in: cookie
+      name: pl_attempt
+      description: Opaque token bound to one candidate; Path=/api/delivery; expires at sitting close + 4 h.
+  headers:
+    SetSessionCookie:
+      description: pl_session=<token>; HttpOnly; Secure; SameSite=Lax; Path=/api
+      schema:
+        type: string
+    SetAttemptCookie:
+      description: pl_attempt=<token>; HttpOnly; Secure; SameSite=Strict; Path=/api/delivery
+      schema:
+        type: string
+  parameters:
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    FormId:
+      name: formId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    SittingId:
+      name: sittingId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    CandidateId:
+      name: candidateId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    Position:
+      name: position
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 300
+    SittingFilter:
+      name: sitting_id
+      in: query
+      schema:
+        $ref: '#/components/schemas/Id'
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+    Offset:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+  responses:
+    MeOk:
+      description: The signed-in user. On login, `Set-Cookie` carries a fresh `pl_session`.
+      headers:
+        Set-Cookie:
+          $ref: '#/components/headers/SetSessionCookie'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Me'
+          example:
+            user:
+              id: 1
+              email: admin@plumbline.dev
+              name: Avery Admin
+            program_name: Certified Cloud Operations Associate
+    ItemOk:
+      description: The item with its key, rationale and last 20 workflow events (newest first).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Item'
+          example:
+            id: 142
+            code: PL-0142
+            domain_id: 3
+            level: application
+            status: approved
+            stem_preview: A service account needs read access to one storage bucket only. Which policy...
+            p: 0.71
+            r_pb: 0.41
+            exposure: 400
+            stats_estimated: false
+            over_exposed: false
+            enemy_ids:
+              - 231
+            stem: A service account needs read access to one storage bucket only. Which policy grants least privilege?
+            options:
+              - label: A
+                text: Grant storage viewer on the whole project
+              - label: B
+                text: Grant object viewer on the bucket only
+              - label: C
+                text: Grant storage admin on the project
+              - label: D
+                text: Make the bucket publicly readable
+            key: B
+            rationale: Bucket-scoped object viewer is the narrowest role that allows reads.
+            version: 5
+            updated_at: '2026-11-20T14:02:11Z'
+            history:
+              - from_status: in_review
+                to_status: approved
+                comment: Key verified against provider documentation.
+                actor_name: Ravi Okafor
+                created_at: '2026-11-20T14:02:11Z'
+    FormOk:
+      description: The form with its ordered items. Published forms show their frozen items.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Form'
+          example:
+            id: 3
+            name: Form C
+            status: draft
+            length: 60
+            cut_score: 42
+            item_count: 1
+            attempt_count: 0
+            version: 17
+            published_at: null
+            updated_at: '2026-12-02T16:40:03Z'
+            items:
+              - position: 1
+                item:
+                  id: 142
+                  code: PL-0142
+                  domain_id: 3
+                  level: application
+                  status: approved
+                  stem_preview: A service account needs read access to one storage bucket only. Which policy...
+                  p: 0.71
+                  r_pb: 0.41
+                  exposure: 400
+                  stats_estimated: false
+                  over_exposed: false
+                  enemy_ids: []
+    SittingOk:
+      description: The sitting and its roster of registered (non-simulated) candidates.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Sitting'
+          example:
+            id: 7
+            name: December window
+            form_id: 1
+            form_name: Form A
+            opens_at: '2026-12-14T08:00:00Z'
+            closes_at: '2026-12-18T20:00:00Z'
+            capacity: 40
+            seats_used: 1
+            duration_minutes: 60
+            submitted_count: 0
+            simulated_count: 0
+            candidates:
+              - id: 55
+                name: Dana Whitfield
+                email: dana.whitfield@example.org
+                access_code: PLX-7K2M-9QD4
+                accommodation: 1.5
+                attempt_status: not_started
+                started_at: null
+                submitted_at: null
+    AttemptOk:
+      description: The attempt as the candidate may see it.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Attempt'
+          example:
+            status: in_progress
+            exam_name: Certified Cloud Operations Associate
+            item_count: 60
+            started_at: '2026-12-14T09:00:00Z'
+            deadline_at: '2026-12-14T10:30:00Z'
+            server_now: '2026-12-14T09:21:40Z'
+            items:
+              - position: 12
+                stem: A service account needs read access to one storage bucket only. Which policy grants least privilege?
+                options:
+                  - label: A
+                    text: Grant storage viewer on the whole project
+                  - label: B
+                    text: Grant object viewer on the bucket only
+                  - label: C
+                    text: Grant storage admin on the project
+                  - label: D
+                    text: Make the bucket publicly readable
+            responses:
+              - position: 12
+                choice: B
+                flagged: true
+                saved_at: '2026-12-14T09:21:44Z'
+    BadRequest:
+      description: Malformed JSON, wrong types or bad query parameters.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/bad-request
+            title: Bad request
+            status: 400
+            code: bad-request
+            detail: 'limit: must be between 1 and 500'
+    Unauthorized:
+      description: No valid staff session (or attempt cookie on /api/delivery).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/unauthenticated
+            title: Sign in required
+            status: 401
+            code: unauthenticated
+            detail: Your session has ended. Sign in again.
+    BadCredentials:
+      description: Wrong email or password (identical for unknown emails).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/bad-credentials
+            title: Sign-in failed
+            status: 401
+            code: bad-credentials
+            detail: Email or password is incorrect. Check both and try again.
+    Forbidden:
+      description: Origin check failed on an unsafe method.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/bad-origin
+            title: Request origin not allowed
+            status: 403
+            code: bad-origin
+            detail: The Origin header does not match this site.
+    NotFound:
+      description: No such resource (or access code).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/not-found
+            title: Not found
+            status: 404
+            code: not-found
+            detail: Item 9999 does not exist.
+    Conflict:
+      description: 'State conflict. Codes: version-conflict, item-locked, invalid-transition, form-published, form-not-published, sitting-started, sitting-full, candidate-exists, sitting-not-open, attempt-not-started, attempt-closed, attempt-submitted.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/version-conflict
+            title: Changed elsewhere
+            status: 409
+            code: version-conflict
+            detail: This form was saved elsewhere (version 18). Reload to see the latest draft.
+    Unprocessable:
+      description: Well-formed but invalid input; `errors` lists the fields.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/validation
+            title: Invalid input
+            status: 422
+            code: validation
+            detail: 1 field needs attention.
+            errors:
+              - field: comment
+                message: A comment is required for every status change.
+    PublishBlocked:
+      description: Blocking violations prevent publishing; `violations` lists them.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/publish-blocked
+            title: Form cannot be published
+            status: 422
+            code: publish-blocked
+            detail: 1 blocking problem. Fix it and publish again.
+            violations:
+              - code: domain_quota
+                severity: blocking
+                message: Security & IAM has 13 of 15 items. Add 2.
+                item_ids: []
+    TooManyRequests:
+      description: Rate limit hit.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/rate-limited
+            title: Too many attempts
+            status: 429
+            code: rate-limited
+            detail: Too many attempts. Wait 60 seconds and try again.
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+    Timestamp:
+      type: string
+      format: date-time
+    NullableTimestamp:
+      type:
+        - string
+        - 'null'
+      format: date-time
+    NullableNumber:
+      type:
+        - number
+        - 'null'
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    Problem:
+      type: object
+      description: RFC 9457 problem details plus a stable `code` the UI switches on.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+        detail:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+        violations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Violation'
+    VersionOnly:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+    Me:
+      type: object
+      required: [user, program_name]
+      properties:
+        user:
+          type: object
+          required: [id, email, name]
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            email:
+              type: string
+            name:
+              type: string
+        program_name:
+          type: string
+    CognitiveLevel:
+      type: string
+      enum: [recall, application, analysis]
+    ItemStatus:
+      type: string
+      enum: [draft, in_review, approved, retired]
+    OptionLabel:
+      type: string
+      enum: [A, B, C, D]
+    Domain:
+      type: object
+      required: [id, code, name, weight, position, prior_p, prior_r_pb]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        code:
+          type: string
+        name:
+          type: string
+        weight:
+          type: number
+          description: Blueprint share 0..1; weights sum to 1.
+        position:
+          type: integer
+          description: Display order, also the chart colour index (chart-<position>).
+        prior_p:
+          type: number
+          description: Used for items without history (marked estimated).
+        prior_r_pb:
+          type: number
+    Blueprint:
+      type: object
+      required: [program_name, form_length, default_cut_score, target_p_min, target_p_max, kr20_target, max_exposure, min_n_for_stats, levels, domains]
+      properties:
+        program_name:
+          type: string
+        form_length:
+          type: integer
+        default_cut_score:
+          type: integer
+        target_p_min:
+          type: number
+        target_p_max:
+          type: number
+        kr20_target:
+          type: number
+        max_exposure:
+          type: integer
+          description: An item seen in more submitted attempts than this is over-exposed.
+        min_n_for_stats:
+          type: integer
+          description: Below this many responses an item uses its domain priors (estimated).
+        levels:
+          type: array
+          items:
+            $ref: '#/components/schemas/CognitiveLevel'
+        domains:
+          type: array
+          items:
+            $ref: '#/components/schemas/Domain'
+    ItemOption:
+      type: object
+      required: [label, text]
+      properties:
+        label:
+          $ref: '#/components/schemas/OptionLabel'
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    ItemSummary:
+      type: object
+      required: [id, code, domain_id, level, status, stem_preview, p, r_pb, exposure, stats_estimated, over_exposed, enemy_ids]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        code:
+          type: string
+          description: Human id, PL- plus at least 4 digits.
+        domain_id:
+          $ref: '#/components/schemas/Id'
+        level:
+          $ref: '#/components/schemas/CognitiveLevel'
+        status:
+          $ref: '#/components/schemas/ItemStatus'
+        stem_preview:
+          type: string
+          description: First 140 characters of the stem.
+        p:
+          type: number
+          description: Pooled bank p, or the domain prior when stats_estimated.
+        r_pb:
+          type: number
+        exposure:
+          type: integer
+          description: Submitted attempts that included this item.
+        stats_estimated:
+          type: boolean
+        over_exposed:
+          type: boolean
+        enemy_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+    ItemPage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemSummary'
+        total:
+          type: integer
+    ItemContent:
+      type: object
+      properties:
+        domain_id:
+          $ref: '#/components/schemas/Id'
+        level:
+          $ref: '#/components/schemas/CognitiveLevel'
+        stem:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        options:
+          type: array
+          minItems: 4
+          maxItems: 4
+          description: Exactly A, B, C, D in order.
+          items:
+            $ref: '#/components/schemas/ItemOption'
+        key:
+          $ref: '#/components/schemas/OptionLabel'
+        rationale:
+          type: string
+          maxLength: 4000
+        enemy_ids:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/Id'
+    ItemCreate:
+      allOf:
+        - $ref: '#/components/schemas/ItemContent'
+        - type: object
+          required: [domain_id, level, stem, options, key]
+    ItemUpdate:
+      allOf:
+        - $ref: '#/components/schemas/ItemContent'
+        - $ref: '#/components/schemas/VersionOnly'
+    Item:
+      allOf:
+        - $ref: '#/components/schemas/ItemSummary'
+        - type: object
+          required: [stem, options, key, rationale, version, updated_at, history]
+          properties:
+            stem:
+              type: string
+            options:
+              type: array
+              items:
+                $ref: '#/components/schemas/ItemOption'
+            key:
+              $ref: '#/components/schemas/OptionLabel'
+            rationale:
+              type: string
+            version:
+              type: integer
+            updated_at:
+              $ref: '#/components/schemas/Timestamp'
+            history:
+              type: array
+              items:
+                $ref: '#/components/schemas/ItemEvent'
+    ItemEvent:
+      type: object
+      required: [from_status, to_status, comment, actor_name, created_at]
+      properties:
+        from_status:
+          $ref: '#/components/schemas/ItemStatus'
+        to_status:
+          $ref: '#/components/schemas/ItemStatus'
+        comment:
+          type: string
+        actor_name:
+          type: string
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    TransitionRequest:
+      type: object
+      required: [to, comment, version]
+      properties:
+        to:
+          $ref: '#/components/schemas/ItemStatus'
+        comment:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        version:
+          type: integer
+          minimum: 1
+    ExplainTrace:
+      type: object
+      required: [key, label, formula, inputs, steps, result, sentence]
+      properties:
+        key:
+          type: string
+          description: Stable id such as kr20, sem, pass_rate, p, r_pb, flag.weak.
+        label:
+          type: string
+        formula:
+          type: string
+        inputs:
+          type: array
+          items:
+            type: object
+            required: [name, value, source]
+            properties:
+              name:
+                type: string
+              value:
+                type:
+                  - number
+                  - string
+              source:
+                type: string
+                description: Where the input came from, e.g. "Form A" or "domain prior (estimated)".
+        steps:
+          type: array
+          items:
+            type: string
+        result:
+          $ref: '#/components/schemas/NullableNumber'
+        sentence:
+          type: string
+        caveats:
+          type: array
+          description: Omitted when empty, e.g. "estimated - 14 of 60 items have no history".
+          items:
+            type: string
+    Stat:
+      type: object
+      required: [value, trace]
+      properties:
+        value:
+          $ref: '#/components/schemas/NullableNumber'
+        estimated:
+          type: boolean
+          default: false
+          description: True when any input is a domain prior rather than observed history (omitted when false).
+        trace:
+          $ref: '#/components/schemas/ExplainTrace'
+    ItemStats:
+      type: object
+      required: [item_id, n, p, r_pb, exposure, over_exposed, by_form]
+      properties:
+        item_id:
+          $ref: '#/components/schemas/Id'
+        n:
+          type: integer
+        p:
+          $ref: '#/components/schemas/Stat'
+        r_pb:
+          $ref: '#/components/schemas/Stat'
+        exposure:
+          type: integer
+        over_exposed:
+          type: boolean
+        by_form:
+          type: array
+          items:
+            type: object
+            required: [form_id, form_name, n, p, r_pb]
+            properties:
+              form_id:
+                $ref: '#/components/schemas/Id'
+              form_name:
+                type: string
+              n:
+                type: integer
+              p:
+                $ref: '#/components/schemas/NullableNumber'
+              r_pb:
+                $ref: '#/components/schemas/NullableNumber'
+    FormStatus:
+      type: string
+      enum: [draft, published]
+    FormSummary:
+      type: object
+      required: [id, name, status, length, cut_score, item_count, attempt_count, version, published_at, updated_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/FormStatus'
+        length:
+          type: integer
+        cut_score:
+          type: integer
+        item_count:
+          type: integer
+        attempt_count:
+          type: integer
+          description: Submitted attempts (drives the Results empty state).
+        version:
+          type: integer
+        published_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+    Form:
+      allOf:
+        - $ref: '#/components/schemas/FormSummary'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                required: [position, item]
+                properties:
+                  position:
+                    type: integer
+                  item:
+                    $ref: '#/components/schemas/ItemSummary'
+    FormCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        length:
+          type: integer
+          minimum: 1
+          maximum: 300
+        cut_score:
+          type: integer
+          minimum: 0
+    FormUpdate:
+      allOf:
+        - $ref: '#/components/schemas/VersionOnly'
+        - type: object
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 80
+            cut_score:
+              type: integer
+              minimum: 0
+            item_ids:
+              type: array
+              maxItems: 300
+              items:
+                $ref: '#/components/schemas/Id'
+    AssembleRequest:
+      type: object
+      required: [length, item_ids]
+      properties:
+        length:
+          type: integer
+          minimum: 1
+          maximum: 300
+        item_ids:
+          type: array
+          maxItems: 300
+          description: Ordered form items as the builder currently holds them.
+          items:
+            $ref: '#/components/schemas/Id'
+    EvaluateRequest:
+      allOf:
+        - $ref: '#/components/schemas/AssembleRequest'
+        - type: object
+          required: [cut_score]
+          properties:
+            cut_score:
+              type: integer
+              minimum: 0
+    Violation:
+      type: object
+      required: [code, severity, message, item_ids]
+      properties:
+        code:
+          type: string
+          enum: [length_mismatch, domain_quota, enemy_pair, duplicate_item, not_approved, over_exposed, unknown_item, cut_out_of_range, kr20_below_target, p_out_of_band]
+        severity:
+          type: string
+          enum: [blocking, warning, info]
+        message:
+          type: string
+        item_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+    Evaluation:
+      type: object
+      required: [length, item_count, estimated_item_count, publishable, blueprint, difficulty, expected_mean, projected_sd, projected_kr20, projected_pass_rate, violations]
+      properties:
+        length:
+          type: integer
+        item_count:
+          type: integer
+        estimated_item_count:
+          type: integer
+        publishable:
+          type: boolean
+          description: True when there are no blocking violations.
+        blueprint:
+          type: array
+          items:
+            type: object
+            required: [domain_id, target_count, actual_count, target_share, actual_share, delta]
+            properties:
+              domain_id:
+                $ref: '#/components/schemas/Id'
+              target_count:
+                type: integer
+                description: Largest-remainder rounding of weight x length.
+              actual_count:
+                type: integer
+              target_share:
+                type: number
+              actual_share:
+                type: number
+              delta:
+                type: integer
+        difficulty:
+          type: object
+          required: [bins, mean_p, in_band_count]
+          properties:
+            bins:
+              type: array
+              description: Ten bins of width 0.1 over [0, 1], all present; the last bin is closed.
+              items:
+                type: object
+                required: [lo, hi, count]
+                properties:
+                  lo:
+                    type: number
+                  hi:
+                    type: number
+                  count:
+                    type: integer
+            mean_p:
+              $ref: '#/components/schemas/NullableNumber'
+            in_band_count:
+              type: integer
+        expected_mean:
+          $ref: '#/components/schemas/Stat'
+        projected_sd:
+          $ref: '#/components/schemas/Stat'
+        projected_kr20:
+          $ref: '#/components/schemas/Stat'
+        projected_pass_rate:
+          $ref: '#/components/schemas/Stat'
+        violations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Violation'
+    AssembleResult:
+      type: object
+      required: [item_ids, picks, unfilled]
+      properties:
+        item_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+        picks:
+          type: array
+          items:
+            type: object
+            required: [item_id, domain_id, reason]
+            properties:
+              item_id:
+                $ref: '#/components/schemas/Id'
+              domain_id:
+                $ref: '#/components/schemas/Id'
+              reason:
+                type: string
+        unfilled:
+          type: array
+          items:
+            type: object
+            required: [domain_id, missing, reason]
+            properties:
+              domain_id:
+                $ref: '#/components/schemas/Id'
+              missing:
+                type: integer
+              reason:
+                type: string
+    AttemptStatus:
+      type: string
+      enum: [not_started, in_progress, submitted]
+    SittingFields:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        form_id:
+          $ref: '#/components/schemas/Id'
+        opens_at:
+          $ref: '#/components/schemas/Timestamp'
+        closes_at:
+          $ref: '#/components/schemas/Timestamp'
+        capacity:
+          type: integer
+          minimum: 1
+          maximum: 10000
+        duration_minutes:
+          type: integer
+          minimum: 1
+          maximum: 600
+    SittingCreate:
+      allOf:
+        - $ref: '#/components/schemas/SittingFields'
+        - type: object
+          required: [name, form_id, opens_at, closes_at, capacity, duration_minutes]
+    SittingSummary:
+      type: object
+      required: [id, name, form_id, form_name, opens_at, closes_at, capacity, seats_used, duration_minutes, submitted_count, simulated_count]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        form_id:
+          $ref: '#/components/schemas/Id'
+        form_name:
+          type: string
+        opens_at:
+          $ref: '#/components/schemas/Timestamp'
+        closes_at:
+          $ref: '#/components/schemas/Timestamp'
+        capacity:
+          type: integer
+        seats_used:
+          type: integer
+          description: Registered (non-simulated) candidates.
+        duration_minutes:
+          type: integer
+        submitted_count:
+          type: integer
+          description: Submitted attempts, simulated included.
+        simulated_count:
+          type: integer
+    Candidate:
+      type: object
+      required: [id, name, email, access_code, accommodation, attempt_status, started_at, submitted_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        email:
+          type: string
+        access_code:
+          type: string
+          description: PLX-XXXX-XXXX, Crockford base32 (no I, L, O, U).
+        accommodation:
+          type: number
+          description: Time multiplier, 1.00 to 3.00 in steps of 0.25.
+        attempt_status:
+          $ref: '#/components/schemas/AttemptStatus'
+        started_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        submitted_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+    Sitting:
+      allOf:
+        - $ref: '#/components/schemas/SittingSummary'
+        - type: object
+          required: [candidates]
+          properties:
+            candidates:
+              type: array
+              items:
+                $ref: '#/components/schemas/Candidate'
+    CandidateCreate:
+      type: object
+      required: [name, email]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        email:
+          type: string
+          format: email
+        accommodation:
+          type: number
+          minimum: 1
+          maximum: 3
+          multipleOf: 0.25
+          default: 1
+    SimulateRequest:
+      type: object
+      required: [n]
+      properties:
+        n:
+          type: integer
+          minimum: 1
+          maximum: 2000
+        seed:
+          type: integer
+          format: int64
+          description: Defaults to the sitting id.
+    SimulateResult:
+      type: object
+      required: [simulated, submitted_total, seed]
+      properties:
+        simulated:
+          type: integer
+        submitted_total:
+          type: integer
+          description: All submitted attempts in this sitting after the run.
+        seed:
+          type: integer
+          format: int64
+    AccessCodeRequest:
+      type: object
+      required: [access_code]
+      properties:
+        access_code:
+          type: string
+          minLength: 8
+          maxLength: 20
+    DeliveryOverview:
+      type: object
+      required: [exam_name, candidate_name, item_count, accommodation, allowed_minutes, closes_at, attempt_status]
+      properties:
+        exam_name:
+          type: string
+        candidate_name:
+          type: string
+        item_count:
+          type: integer
+        accommodation:
+          type: number
+          description: Greater than 1 means the UI shows "(extended)".
+        allowed_minutes:
+          type: integer
+          description: ceil(duration_minutes x accommodation).
+        closes_at:
+          $ref: '#/components/schemas/Timestamp'
+        attempt_status:
+          $ref: '#/components/schemas/AttemptStatus'
+    ResponseSave:
+      type: object
+      required: [choice, flagged]
+      properties:
+        choice:
+          oneOf:
+            - $ref: '#/components/schemas/OptionLabel'
+            - type: 'null'
+        flagged:
+          type: boolean
+    ResponseState:
+      allOf:
+        - $ref: '#/components/schemas/ResponseSave'
+        - type: object
+          required: [position, saved_at]
+          properties:
+            position:
+              type: integer
+            saved_at:
+              $ref: '#/components/schemas/Timestamp'
+    Attempt:
+      type: object
+      required: [status, exam_name, item_count, started_at, deadline_at, server_now, items, responses]
+      properties:
+        status:
+          $ref: '#/components/schemas/AttemptStatus'
+        exam_name:
+          type: string
+        item_count:
+          type: integer
+        started_at:
+          $ref: '#/components/schemas/Timestamp'
+        deadline_at:
+          $ref: '#/components/schemas/Timestamp'
+        server_now:
+          $ref: '#/components/schemas/Timestamp'
+          description: The client derives clock skew from this; the timer counts to deadline_at.
+        items:
+          type: array
+          description: All items in position order (empty once submitted). No key, rationale, bank id or stats.
+          items:
+            type: object
+            required: [position, stem, options]
+            properties:
+              position:
+                type: integer
+              stem:
+                type: string
+              options:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ItemOption'
+        responses:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResponseState'
+    SubmitResult:
+      type: object
+      required: [status, submitted_at, reason, answered, item_count]
+      properties:
+        status:
+          type: string
+          enum: [submitted]
+        submitted_at:
+          $ref: '#/components/schemas/Timestamp'
+        reason:
+          type: string
+          enum: [candidate, timeout]
+        answered:
+          type: integer
+        item_count:
+          type: integer
+    FlagCode:
+      type: string
+      enum: [too_hard, too_easy, weak, negative, dead_distractor, possible_miskey]
+    FormResults:
+      type: object
+      required: [form_id, form_name, sitting_id, length, cut_score, computed_at, kpis, histogram, items]
+      properties:
+        form_id:
+          $ref: '#/components/schemas/Id'
+        form_name:
+          type: string
+        sitting_id:
+          type:
+            - integer
+            - 'null'
+        length:
+          type: integer
+        cut_score:
+          type: integer
+        computed_at:
+          $ref: '#/components/schemas/Timestamp'
+        kpis:
+          type: object
+          required: [n, mean, sd, kr20, sem, pass_rate]
+          properties:
+            n:
+              $ref: '#/components/schemas/Stat'
+            mean:
+              $ref: '#/components/schemas/Stat'
+            sd:
+              $ref: '#/components/schemas/Stat'
+            kr20:
+              $ref: '#/components/schemas/Stat'
+            sem:
+              $ref: '#/components/schemas/Stat'
+            pass_rate:
+              $ref: '#/components/schemas/Stat'
+        histogram:
+          type: array
+          description: One entry per total score 0..length, zero counts included.
+          items:
+            type: object
+            required: [score, count]
+            properties:
+              score:
+                type: integer
+              count:
+                type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResultItem'
+    ResultItem:
+      type: object
+      required: [item_id, code, position, domain_id, status, p, r_pb, flags, option_shares]
+      properties:
+        item_id:
+          $ref: '#/components/schemas/Id'
+        code:
+          type: string
+        position:
+          type: integer
+        domain_id:
+          $ref: '#/components/schemas/Id'
+        status:
+          $ref: '#/components/schemas/ItemStatus'
+          description: Current bank status (in_review after Send to review).
+        p:
+          $ref: '#/components/schemas/NullableNumber'
+        r_pb:
+          $ref: '#/components/schemas/NullableNumber'
+        flags:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlagCode'
+        option_shares:
+          type: array
+          description: Share of all candidates choosing each option (omits count in none).
+          items:
+            type: object
+            required: [label, share]
+            properties:
+              label:
+                $ref: '#/components/schemas/OptionLabel'
+              share:
+                type: number
+    ResultItemDetail:
+      type: object
+      required: [item_id, code, position, status, stem, key, n, upper_n, lower_n, p, r_pb, flags, distractors]
+      properties:
+        item_id:
+          $ref: '#/components/schemas/Id'
+        code:
+          type: string
+        position:
+          type: integer
+        status:
+          $ref: '#/components/schemas/ItemStatus'
+        stem:
+          type: string
+          description: From the published snapshot.
+        key:
+          $ref: '#/components/schemas/OptionLabel'
+        n:
+          type: integer
+        upper_n:
+          type: integer
+          description: Size of the top 27% group by total score.
+        lower_n:
+          type: integer
+        p:
+          $ref: '#/components/schemas/Stat'
+        r_pb:
+          $ref: '#/components/schemas/Stat'
+        flags:
+          type: array
+          items:
+            type: object
+            required: [code, label, trace]
+            properties:
+              code:
+                $ref: '#/components/schemas/FlagCode'
+              label:
+                type: string
+              trace:
+                $ref: '#/components/schemas/ExplainTrace'
+        distractors:
+          type: array
+          description: All four options, key included (is_key marks it).
+          items:
+            type: object
+            required: [label, text, is_key, share, share_upper, share_lower, r_pb, flags]
+            properties:
+              label:
+                $ref: '#/components/schemas/OptionLabel'
+              text:
+                type: string
+              is_key:
+                type: boolean
+              share:
+                type: number
+              share_upper:
+                type: number
+              share_lower:
+                type: number
+              r_pb:
+                $ref: '#/components/schemas/NullableNumber'
+              flags:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FlagCode'

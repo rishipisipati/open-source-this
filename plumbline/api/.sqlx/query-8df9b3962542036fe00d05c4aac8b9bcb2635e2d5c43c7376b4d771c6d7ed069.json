@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.id, f.name, f.status, f.length, f.cut_score, f.version, f.published_at, f.updated_at,\n                  (SELECT count(*) FROM form_items fi WHERE fi.form_id = f.id) AS \"item_count!\",\n                  (SELECT count(*) FROM attempts a WHERE a.form_id = f.id AND a.submitted_at IS NOT NULL) AS \"attempt_count!\"\n           FROM forms f\n           WHERE ($1::text IS NULL OR f.status = $1) AND ($2::bigint IS NULL OR f.id = $2)\n           ORDER BY f.updated_at DESC, f.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "length",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "cut_score",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "published_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "item_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "attempt_count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "8df9b3962542036fe00d05c4aac8b9bcb2635e2d5c43c7376b4d771c6d7ed069"
+}

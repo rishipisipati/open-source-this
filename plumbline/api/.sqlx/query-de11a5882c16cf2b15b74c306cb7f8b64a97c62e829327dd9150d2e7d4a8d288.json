@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO items (domain_id, level, status, stem, option_a, option_b, option_c, option_d, answer_key, rationale, version, created_by, created_at, updated_at)\n         SELECT u.d, u.l, u.s, u.stem, u.a, u.b, u.c, u.dd, u.k, u.r, u.v, $13, u.ca, u.ua\n         FROM UNNEST($1::bigint[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[], $10::text[],\n                     $11::int[], $12::timestamptz[], $14::timestamptz[])\n              AS u(d, l, s, stem, a, b, c, dd, k, r, v, ca, ua)\n         RETURNING id, stem",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "stem",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int4Array",
+        "TimestamptzArray",
+        "Int8",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "de11a5882c16cf2b15b74c306cb7f8b64a97c62e829327dd9150d2e7d4a8d288"
+}

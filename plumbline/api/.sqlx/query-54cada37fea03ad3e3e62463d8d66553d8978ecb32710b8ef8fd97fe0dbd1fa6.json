@@ -1,0 +1,103 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH base AS (\n             SELECT i.id, i.code, i.domain_id, i.level, i.status, left(i.stem, 140) AS stem_preview,\n                    COALESCE(s.n, 0) AS exposure,\n                    (COALESCE(s.n, 0) < p.min_n_for_stats OR s.p IS NULL) AS estimated,\n                    CASE WHEN COALESCE(s.n, 0) >= p.min_n_for_stats AND s.p IS NOT NULL THEN s.p ELSE d.prior_p END AS p,\n                    CASE WHEN COALESCE(s.n, 0) >= p.min_n_for_stats AND s.r_pb IS NOT NULL THEN s.r_pb ELSE d.prior_r_pb END AS r_pb,\n                    COALESCE(s.n, 0) > p.max_exposure AS over_exposed\n             FROM items i\n             JOIN domains d ON d.id = i.domain_id\n             CROSS JOIN program p\n             LEFT JOIN item_bank_stats s ON s.item_id = i.id\n             WHERE ($1::text IS NULL OR upper(i.code) = upper($1) OR i.stem ILIKE $2)\n               AND ($3::bigint IS NULL OR i.domain_id = $3)\n               AND ($4::text IS NULL OR i.level = $4)\n               AND ($5::text IS NULL OR i.status = $5)\n               AND ($6::bigint[] IS NULL OR i.id = ANY($6))\n           )\n           SELECT b.id AS \"id!\", b.code AS \"code!\", b.domain_id AS \"domain_id!\", b.level AS \"level!\", b.status AS \"status!\",\n                  b.stem_preview AS \"stem_preview!\", b.exposure AS \"exposure!\", b.estimated AS \"estimated!\",\n                  b.p AS \"p!\", b.r_pb AS \"r_pb!\", b.over_exposed AS \"over_exposed!\",\n                  ARRAY(SELECT CASE WHEN e.item_lo = b.id THEN e.item_hi ELSE e.item_lo END\n                        FROM enemy_pairs e WHERE e.item_lo = b.id OR e.item_hi = b.id ORDER BY 1) AS \"enemy_ids!\",\n                  count(*) OVER () AS \"total!\"\n           FROM base b\n           WHERE NOT ($7::bool AND b.over_exposed)\n           ORDER BY\n             CASE WHEN $8::text = 'p' THEN b.p END ASC,\n             CASE WHEN $8::text = '-p' THEN b.p END DESC,\n             CASE WHEN $8::text = 'r_pb' THEN b.r_pb END ASC,\n             CASE WHEN $8::text = '-r_pb' THEN b.r_pb END DESC,\n             CASE WHEN $8::text = 'exposure' THEN b.exposure END ASC,\n             CASE WHEN $8::text = '-exposure' THEN b.exposure END DESC,\n             CASE WHEN $8::text = '-code' THEN b.code END DESC,\n             b.code ASC\n           LIMIT $9 OFFSET $10",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "code!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "domain_id!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "level!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "stem_preview!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "exposure!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "estimated!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "p!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 9,
+        "name": "r_pb!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 10,
+        "name": "over_exposed!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 11,
+        "name": "enemy_ids!",
+        "type_info": "Int8Array"
+      },
+      {
+        "ordinal": 12,
+        "name": "total!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8",
+        "Text",
+        "Text",
+        "Int8Array",
+        "Bool",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "54cada37fea03ad3e3e62463d8d66553d8978ecb32710b8ef8fd97fe0dbd1fa6"
+}

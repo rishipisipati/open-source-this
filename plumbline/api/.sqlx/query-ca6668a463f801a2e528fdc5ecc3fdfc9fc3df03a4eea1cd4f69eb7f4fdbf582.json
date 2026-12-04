@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id, r.position AS \"position?\", r.choice\n           FROM attempts a\n           JOIN candidates c ON c.id = a.candidate_id\n           LEFT JOIN responses r ON r.attempt_id = a.id\n           WHERE a.form_id = $1 AND a.submitted_at IS NOT NULL AND a.submitted_at <= $3\n             AND ($2::bigint = 0 OR c.sitting_id = $2)\n           ORDER BY a.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "position?",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "choice",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "ca6668a463f801a2e528fdc5ecc3fdfc9fc3df03a4eea1cd4f69eb7f4fdbf582"
+}

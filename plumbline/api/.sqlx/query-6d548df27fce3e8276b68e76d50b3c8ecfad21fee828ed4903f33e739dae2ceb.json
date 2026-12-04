@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT position, choice, flagged, saved_at FROM responses WHERE attempt_id = $1 ORDER BY position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "position",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 1,
+        "name": "choice",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "flagged",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "saved_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "6d548df27fce3e8276b68e76d50b3c8ecfad21fee828ed4903f33e739dae2ceb"
+}

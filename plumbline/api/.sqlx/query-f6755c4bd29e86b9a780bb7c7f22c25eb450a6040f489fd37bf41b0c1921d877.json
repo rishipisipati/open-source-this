@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.id, i.code AS \"code!\", i.domain_id, i.status,\n                  COALESCE(s.n, 0) AS \"n!\",\n                  (COALESCE(s.n, 0) < p.min_n_for_stats OR s.p IS NULL) AS \"estimated!\",\n                  CASE WHEN COALESCE(s.n, 0) >= p.min_n_for_stats AND s.p IS NOT NULL THEN s.p ELSE d.prior_p END AS \"p!\",\n                  CASE WHEN COALESCE(s.n, 0) >= p.min_n_for_stats AND s.r_pb IS NOT NULL THEN s.r_pb ELSE d.prior_r_pb END AS \"r_pb!\"\n           FROM items i\n           JOIN domains d ON d.id = i.domain_id\n           CROSS JOIN program p\n           LEFT JOIN item_bank_stats s ON s.item_id = i.id\n           WHERE $1::bigint[] IS NULL OR i.id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "code!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "domain_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "n!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "estimated!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "p!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "r_pb!",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "f6755c4bd29e86b9a780bb7c7f22c25eb450a6040f489fd37bf41b0c1921d877"
+}

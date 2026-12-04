@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM enemy_pairs WHERE item_lo = $1 OR item_hi = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "40d01b867bd544a97b6778b8e9bc37191d9de6b4f5c565b72ed1e483658e2223"
+}

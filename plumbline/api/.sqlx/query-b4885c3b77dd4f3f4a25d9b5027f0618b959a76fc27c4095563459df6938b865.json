@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO candidates (sitting_id, name, email, access_code, time_multiplier_pct)\n         SELECT $1, u.n, u.e, u.c, u.p FROM UNNEST($2::text[], $3::text[], $4::text[], $5::smallint[]) AS u(n, e, c, p)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int2Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b4885c3b77dd4f3f4a25d9b5027f0618b959a76fc27c4095563459df6938b865"
+}

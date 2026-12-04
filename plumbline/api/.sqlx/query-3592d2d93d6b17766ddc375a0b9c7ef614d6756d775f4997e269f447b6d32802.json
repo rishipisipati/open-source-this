@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.form_id, f.name AS form_name, s.n, s.p, s.r_pb\n         FROM item_form_stats s JOIN forms f ON f.id = s.form_id\n         WHERE s.item_id = $1 ORDER BY f.published_at NULLS LAST, f.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "form_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "form_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "n",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "p",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 4,
+        "name": "r_pb",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "3592d2d93d6b17766ddc375a0b9c7ef614d6756d775f4997e269f447b6d32802"
+}

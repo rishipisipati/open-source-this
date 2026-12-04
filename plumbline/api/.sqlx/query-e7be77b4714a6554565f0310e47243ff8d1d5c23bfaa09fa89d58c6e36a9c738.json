@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT fi.position, fi.snapshot->>'key' AS key, r.choice, f.cut_score, f.id AS form_id\n           FROM attempts a\n           JOIN forms f ON f.id = a.form_id\n           JOIN form_items fi ON fi.form_id = a.form_id\n           LEFT JOIN responses r ON r.attempt_id = a.id AND r.position = fi.position\n           WHERE a.id = $1 AND a.submitted_at IS NULL\n           ORDER BY fi.position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "position",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "key",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "choice",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "cut_score",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "form_id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "e7be77b4714a6554565f0310e47243ff8d1d5c23bfaa09fa89d58c6e36a9c738"
+}

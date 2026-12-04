@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.name AS domain_name, d.prior_p, d.prior_r_pb FROM items i JOIN domains d ON d.id = i.domain_id WHERE i.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "domain_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "prior_p",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 2,
+        "name": "prior_r_pb",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "5c71219b2b116d1b74fc805a6626d1702858ca1fbe6a751c1388ba150ddcdfe5"
+}

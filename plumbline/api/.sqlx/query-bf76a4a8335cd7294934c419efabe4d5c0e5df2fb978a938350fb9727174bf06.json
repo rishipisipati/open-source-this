@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO responses (attempt_id, position, choice, flagged, saved_at)\n         SELECT u.a, u.p, u.c, false, u.s FROM UNNEST($1::bigint[], $2::smallint[], $3::text[], $4::timestamptz[]) AS u(a, p, c, s)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int2Array",
+        "TextArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bf76a4a8335cd7294934c419efabe4d5c0e5df2fb978a938350fb9727174bf06"
+}

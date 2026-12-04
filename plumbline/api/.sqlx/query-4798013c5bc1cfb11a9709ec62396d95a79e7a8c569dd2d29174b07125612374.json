@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.name, c.email, c.access_code, c.time_multiplier_pct, a.started_at AS \"started_at?\", a.submitted_at\n           FROM candidates c LEFT JOIN attempts a ON a.candidate_id = c.id\n           WHERE c.sitting_id = $1 AND NOT c.simulated ORDER BY c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "access_code",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "time_multiplier_pct",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 5,
+        "name": "started_at?",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "submitted_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "4798013c5bc1cfb11a9709ec62396d95a79e7a8c569dd2d29174b07125612374"
+}

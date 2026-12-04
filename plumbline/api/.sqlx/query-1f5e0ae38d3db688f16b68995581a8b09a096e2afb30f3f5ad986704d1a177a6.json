@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id, s.name, s.form_id, f.name AS form_name, s.opens_at, s.closes_at, s.capacity, s.duration_minutes,\n                  (SELECT count(*) FROM candidates c WHERE c.sitting_id = s.id AND NOT c.simulated) AS \"seats_used!\",\n                  (SELECT count(*) FROM attempts a JOIN candidates c ON c.id = a.candidate_id\n                    WHERE c.sitting_id = s.id AND a.submitted_at IS NOT NULL) AS \"submitted_count!\",\n                  (SELECT count(*) FROM candidates c WHERE c.sitting_id = s.id AND c.simulated) AS \"simulated_count!\"\n           FROM sittings s JOIN forms f ON f.id = s.form_id\n           WHERE ($1::bigint IS NULL OR s.id = $1)\n             AND ($2::text IS NULL OR ($2 = 'upcoming' AND s.closes_at >= now()) OR ($2 = 'past' AND s.closes_at < now()))\n           ORDER BY CASE WHEN $2 = 'past' THEN NULL ELSE s.opens_at END ASC,\n                    CASE WHEN $2 = 'past' THEN s.opens_at END DESC, s.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "form_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "form_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "opens_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "closes_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "capacity",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "duration_minutes",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "seats_used!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "submitted_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "simulated_count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "1f5e0ae38d3db688f16b68995581a8b09a096e2afb30f3f5ad986704d1a177a6"
+}

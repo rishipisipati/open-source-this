@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Plumbline: self-hosted certification exam development, delivery and item analysis." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Plumbline</title>
+    <script>
+      // Apply the stored theme before first paint (no class = follow the OS).
+      try {
+        var t = localStorage.getItem('pl-theme');
+        if (t === 'light' || t === 'dark') document.documentElement.classList.add(t);
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

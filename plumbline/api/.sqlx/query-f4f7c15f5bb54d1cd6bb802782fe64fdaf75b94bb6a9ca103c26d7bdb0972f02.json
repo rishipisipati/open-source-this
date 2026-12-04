@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO enemy_pairs (item_lo, item_hi) SELECT * FROM UNNEST($1::bigint[], $2::bigint[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f4f7c15f5bb54d1cd6bb802782fe64fdaf75b94bb6a9ca103c26d7bdb0972f02"
+}

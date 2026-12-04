@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO enemy_pairs (item_lo, item_hi)\n         SELECT least($1, e), greatest($1, e) FROM UNNEST($2::bigint[]) AS e ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f714e6430661e2e25283ba94d0af1838d9e0b4691ce3319f788fd335dc2a0164"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE forms SET name = COALESCE($2, name), cut_score = COALESCE($3, cut_score), version = version + 1, updated_at = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fe3bb618be6b148740f53bebb86e229cd6bc99e7c796dd46f34c1f52305088db"
+}

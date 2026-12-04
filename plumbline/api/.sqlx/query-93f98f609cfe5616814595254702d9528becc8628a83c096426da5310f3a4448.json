@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE form_items fi SET snapshot = jsonb_build_object(\n               'stem', i.stem,\n               'options', jsonb_build_array(\n                   jsonb_build_object('label', 'A', 'text', i.option_a),\n                   jsonb_build_object('label', 'B', 'text', i.option_b),\n                   jsonb_build_object('label', 'C', 'text', i.option_c),\n                   jsonb_build_object('label', 'D', 'text', i.option_d)),\n               'key', i.answer_key, 'domain_id', i.domain_id, 'level', i.level)\n           FROM items i WHERE fi.item_id = i.id AND fi.form_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "93f98f609cfe5616814595254702d9528becc8628a83c096426da5310f3a4448"
+}

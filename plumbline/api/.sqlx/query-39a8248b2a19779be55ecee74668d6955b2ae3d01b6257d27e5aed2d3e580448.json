@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT candidate_id AS \"candidate_id!\" FROM sessions WHERE token_hash = $1 AND kind = 'attempt' AND expires_at > now()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "candidate_id!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "39a8248b2a19779be55ecee74668d6955b2ae3d01b6257d27e5aed2d3e580448"
+}

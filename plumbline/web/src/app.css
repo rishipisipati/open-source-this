@@ -1,0 +1,28 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* App-level helpers built only from tokens. */
+@utility sr-only-focusable {
+  &:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@utility tabular { font-variant-numeric: tabular-nums slashed-zero; }
+@utility line-clamp-2-safe { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+html, body { height: 100%; }
+body { background: var(--bg); }
+#app { min-height: 100%; }
+kbd { font-family: var(--font-mono); }
+
+@keyframes pl-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.pl-pulse { animation: pl-pulse 1s var(--ease-in-out) infinite; }
+@keyframes pl-shimmer { from { background-position: -200px 0; } to { background-position: 200px 0; } }
+.pl-skeleton {
+  background: linear-gradient(90deg, var(--surface-2) 0, var(--surface-3) 50%, var(--surface-2) 100%);
+  background-size: 400px 100%;
+  animation: pl-shimmer 1.2s linear infinite;
+  border-radius: var(--radius-xs);
+}
+@keyframes pl-spin { to { transform: rotate(360deg); } }
+.pl-spin { animation: pl-spin 0.8s linear infinite; }

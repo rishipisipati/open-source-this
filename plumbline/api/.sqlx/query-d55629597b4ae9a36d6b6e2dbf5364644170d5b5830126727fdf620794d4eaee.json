@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT name, form_id, opens_at, closes_at, capacity, duration_minutes,\n                  (SELECT count(*) FROM candidates c WHERE c.sitting_id = s.id AND NOT c.simulated) AS \"registered!\",\n                  EXISTS(SELECT 1 FROM attempts a JOIN candidates c ON c.id = a.candidate_id WHERE c.sitting_id = s.id) AS \"started!\"\n           FROM sittings s WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "form_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "opens_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "closes_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "capacity",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "duration_minutes",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "registered!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "started!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "d55629597b4ae9a36d6b6e2dbf5364644170d5b5830126727fdf620794d4eaee"
+}

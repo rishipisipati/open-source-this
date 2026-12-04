@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO sessions (token_hash, kind, candidate_id, expires_at) VALUES ($1, 'attempt', $2, $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "13ab7d425451ea5502d2a6536d6c216a9258ff54d384e081365910349425af0e"
+}

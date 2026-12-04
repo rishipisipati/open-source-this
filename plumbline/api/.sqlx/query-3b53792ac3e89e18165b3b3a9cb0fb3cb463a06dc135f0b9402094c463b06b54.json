@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE items SET\n            domain_id = COALESCE($2, domain_id), level = COALESCE($3, level), stem = COALESCE($4, stem),\n            option_a = COALESCE($5, option_a), option_b = COALESCE($6, option_b), option_c = COALESCE($7, option_c),\n            option_d = COALESCE($8, option_d), answer_key = COALESCE($9, answer_key), rationale = COALESCE($10, rationale),\n            version = version + 1, updated_at = now()\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3b53792ac3e89e18165b3b3a9cb0fb3cb463a06dc135f0b9402094c463b06b54"
+}

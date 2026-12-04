@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO form_items (form_id, position, item_id)\n             SELECT $1, u.ord::int, u.item_id FROM UNNEST($2::bigint[]) WITH ORDINALITY AS u(item_id, ord)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9f4dd0d47c760727017dd27f395d69c7b56b14b450e3e3e421b39859ad89e92a"
+}

@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO form_analysis_cache (form_id, sitting_id, attempts_n, last_submitted_at, payload, computed_at)\n         VALUES ($1, $2, $3, $4, $5, $6)\n         ON CONFLICT (form_id, sitting_id) DO UPDATE\n         SET attempts_n = EXCLUDED.attempts_n, last_submitted_at = EXCLUDED.last_submitted_at,\n             payload = EXCLUDED.payload, computed_at = EXCLUDED.computed_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int4",
+        "Timestamptz",
+        "Jsonb",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c69a1abc004c41431430889a998f9f2220964f3c5d52413aaeeda7ba94133cf1"
+}

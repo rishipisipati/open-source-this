@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO attempts (candidate_id, form_id, started_at, deadline_at) VALUES ($1, $2, $3, $4) ON CONFLICT (candidate_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4ef8cabd7581b2453e7ec4ea24044629231da0b33e852a27ff6039306d6b2feb"
+}
