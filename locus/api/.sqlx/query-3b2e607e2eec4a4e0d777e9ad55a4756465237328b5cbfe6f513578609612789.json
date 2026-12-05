@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT share_slug AS \"slug!\", title, state AS \"state: Json<GraphState>\",\n                  share_profile AS \"profile: Json<AssessmentProfile>\", updated_at\n           FROM graphs WHERE share_slug = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "state: Json<GraphState>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 3,
+        "name": "profile: Json<AssessmentProfile>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 4,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3b2e607e2eec4a4e0d777e9ad55a4756465237328b5cbfe6f513578609612789"
+}

@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, title, revision, share_slug, share_profile AS \"share_profile: Json<AssessmentProfile>\", sample, state AS \"state: Json<GraphState>\", created_at, updated_at\n           FROM graphs WHERE id = $1 AND owner_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "revision",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "share_slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "share_profile: Json<AssessmentProfile>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 5,
+        "name": "sample",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "state: Json<GraphState>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b73da8a5d159a31dcad00732bf63aac921ad5b47e140f18fb4156fe51b646697"
+}

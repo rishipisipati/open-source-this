@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE graphs SET thumbnail_svg = $3, thumbnail_revision = $2 WHERE id = $1 AND revision = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "96e6f47665b1ebbf99a464a952759d85bb499fcc53adb550ea0d82ca31c13e8b"
+}

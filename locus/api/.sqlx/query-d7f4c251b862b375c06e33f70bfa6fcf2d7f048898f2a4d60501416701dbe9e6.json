@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM graph_versions WHERE graph_id = $1 AND seq IN (\n             SELECT seq FROM graph_versions WHERE graph_id = $1 AND kind = 'auto' ORDER BY seq\n             LIMIT GREATEST((SELECT COUNT(*) FROM graph_versions WHERE graph_id = $1) - $2, 0))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d7f4c251b862b375c06e33f70bfa6fcf2d7f048898f2a4d60501416701dbe9e6"
+}

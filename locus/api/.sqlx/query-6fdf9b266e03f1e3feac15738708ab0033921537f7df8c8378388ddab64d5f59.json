@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE graph_versions v\n           SET label = $4, kind = CASE WHEN $4::text IS NOT NULL THEN 'manual' ELSE v.kind END\n           FROM graphs g\n           WHERE g.id = v.graph_id AND v.graph_id = $1 AND g.owner_id = $2 AND v.seq = $3\n           RETURNING v.seq, v.label, v.kind, v.created_at, jsonb_array_length(v.state -> 'expressions')::int8 AS \"expression_count!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seq",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "label",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "expression_count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "6fdf9b266e03f1e3feac15738708ab0033921537f7df8c8378388ddab64d5f59"
+}

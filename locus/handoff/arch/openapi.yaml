@@ -1,0 +1,1804 @@
+# Locus API contract (source of truth). Auth paths, security scheme, Problem schema and the shared
+# responses come from the starter template and are unchanged. Domain additions by ARCH; see ADR.md.
+openapi: 3.1.0
+info:
+  title: Locus API
+  version: 0.2.0
+  description: |
+    Conventions:
+    - JSON everywhere. Timestamps are RFC3339 UTC. Numbers are f64; the API never emits NaN or
+      Infinity (non-finite values break polylines or become null where a field allows null).
+    - Errors are `application/problem+json` (RFC 9457) with an optional `errors` map
+      (field -> messages) on 422.
+    - Every non-GET request must carry an `Origin` header matching the app origin (CSRF), except
+      `POST /api/evaluate`, which reads no session state and changes nothing.
+    - Geometry encoding: a polyline or polygon ring is ONE flat array `[x0, y0, x1, y1, ...]` in
+      world coordinates, rounded to 1/16 px of the request viewport. A non-finite or
+      discontinuous sample ends the current polyline and starts a new one.
+    - Text offsets (`error.start`, `error.end`, `fix.start`, `fix.end`) are UTF-16 code units,
+      half-open `[start, end)`, so a browser can slice the input string directly.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8080
+    description: Local docker compose
+security:
+  - session: []
+tags:
+  - name: auth
+    description: Sign-in and session.
+  - name: graphs
+    description: The signed-in user's graph library and autosave.
+  - name: versions
+    description: Version history (named snapshots, auto checkpoints, restore).
+  - name: sharing
+    description: Read-only public links and embeds.
+  - name: engine
+    description: The open evaluation engine. Stateless, deterministic, bounded.
+  - name: examples
+    description: Built-in example graphs for "Start from an example".
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password; sets the session cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: admin@example.com
+              password: correct-horse-battery
+      responses:
+        '200':
+          description: Signed in. Sets the HttpOnly session cookie (SameSite=Lax, Secure outside localhost).
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Delete the server-side session and clear the cookie.
+      responses:
+        '204':
+          description: Signed out.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current user (used on app load to decide sign-in vs app).
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/graphs:
+    get:
+      tags: [graphs]
+      operationId: listGraphs
+      summary: The caller's graphs, most recently updated first (Library).
+      parameters:
+        - name: q
+          in: query
+          description: Case-insensitive substring match on the title.
+          schema:
+            type: string
+            maxLength: 100
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 60
+        - name: cursor
+          in: query
+          description: Opaque keyset cursor from a previous `next_cursor`.
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: One page of graph summaries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphList'
+              example:
+                items:
+                  - id: 12
+                    title: Sine transformations
+                    revision: 7
+                    share_slug: k3Vq9TzR1mXa0bLc
+                    sample: false
+                    expression_count: 5
+                    updated_at: '2026-12-01T09:30:00Z'
+                    thumbnail_url: /api/graphs/12/thumbnail.svg?v=7
+                next_cursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [graphs]
+      operationId: createGraph
+      summary: Create a graph (blank, from an example, "Make a copy" of a shared graph, or "Save as copy").
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GraphCreate'
+            example:
+              title: Untitled graph
+      responses:
+        '201':
+          description: Created. `state` defaults to an empty graph with the standard viewport.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Graph'
+              example:
+                id: 13
+                title: Untitled graph
+                revision: 1
+                share_slug: null
+                share_profile:
+                  mode: view
+                  disabled: []
+                sample: false
+                state:
+                  schema_version: 1
+                  expressions: []
+                  viewport:
+                    xmin: -10
+                    xmax: 10
+                    ymin: -6.25
+                    ymax: 6.25
+                  settings:
+                    grid: true
+                    axis_labels: true
+                    degrees: false
+                created_at: '2026-12-04T10:00:00Z'
+                updated_at: '2026-12-04T10:00:00Z'
+                thumbnail_url: /api/graphs/13/thumbnail.svg?v=1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/graphs/{id}:
+    parameters:
+      - $ref: '#/components/parameters/GraphId'
+    get:
+      tags: [graphs]
+      operationId: getGraph
+      summary: One graph with its full state (Workspace load, History "current", conflict Reload).
+      responses:
+        '200':
+          description: The graph.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Graph'
+              example:
+                id: 12
+                title: Sine transformations
+                revision: 7
+                share_slug: k3Vq9TzR1mXa0bLc
+                share_profile:
+                  mode: view
+                  disabled: []
+                sample: false
+                state:
+                  schema_version: 1
+                  expressions:
+                    - id: e1
+                      text: a = 2
+                      slider:
+                        min: -5
+                        max: 5
+                        step: 0.1
+                    - id: e2
+                      text: y = a sin(x)
+                      color: 1
+                  viewport:
+                    xmin: -10
+                    xmax: 10
+                    ymin: -6.25
+                    ymax: 6.25
+                  settings:
+                    grid: true
+                    axis_labels: true
+                    degrees: false
+                created_at: '2026-11-20T14:02:00Z'
+                updated_at: '2026-12-01T09:30:00Z'
+                thumbnail_url: /api/graphs/12/thumbnail.svg?v=7
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [graphs]
+      operationId: updateGraph
+      summary: Autosave and rename. Optimistic concurrency on `base_revision`; may write an auto checkpoint.
+      description: |
+        At least one of `title`, `state` must be present. Succeeds only if `base_revision` equals
+        the stored revision; the revision then increases by 1. If `state` changes and the newest
+        version is older than 10 minutes (or none exists), the PRE-save state is stored first as an
+        auto checkpoint (skipped when identical to the newest version) and returned in `checkpoint`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GraphUpdate'
+            example:
+              base_revision: 7
+              state:
+                schema_version: 1
+                expressions:
+                  - id: e1
+                    text: a = 2.5
+                    slider:
+                      min: -5
+                      max: 5
+                      step: 0.1
+                  - id: e2
+                    text: y = a sin(x)
+                    color: 1
+                viewport:
+                  xmin: -10
+                  xmax: 10
+                  ymin: -6.25
+                  ymax: 6.25
+                settings:
+                  grid: true
+                  axis_labels: true
+                  degrees: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphSaved'
+              example:
+                revision: 8
+                title: Sine transformations
+                updated_at: '2026-12-04T10:15:02Z'
+                checkpoint: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StaleRevision'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [graphs]
+      operationId: deleteGraph
+      summary: Delete a graph and its history (the Library's 8 s Undo is client-side; see ADR).
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/graphs/{id}/duplicate:
+    parameters:
+      - $ref: '#/components/parameters/GraphId'
+    post:
+      tags: [graphs]
+      operationId: duplicateGraph
+      summary: Copy a graph ("Copy of {title}", current state only, no history, not shared).
+      responses:
+        '201':
+          description: The new graph.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Graph'
+              example:
+                id: 14
+                title: Copy of Sine transformations
+                revision: 1
+                share_slug: null
+                share_profile:
+                  mode: view
+                  disabled: []
+                sample: false
+                state:
+                  schema_version: 1
+                  expressions:
+                    - id: e2
+                      text: y = sin(x)
+                      color: 1
+                  viewport:
+                    xmin: -10
+                    xmax: 10
+                    ymin: -6.25
+                    ymax: 6.25
+                  settings:
+                    grid: true
+                    axis_labels: true
+                    degrees: false
+                created_at: '2026-12-04T10:20:00Z'
+                updated_at: '2026-12-04T10:20:00Z'
+                thumbnail_url: /api/graphs/14/thumbnail.svg?v=1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/graphs/{id}/thumbnail.svg:
+    parameters:
+      - $ref: '#/components/parameters/GraphId'
+    get:
+      tags: [graphs]
+      operationId: getGraphThumbnail
+      summary: Engine-rendered 320x200 SVG of the saved state (Library card; use in an img tag).
+      parameters:
+        - $ref: '#/components/parameters/Theme'
+        - name: v
+          in: query
+          description: Cache buster (the graph revision). Ignored by the server.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: SVG document. `Cache-Control private, max-age=86400`.
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+              example: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><rect width="320" height="200" fill="#fbfaff"/><path d="M0 100L80 40L160 100L240 160L320 100" fill="none" stroke="#2f6fd6" stroke-width="2"/></svg>
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/graphs/{id}/share:
+    parameters:
+      - $ref: '#/components/parameters/GraphId'
+    put:
+      tags: [sharing]
+      operationId: setGraphSharing
+      summary: Turn the public read-only link on or off (Share modal). Does not change the revision.
+      description: |
+        Idempotent. Turning on keeps an existing slug or mints a new random 16-character slug.
+        Turning off clears the slug, so old links and embeds stop working; turning on again
+        mints a fresh slug.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareUpdate'
+            example:
+              public: true
+              profile:
+                mode: explore
+                disabled:
+                  - regressions
+                  - points_of_interest
+      responses:
+        '200':
+          description: The sharing state after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareState'
+              example:
+                share_slug: k3Vq9TzR1mXa0bLc
+                profile:
+                  mode: explore
+                  disabled:
+                    - regressions
+                    - points_of_interest
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/graphs/{id}/versions:
+    parameters:
+      - $ref: '#/components/parameters/GraphId'
+    get:
+      tags: [versions]
+      operationId: listVersions
+      summary: All versions of a graph, newest first, without state (History list; at most 200).
+      responses:
+        '200':
+          description: Version summaries.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 200
+                items:
+                  $ref: '#/components/schemas/VersionSummary'
+              example:
+                - seq: 4
+                  label: Before restoring version 2
+                  kind: auto
+                  created_at: '2026-12-03T16:40:00Z'
+                  expression_count: 5
+                - seq: 3
+                  label: Added phase shift
+                  kind: manual
+                  created_at: '2026-12-02T11:05:00Z'
+                  expression_count: 4
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [versions]
+      operationId: createSnapshot
+      summary: Named snapshot of the stored state (Ctrl+S). Client flushes its pending save first.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SnapshotCreate'
+            example:
+              base_revision: 8
+              label: Added phase shift
+      responses:
+        '201':
+          description: The new version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionSummary'
+              example:
+                seq: 5
+                label: Added phase shift
+                kind: manual
+                created_at: '2026-12-04T10:16:00Z'
+                expression_count: 5
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StaleRevision'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/graphs/{id}/versions/{seq}:
+    parameters:
+      - $ref: '#/components/parameters/GraphId'
+      - $ref: '#/components/parameters/Seq'
+    get:
+      tags: [versions]
+      operationId: getVersion
+      summary: One version with its state (History overlay preview and diff).
+      responses:
+        '200':
+          description: The version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Version'
+              example:
+                seq: 3
+                label: Added phase shift
+                kind: manual
+                created_at: '2026-12-02T11:05:00Z'
+                expression_count: 1
+                state:
+                  schema_version: 1
+                  expressions:
+                    - id: e2
+                      text: y = sin(x - 1)
+                      color: 1
+                  viewport:
+                    xmin: -10
+                    xmax: 10
+                    ymin: -6.25
+                    ymax: 6.25
+                  settings:
+                    grid: true
+                    axis_labels: true
+                    degrees: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [versions]
+      operationId: renameVersion
+      summary: Rename a version (F2). Naming an auto checkpoint makes it manual, so it is never pruned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionRename'
+            example:
+              label: Phase shift, final
+      responses:
+        '200':
+          description: The renamed version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionSummary'
+              example:
+                seq: 3
+                label: Phase shift, final
+                kind: manual
+                created_at: '2026-12-02T11:05:00Z'
+                expression_count: 4
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/graphs/{id}/versions/{seq}/restore:
+    parameters:
+      - $ref: '#/components/parameters/GraphId'
+      - $ref: '#/components/parameters/Seq'
+    post:
+      tags: [versions]
+      operationId: restoreVersion
+      summary: Restore a version. The current state is first saved as a version; history is never rewritten.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestoreRequest'
+            example:
+              base_revision: 8
+      responses:
+        '200':
+          description: The graph after restore (revision + 1) and the backup version (null when the current state already equals the newest version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RestoreResult'
+              example:
+                graph:
+                  id: 12
+                  title: Sine transformations
+                  revision: 9
+                  share_slug: k3Vq9TzR1mXa0bLc
+                  share_profile:
+                    mode: view
+                    disabled: []
+                  sample: false
+                  state:
+                    schema_version: 1
+                    expressions:
+                      - id: e2
+                        text: y = sin(x - 1)
+                        color: 1
+                    viewport:
+                      xmin: -10
+                      xmax: 10
+                      ymin: -6.25
+                      ymax: 6.25
+                    settings:
+                      grid: true
+                      axis_labels: true
+                      degrees: false
+                  created_at: '2026-11-20T14:02:00Z'
+                  updated_at: '2026-12-04T10:30:00Z'
+                  thumbnail_url: /api/graphs/12/thumbnail.svg?v=9
+                backup:
+                  seq: 6
+                  label: Before restoring version 3
+                  kind: auto
+                  created_at: '2026-12-04T10:30:00Z'
+                  expression_count: 5
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/StaleRevision'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/public/graphs/{slug}:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ShareSlug'
+    get:
+      tags: [sharing]
+      operationId: getPublicGraph
+      summary: A shared graph, read-only, no session (Shared view, Embed).
+      security: []
+      responses:
+        '200':
+          description: The public graph. No owner details are exposed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicGraph'
+              example:
+                slug: k3Vq9TzR1mXa0bLc
+                title: Sine transformations
+                updated_at: '2026-12-01T09:30:00Z'
+                profile:
+                  mode: view
+                  disabled: []
+                state:
+                  schema_version: 1
+                  expressions:
+                    - id: e1
+                      text: a = 2
+                      slider:
+                        min: -5
+                        max: 5
+                        step: 0.1
+                    - id: e2
+                      text: y = a sin(x)
+                      color: 1
+                  viewport:
+                    xmin: -10
+                    xmax: 10
+                    ymin: -6.25
+                    ymax: 6.25
+                  settings:
+                    grid: true
+                    axis_labels: true
+                    degrees: false
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/public/graphs/{slug}/evaluate:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ShareSlug'
+    post:
+      tags: [sharing]
+      operationId: evaluatePublic
+      summary: Evaluate for a shared link / embed, enforcing the link's assessment profile.
+      description: |
+        Same request, response, limits, rate limit and engine slots as `POST /api/evaluate` (no session,
+        no Origin check). The graph's `profile.disabled` features are enforced server-side: a row that
+        uses a disabled feature returns `error.code = disabled_feature` (span = whole row) and no geometry;
+        with `points_of_interest` disabled every row returns `pois: []`. 404 when the slug is not shared.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluateRequest'
+            example:
+              expressions:
+                - id: e1
+                  text: y = x^2 - 2
+                  color: 1
+                - id: v1
+                  text: y1 ~ m x1 + b
+              viewport:
+                xmin: -5
+                xmax: 5
+                ymin: -4
+                ymax: 6
+              width_px: 800
+              height_px: 640
+      responses:
+        '200':
+          description: Per-expression results with the link's profile applied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluateResponse'
+              example:
+                results:
+                  - id: e1
+                    kind: explicit
+                    latex: y=x^{2}-2
+                    polylines:
+                      - [-5, 23, 0, -2, 5, 23]
+                    points: []
+                    fills: []
+                    pois: []
+                  - id: v1
+                    kind: error
+                    latex: ''
+                    error:
+                      code: disabled_feature
+                      start: 0
+                      end: 14
+                      message: Regressions are turned off for this link.
+                    polylines: []
+                    points: []
+                    fills: []
+                    pois: []
+                description: Parabola y = x^2 - 2 opening up.
+                elapsed_ms: 2
+                truncated: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/EngineBusy'
+
+  /api/evaluate:
+    post:
+      tags: [engine]
+      operationId: evaluate
+      summary: Evaluate expressions for a viewport and return drawable geometry, POIs, regressions and a description.
+      description: |
+        No session needed (cookies are only used to pick the rate-limit key) and no Origin check.
+        Rate limited per client IP, or per user when a valid session cookie is sent (429 with
+        Retry-After). Bounded: at most 100 expressions, 2000 samples per curve, 300 ms deadline.
+        A deadline hit returns what is done with `truncated: true`. Parse and math errors are
+        per-expression (`results[i].error`) inside a 200; 422 is only for an invalid request shape.
+        `results` has one entry per request expression, in request order.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluateRequest'
+            example:
+              expressions:
+                - id: e1
+                  text: a = 2
+                  slider:
+                    min: -5
+                    max: 5
+                    step: 0.1
+                - id: e2
+                  text: y = x^2 - a
+                  color: 1
+                - id: e3
+                  text: y = sin(x
+                  color: 2
+              viewport:
+                xmin: -3
+                xmax: 3
+                ymin: -3
+                ymax: 7
+              width_px: 600
+              height_px: 1000
+              degrees: false
+      responses:
+        '200':
+          description: Per-expression results plus a description. Geometry is in world coordinates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluateResponse'
+              example:
+                results:
+                  - id: e1
+                    kind: variable
+                    latex: a=2
+                    value: 2
+                    slider:
+                      name: a
+                      value: 2
+                      min: -5
+                      max: 5
+                      step: 0.1
+                    polylines: []
+                    points: []
+                    fills: []
+                    pois: []
+                  - id: e2
+                    kind: explicit
+                    latex: y=x^{2}-a
+                    polylines:
+                      - [-3, 7, -2, 2, -1, -1, 0, -2, 1, -1, 2, 2, 3, 7]
+                    points: []
+                    fills: []
+                    pois:
+                      - kind: root
+                        x: 1.4142136
+                        y: 0
+                        explain:
+                          method: brent
+                          bracket: [1, 2]
+                          iterations: 7
+                          residual: 2.2e-16
+                          note: Sign change of f(x) = x^2 - a between x = 1 and x = 2.
+                      - kind: extremum_min
+                        x: 0
+                        y: -2
+                        explain:
+                          method: brent_minimize
+                          bracket: [-0.5, 0.5]
+                          iterations: 5
+                          residual: 1.5e-9
+                          note: Local minimum; residual is the final bracket width.
+                  - id: e3
+                    kind: error
+                    latex: ''
+                    error:
+                      code: syntax
+                      start: 7
+                      end: 8
+                      message: This bracket is never closed.
+                      hint: Add ")" at the end, or press Tab to apply the fix.
+                      fix:
+                        start: 9
+                        end: 9
+                        replacement: )
+                    polylines: []
+                    points: []
+                    fills: []
+                    pois: []
+                description: 'Parabola y = x^2 - 2 opening up; vertex (0, -2); roots at x ≈ -1.41 and 1.41. Row 3 has an error.'
+                elapsed_ms: 4
+                truncated: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/EngineBusy'
+
+  /api/examples:
+    get:
+      tags: [examples]
+      operationId: listExamples
+      summary: Built-in example graphs (static, compiled into the API). No session needed.
+      security: []
+      responses:
+        '200':
+          description: Examples in display order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Example'
+              example:
+                - key: cooling-tea
+                  title: Cooling cup of tea (sample readings)
+                  description: Exponential decay fit to a clearly labelled sample dataset.
+                  sample: true
+                  thumbnail_url: /api/examples/cooling-tea/thumbnail.svg
+                  state:
+                    schema_version: 1
+                    expressions:
+                      - id: t1
+                        text: ''
+                        table:
+                          columns:
+                            - name: x1
+                              values: [0, 5, 10, 15]
+                            - name: y1
+                              values: [90, 71.2, 57.5, 47.9]
+                      - id: t2
+                        text: y1 ~ a e^(-k x1) + 21
+                        color: 1
+                    viewport:
+                      xmin: -2
+                      xmax: 30
+                      ymin: 0
+                      ymax: 100
+                    settings:
+                      grid: true
+                      axis_labels: true
+                      degrees: false
+
+  /api/examples/{key}/thumbnail.svg:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-z0-9-]{1,40}$'
+    get:
+      tags: [examples]
+      operationId: getExampleThumbnail
+      summary: Engine-rendered 320x200 SVG of an example. No session needed.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Theme'
+      responses:
+        '200':
+          description: SVG document. `Cache-Control public, max-age=86400`.
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+              example: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><rect width="320" height="200" fill="#fbfaff"/><path d="M0 20L100 90L200 130L320 150" fill="none" stroke="#2f6fd6" stroke-width="2"/></svg>
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: locus_session
+      description: Opaque server-side session token; HttpOnly, SameSite=Lax, sliding 12 h expiry (7 days absolute).
+
+  parameters:
+    GraphId:
+      name: id
+      in: path
+      required: true
+      description: Graph id. Graphs owned by someone else are reported as 404.
+      schema:
+        $ref: '#/components/schemas/Id'
+    Seq:
+      name: seq
+      in: path
+      required: true
+      description: Per-graph version number (1, 2, 3...), never reused.
+      schema:
+        type: integer
+        minimum: 1
+    Theme:
+      name: theme
+      in: query
+      description: Palette baked into the SVG (an img cannot read page CSS).
+      schema:
+        type: string
+        enum: [light, dark]
+        default: light
+
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, bad query string).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: No valid session, or bad credentials on login.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/unauthorized
+            title: Not signed in
+            status: 401
+            detail: Email or password is incorrect.
+    Forbidden:
+      description: Not allowed (includes the CSRF Origin rejection).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/not-found
+            title: Not found
+            status: 404
+            detail: Thing 9999 does not exist.
+    Conflict:
+      description: State conflict (stale version, duplicate, invalid transition).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: Request is well-formed JSON but fails validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/validation
+            title: Validation failed
+            status: 422
+            detail: One or more fields are invalid.
+            errors:
+              email:
+                - Enter a valid email address.
+    TooManyRequests:
+      description: Too many sign-in attempts.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/rate-limited
+            title: Too many attempts
+            status: 429
+            detail: Try again in 60 seconds.
+    StaleRevision:
+      description: |
+        `base_revision` is not the stored revision (the graph changed elsewhere), or the graph
+        already holds 200 manual versions (`type` ends in `version-limit`, no `current_revision`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/StaleRevisionProblem'
+          example:
+            type: https://example.com/problems/stale-revision
+            title: This graph changed elsewhere
+            status: 409
+            detail: You saved revision 7, but the graph is at revision 9.
+            current_revision: 9
+            updated_at: '2026-12-04T10:14:40Z'
+    PayloadTooLarge:
+      description: Request body over 1 MiB.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    EngineBusy:
+      description: Every evaluation slot stayed busy for 100 ms. Retry after the given seconds.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/engine-busy
+            title: Engine busy
+            status: 503
+            detail: Try again in 1 second.
+
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC3339 UTC.
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: object
+          description: Field path -> human-readable messages (422 only).
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+    User:
+      type: object
+      required: [id, email, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+
+    StaleRevisionProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            current_revision:
+              type: integer
+              minimum: 1
+            updated_at:
+              $ref: '#/components/schemas/Timestamp'
+
+    # ---------------------------------------------------------------- graph state (stored JSONB)
+    GraphState:
+      type: object
+      description: Everything needed to redraw a graph. Stored as JSONB in graphs.state and graph_versions.state.
+      required: [schema_version, expressions, viewport, settings]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        expressions:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Expression'
+        viewport:
+          $ref: '#/components/schemas/Viewport'
+        settings:
+          $ref: '#/components/schemas/GraphSettings'
+    Expression:
+      type: object
+      description: One row of the expression list. `text` is the source of truth (a slider's value lives in `a = 1.5`).
+      required: [id, text]
+      properties:
+        id:
+          type: string
+          description: Client-generated, unique within the list, stable across edits (used for diffs and results).
+          pattern: '^[A-Za-z0-9_-]{1,36}$'
+        text:
+          type: string
+          maxLength: 500
+          description: Plain-text math. Ignored for table rows (send '').
+        color:
+          type: integer
+          minimum: 1
+          maximum: 8
+          description: Palette slot curve-1..8 (theme-aware), not a hex colour.
+        hidden:
+          type: boolean
+          default: false
+        line_style:
+          type: string
+          enum: [solid, dashed, dotted]
+          default: solid
+        slider:
+          $ref: '#/components/schemas/SliderBounds'
+        table:
+          $ref: '#/components/schemas/Table'
+    SliderBounds:
+      type: object
+      required: [min, max, step]
+      properties:
+        min:
+          type: number
+        max:
+          type: number
+          description: Must be greater than min.
+        step:
+          type: number
+          exclusiveMinimum: 0
+    Table:
+      type: object
+      required: [columns]
+      properties:
+        columns:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/TableColumn'
+    TableColumn:
+      type: object
+      required: [name, values]
+      properties:
+        name:
+          type: string
+          description: An identifier such as x1 or y_2, unique across all tables in the graph.
+          pattern: '^[A-Za-z](_?[0-9]{1,2})?$'
+        values:
+          type: array
+          maxItems: 1000
+          description: Cells top to bottom; null is an empty cell (row skipped in plots and fits).
+          items:
+            type: [number, 'null']
+    Viewport:
+      type: object
+      required: [xmin, xmax, ymin, ymax]
+      description: World rectangle; xmin < xmax, ymin < ymax, spans between 1e-9 and 1e12, all |values| <= 1e12.
+      properties:
+        xmin:
+          type: number
+        xmax:
+          type: number
+        ymin:
+          type: number
+        ymax:
+          type: number
+    GraphSettings:
+      type: object
+      required: [grid, axis_labels]
+      properties:
+        grid:
+          type: boolean
+        axis_labels:
+          type: boolean
+        degrees:
+          type: boolean
+          default: false
+          description: Trig functions take degrees.
+
+    # ---------------------------------------------------------------- graphs
+    GraphSummary:
+      type: object
+      required: [id, title, revision, share_slug, sample, expression_count, updated_at, thumbnail_url]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        revision:
+          type: integer
+          minimum: 1
+        share_slug:
+          description: Non-null means the graph is public at /s/{slug}.
+          oneOf:
+            - $ref: '#/components/schemas/ShareSlug'
+            - type: 'null'
+        sample:
+          type: boolean
+          description: Contains sample (made-up) data; shows the "Sample" badge.
+        expression_count:
+          type: integer
+          minimum: 0
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+        thumbnail_url:
+          type: string
+          description: Relative URL including `?v={revision}`; append `&theme=dark` in dark mode.
+    GraphList:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphSummary'
+        next_cursor:
+          type: [string, 'null']
+    Graph:
+      type: object
+      required: [id, title, revision, share_slug, share_profile, sample, state, created_at, updated_at, thumbnail_url]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        revision:
+          type: integer
+          minimum: 1
+        share_slug:
+          oneOf:
+            - $ref: '#/components/schemas/ShareSlug'
+            - type: 'null'
+        share_profile:
+          $ref: '#/components/schemas/AssessmentProfile'
+        sample:
+          type: boolean
+        state:
+          $ref: '#/components/schemas/GraphState'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+        thumbnail_url:
+          type: string
+    Title:
+      type: string
+      minLength: 1
+      maxLength: 120
+      description: Trimmed; must not be blank.
+    GraphCreate:
+      type: object
+      properties:
+        title:
+          $ref: '#/components/schemas/Title'
+        state:
+          $ref: '#/components/schemas/GraphState'
+        sample:
+          type: boolean
+          default: false
+    GraphUpdate:
+      type: object
+      required: [base_revision]
+      description: At least one of title, state.
+      properties:
+        base_revision:
+          type: integer
+          minimum: 1
+        title:
+          $ref: '#/components/schemas/Title'
+        state:
+          $ref: '#/components/schemas/GraphState'
+    GraphSaved:
+      type: object
+      required: [revision, title, updated_at, checkpoint]
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+        checkpoint:
+          description: The auto checkpoint written by this save, if any.
+          oneOf:
+            - $ref: '#/components/schemas/VersionSummary'
+            - type: 'null'
+
+    # ---------------------------------------------------------------- versions
+    VersionSummary:
+      type: object
+      required: [seq, label, kind, created_at, expression_count]
+      properties:
+        seq:
+          type: integer
+          minimum: 1
+        label:
+          type: [string, 'null']
+          maxLength: 80
+        kind:
+          type: string
+          enum: [manual, auto]
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        expression_count:
+          type: integer
+          minimum: 0
+    Version:
+      allOf:
+        - $ref: '#/components/schemas/VersionSummary'
+        - type: object
+          required: [state]
+          properties:
+            state:
+              $ref: '#/components/schemas/GraphState'
+    SnapshotCreate:
+      type: object
+      required: [base_revision]
+      properties:
+        base_revision:
+          type: integer
+          minimum: 1
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+    VersionRename:
+      type: object
+      required: [label]
+      properties:
+        label:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 80
+          description: null clears the label (kind stays as it is).
+    RestoreRequest:
+      type: object
+      required: [base_revision]
+      properties:
+        base_revision:
+          type: integer
+          minimum: 1
+    RestoreResult:
+      type: object
+      required: [graph, backup]
+      properties:
+        graph:
+          $ref: '#/components/schemas/Graph'
+        backup:
+          oneOf:
+            - $ref: '#/components/schemas/VersionSummary'
+            - type: 'null'
+
+    # ---------------------------------------------------------------- sharing
+    ShareSlug:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{16}$'
+      description: 16 chars of base64url from 12 CSPRNG bytes (96 bits); unguessable.
+    ShareUpdate:
+      type: object
+      required: [public]
+      properties:
+        public:
+          type: boolean
+        profile:
+          $ref: '#/components/schemas/AssessmentProfile'
+    AssessmentProfile:
+      type: object
+      description: |
+        How a shared link / embed behaves. `view`: the author's rows are read-only, sliders play.
+        `explore`: the author's rows are read-only and viewers may add their own rows (local, never saved).
+        `disabled` features are enforced by the engine on the public evaluate endpoint, not only hidden in the UI.
+      required: [mode, disabled]
+      properties:
+        mode:
+          type: string
+          enum: [view, explore]
+        disabled:
+          type: array
+          uniqueItems: true
+          maxItems: 5
+          items:
+            type: string
+            enum: [regressions, inequalities, implicit, tables, points_of_interest]
+    ShareState:
+      type: object
+      required: [share_slug, profile]
+      properties:
+        share_slug:
+          oneOf:
+            - $ref: '#/components/schemas/ShareSlug'
+            - type: 'null'
+        profile:
+          $ref: '#/components/schemas/AssessmentProfile'
+    PublicGraph:
+      type: object
+      required: [slug, title, state, updated_at, profile]
+      properties:
+        slug:
+          $ref: '#/components/schemas/ShareSlug'
+        title:
+          type: string
+        profile:
+          $ref: '#/components/schemas/AssessmentProfile'
+        state:
+          $ref: '#/components/schemas/GraphState'
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+
+    # ---------------------------------------------------------------- examples
+    Example:
+      type: object
+      required: [key, title, description, sample, state, thumbnail_url]
+      properties:
+        key:
+          type: string
+          pattern: '^[a-z0-9-]{1,40}$'
+        title:
+          type: string
+        description:
+          type: string
+        sample:
+          type: boolean
+        state:
+          $ref: '#/components/schemas/GraphState'
+        thumbnail_url:
+          type: string
+
+    # ---------------------------------------------------------------- engine
+    EvaluateRequest:
+      type: object
+      required: [expressions, viewport, width_px, height_px]
+      properties:
+        expressions:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Expression'
+        viewport:
+          $ref: '#/components/schemas/Viewport'
+        width_px:
+          type: integer
+          minimum: 16
+          maximum: 4096
+        height_px:
+          type: integer
+          minimum: 16
+          maximum: 4096
+        degrees:
+          type: boolean
+          default: false
+    EvaluateResponse:
+      type: object
+      required: [results, description, elapsed_ms, truncated]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpressionResult'
+        description:
+          type: string
+          maxLength: 2000
+          description: Plain-language summary for screen readers.
+        elapsed_ms:
+          type: integer
+          minimum: 0
+        truncated:
+          type: boolean
+          description: A cap or the deadline cut work short; some results are partial.
+    FlatXY:
+      type: array
+      description: Flat world coordinates [x0, y0, x1, y1, ...]; even length, finite numbers only.
+      items:
+        type: number
+    ExpressionResult:
+      type: object
+      required: [id, kind, latex, polylines, points, fills, pois]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [empty, value, variable, function, explicit, parametric, polar, implicit, inequality, point, table, regression, error]
+          description: |
+            value = constant expression (`2+3`); variable = `a = ...` (slider when constant);
+            function = `f(x) = ...` (also drawn as y = f(x)); explicit = `y = ...`, `x = ...` or a
+            bare expression in x; error = could not be evaluated (see error).
+        latex:
+          type: string
+          description: KaTeX-ready typeset of the row; '' for empty and error rows.
+        value:
+          type: number
+          description: Numeric value for value and variable rows (omitted when non-finite).
+        error:
+          $ref: '#/components/schemas/ExprError'
+        slider:
+          $ref: '#/components/schemas/SliderInfo'
+        strict:
+          type: boolean
+          description: Inequality only; true for < and > (draw the boundary dashed).
+        polylines:
+          type: array
+          description: Curves (and the boundary of inequalities, the fitted model of regressions).
+          items:
+            $ref: '#/components/schemas/FlatXY'
+        points:
+          $ref: '#/components/schemas/FlatXY'
+        fills:
+          type: array
+          description: Simple polygons (implicitly closed rings) to fill for inequality shading.
+          items:
+            $ref: '#/components/schemas/FlatXY'
+        pois:
+          type: array
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/Poi'
+        regression:
+          $ref: '#/components/schemas/Regression'
+        truncated:
+          type: boolean
+          description: This row hit a cap or the deadline.
+    ExprError:
+      type: object
+      required: [code, start, end, message]
+      properties:
+        code:
+          type: string
+          enum: [syntax, undefined_variable, undefined_function, cycle, arity, redefinition, unsupported, too_complex, disabled_feature]
+        start:
+          type: integer
+          minimum: 0
+        end:
+          type: integer
+          minimum: 0
+        message:
+          type: string
+        hint:
+          type: string
+        variable:
+          type: string
+          description: For undefined_variable, the name to offer "Add slider for k".
+        fix:
+          $ref: '#/components/schemas/TextFix'
+    TextFix:
+      type: object
+      description: Edit that Tab applies to the row text.
+      required: [start, end, replacement]
+      properties:
+        start:
+          type: integer
+          minimum: 0
+        end:
+          type: integer
+          minimum: 0
+        replacement:
+          type: string
+    SliderInfo:
+      type: object
+      required: [name, value, min, max, step]
+      description: Echoes request bounds when given, else defaults (-10..10, step 0.1, widened to include value).
+      properties:
+        name:
+          type: string
+        value:
+          type: number
+        min:
+          type: number
+        max:
+          type: number
+        step:
+          type: number
+    Poi:
+      type: object
+      required: [kind, x, y, explain]
+      properties:
+        kind:
+          type: string
+          enum: [root, extremum_min, extremum_max, y_intercept, intersection]
+        x:
+          type: number
+        y:
+          type: number
+        with_id:
+          type: string
+          description: Intersection only; id of the other expression.
+        explain:
+          $ref: '#/components/schemas/PoiExplain'
+    PoiExplain:
+      type: object
+      required: [method, iterations, residual, note]
+      properties:
+        method:
+          type: string
+          enum: [brent, brent_minimize, direct]
+        bracket:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: number
+        iterations:
+          type: integer
+          minimum: 0
+        residual:
+          type: number
+          description: Roots and intersections |f(x)| (|f(x) - g(x)|); extrema the final bracket width; direct 0.
+        note:
+          type: string
+          description: One sentence, e.g. "Solved f(x) - g(x) = 0 on [1, 2]."
+    Regression:
+      type: object
+      required: [params, r2, rmse, residuals, iterations, converged, explain]
+      properties:
+        params:
+          type: object
+          description: Fitted free parameters, name -> value.
+          additionalProperties:
+            type: number
+        r2:
+          type: [number, 'null']
+          description: null when undefined (constant data).
+        rmse:
+          type: number
+        residuals:
+          type: array
+          description: y - predicted for each used table row, in row order (empty cells skipped).
+          items:
+            type: number
+        iterations:
+          type: integer
+          minimum: 0
+        converged:
+          type: boolean
+        source_table_id:
+          type: string
+          description: Id of the table row whose columns were fitted.
+        explain:
+          $ref: '#/components/schemas/RegressionExplain'
+    RegressionExplain:
+      type: object
+      required: [method, start, stop_reason, note]
+      properties:
+        method:
+          type: string
+          enum: [levenberg_marquardt]
+        start:
+          type: object
+          description: Starting guess, name -> value (slider values when parameters are sliders, else 1).
+          additionalProperties:
+            type: number
+        stop_reason:
+          type: string
+          enum: [step_tolerance, gradient_tolerance, max_iterations, singular, deadline]
+        note:
+          type: string

@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT revision, state AS \"state: Json<GraphState>\", thumbnail_svg, thumbnail_revision\n           FROM graphs WHERE id = $1 AND owner_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "revision",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "state: Json<GraphState>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 2,
+        "name": "thumbnail_svg",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "thumbnail_revision",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "bded8110a7f8a6b351a1aabea86076155e4198b5013ae28474204ee7ed1a0315"
+}

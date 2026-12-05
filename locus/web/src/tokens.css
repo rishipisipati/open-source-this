@@ -1,0 +1,264 @@
+/*
+  LOCUS design tokens (Tailwind 4). Mood: graph paper at dusk. Cool violet-tinted neutrals, one indigo accent,
+  hairline structure, tabular mono numerals. Same mechanism as the starter: raw --u-* variables hold values
+  (light on :root; dark via prefers-color-scheme unless data-theme="light"; forced via data-theme="dark");
+  @theme inline tokens reference them so bg-surface / text-ink / border-line follow the theme.
+
+  Fonts (npm):  @fontsource-variable/hanken-grotesk  (UI, "Hanken Grotesk Variable")
+                @fontsource-variable/spline-sans-mono (expression input + numbers, "Spline Sans Mono Variable")
+  Import in main.ts:  import '@fontsource-variable/hanken-grotesk'; import '@fontsource-variable/spline-sans-mono';
+
+  Contrast: ink / ink-2 / ink-3 / accent-ink clear 4.5:1 on surface, surface-2 and bg in both themes.
+  Curves: 8 hues ordered so any prefix is colour-blind-distinct (blue, orange, green, magenta, sky, ochre,
+  slate, vermilion); each is >= 3:1 against --canvas in its theme. Never encode meaning by colour alone:
+  the row swatch also shows the row index and, on request, a dash style.
+*/
+
+:root {
+  color-scheme: light;
+  --u-bg: #f2f3f7;
+  --u-surface: #ffffff;
+  --u-surface-2: #eceef4;
+  --u-surface-3: #dfe2eb;
+  --u-line: #d8dce6;
+  --u-line-strong: #b3b9c8;
+  --u-ink: #14151c;
+  --u-ink-2: #434758;
+  --u-ink-3: #5a5f72;
+  --u-ink-inverse: #ffffff;
+  --u-accent: #4a3fc9;
+  --u-accent-hover: #3b31ab;
+  --u-accent-soft: #e8e6fb;
+  --u-accent-ink: #2f2688;
+  --u-ok: #17744a;
+  --u-ok-soft: #dcf1e4;
+  --u-warn: #8f5400;
+  --u-warn-soft: #fbecd0;
+  --u-danger: #bf2d33;
+  --u-danger-soft: #fadfe0;
+  --u-info-soft: #e6eaf7;
+  --u-focus: #4a3fc9;
+  --u-grid: #e4e7ef;
+  --u-ghost: rgb(74 63 201 / 0.12);
+  --u-shadow-rgb: 20 21 28;
+  --u-canvas: #fcfcfe;
+  --u-grid-minor: #eceef4;
+  --u-grid-major: #d6dae6;
+  --u-axis: #5a5f72;
+  --u-axis-label: #5a5f72;
+  --u-poi: #8a90a2;
+  --u-poi-hover: #4a3fc9;
+  --u-trace: #14151c;
+  --u-ineq-fill: 0.16;
+  --u-curve-1: #2f5fd0;
+  --u-curve-2: #c96300;
+  --u-curve-3: #0c8a67;
+  --u-curve-4: #b0409a;
+  --u-curve-5: #1f87c0;
+  --u-curve-6: #8f7400;
+  --u-curve-7: #4b5263;
+  --u-curve-8: #d03e2a;
+  --u-chart-1: var(--u-curve-1);
+  --u-chart-2: var(--u-curve-2);
+  --u-chart-3: var(--u-curve-3);
+  --u-chart-4: var(--u-curve-4);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --u-bg: #0e0f14;
+    --u-surface: #15161d;
+    --u-surface-2: #1c1e27;
+    --u-surface-3: #262935;
+    --u-line: #2a2d3a;
+    --u-line-strong: #40445a;
+    --u-ink: #eceef5;
+    --u-ink-2: #b4b8c8;
+    --u-ink-3: #9096aa;
+    --u-ink-inverse: #0e0f14;
+    --u-accent: #9d94ff;
+    --u-accent-hover: #b9b3ff;
+    --u-accent-soft: #25214f;
+    --u-accent-ink: #cfcaff;
+    --u-ok: #4cc58a;
+    --u-ok-soft: #12301f;
+    --u-warn: #f0a93a;
+    --u-warn-soft: #3a2a0c;
+    --u-danger: #f2776f;
+    --u-danger-soft: #3b1a1a;
+    --u-info-soft: #18202f;
+    --u-focus: #b9b3ff;
+    --u-grid: #1e2029;
+    --u-ghost: rgb(157 148 255 / 0.18);
+    --u-shadow-rgb: 0 0 0;
+    --u-canvas: #0b0c10;
+    --u-grid-minor: #171923;
+    --u-grid-major: #2a2d3b;
+    --u-axis: #9096aa;
+    --u-axis-label: #9096aa;
+    --u-poi: #8a90a2;
+    --u-poi-hover: #b9b3ff;
+    --u-trace: #eceef5;
+    --u-ineq-fill: 0.22;
+    --u-curve-1: #7ea1ff;
+    --u-curve-2: #ffa43a;
+    --u-curve-3: #3ed3a2;
+    --u-curve-4: #f083d2;
+    --u-curve-5: #5cc4f4;
+    --u-curve-6: #e6c53b;
+    --u-curve-7: #b9c0cf;
+    --u-curve-8: #ff7b64;
+    --u-chart-1: var(--u-curve-1);
+    --u-chart-2: var(--u-curve-2);
+    --u-chart-3: var(--u-curve-3);
+    --u-chart-4: var(--u-curve-4);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --u-bg: #0e0f14;
+  --u-surface: #15161d;
+  --u-surface-2: #1c1e27;
+  --u-surface-3: #262935;
+  --u-line: #2a2d3a;
+  --u-line-strong: #40445a;
+  --u-ink: #eceef5;
+  --u-ink-2: #b4b8c8;
+  --u-ink-3: #9096aa;
+  --u-ink-inverse: #0e0f14;
+  --u-accent: #9d94ff;
+  --u-accent-hover: #b9b3ff;
+  --u-accent-soft: #25214f;
+  --u-accent-ink: #cfcaff;
+  --u-ok: #4cc58a;
+  --u-ok-soft: #12301f;
+  --u-warn: #f0a93a;
+  --u-warn-soft: #3a2a0c;
+  --u-danger: #f2776f;
+  --u-danger-soft: #3b1a1a;
+  --u-info-soft: #18202f;
+  --u-focus: #b9b3ff;
+  --u-grid: #1e2029;
+  --u-ghost: rgb(157 148 255 / 0.18);
+  --u-shadow-rgb: 0 0 0;
+  --u-canvas: #0b0c10;
+  --u-grid-minor: #171923;
+  --u-grid-major: #2a2d3b;
+  --u-axis: #9096aa;
+  --u-axis-label: #9096aa;
+  --u-poi: #8a90a2;
+  --u-poi-hover: #b9b3ff;
+  --u-trace: #eceef5;
+  --u-ineq-fill: 0.22;
+  --u-curve-1: #7ea1ff;
+  --u-curve-2: #ffa43a;
+  --u-curve-3: #3ed3a2;
+  --u-curve-4: #f083d2;
+  --u-curve-5: #5cc4f4;
+  --u-curve-6: #e6c53b;
+  --u-curve-7: #b9c0cf;
+  --u-curve-8: #ff7b64;
+  --u-chart-1: var(--u-curve-1);
+  --u-chart-2: var(--u-curve-2);
+  --u-chart-3: var(--u-curve-3);
+  --u-chart-4: var(--u-curve-4);
+}
+
+@theme inline {
+  --color-bg: var(--u-bg);
+  --color-surface: var(--u-surface);
+  --color-surface-2: var(--u-surface-2);
+  --color-surface-3: var(--u-surface-3);
+  --color-line: var(--u-line);
+  --color-line-strong: var(--u-line-strong);
+  --color-ink: var(--u-ink);
+  --color-ink-2: var(--u-ink-2);
+  --color-ink-3: var(--u-ink-3);
+  --color-ink-inverse: var(--u-ink-inverse);
+  --color-accent: var(--u-accent);
+  --color-accent-hover: var(--u-accent-hover);
+  --color-accent-soft: var(--u-accent-soft);
+  --color-accent-ink: var(--u-accent-ink);
+  --color-ok: var(--u-ok);
+  --color-ok-soft: var(--u-ok-soft);
+  --color-warn: var(--u-warn);
+  --color-warn-soft: var(--u-warn-soft);
+  --color-danger: var(--u-danger);
+  --color-danger-soft: var(--u-danger-soft);
+  --color-info-soft: var(--u-info-soft);
+  --color-chart-1: var(--u-chart-1);
+  --color-chart-2: var(--u-chart-2);
+  --color-chart-3: var(--u-chart-3);
+  --color-chart-4: var(--u-chart-4);
+  --color-focus: var(--u-focus);
+  --color-grid: var(--u-grid);
+  --color-ghost: var(--u-ghost);
+  --color-canvas: var(--u-canvas);
+  --color-grid-minor: var(--u-grid-minor);
+  --color-grid-major: var(--u-grid-major);
+  --color-axis: var(--u-axis);
+  --color-axis-label: var(--u-axis-label);
+  --color-poi: var(--u-poi);
+  --color-poi-hover: var(--u-poi-hover);
+  --color-trace: var(--u-trace);
+  --color-curve-1: var(--u-curve-1);
+  --color-curve-2: var(--u-curve-2);
+  --color-curve-3: var(--u-curve-3);
+  --color-curve-4: var(--u-curve-4);
+  --color-curve-5: var(--u-curve-5);
+  --color-curve-6: var(--u-curve-6);
+  --color-curve-7: var(--u-curve-7);
+  --color-curve-8: var(--u-curve-8);
+  --shadow-1: 0 1px 2px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-2: 0 4px 14px rgb(var(--u-shadow-rgb) / 0.12), 0 1px 3px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-3: 0 16px 40px rgb(var(--u-shadow-rgb) / 0.22), 0 2px 6px rgb(var(--u-shadow-rgb) / 0.1);
+  --shadow-pop: 0 10px 30px rgb(var(--u-shadow-rgb) / 0.2), 0 0 0 1px var(--u-line);
+  --canvas-fill-opacity: var(--u-ineq-fill);
+}
+
+@theme {
+  --font-sans: "Hanken Grotesk Variable", "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Spline Sans Mono Variable", "Spline Sans Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --text-2xs: 0.6875rem;  /* 11 axis labels, kbd */
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;     /* 12 captions, badges */
+  --text-xs--line-height: 1.0625rem;
+  --text-sm: 0.8125rem;   /* 13 base for dense UI */
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem; /* 15 */
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    /* 18 */
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.375rem;    /* 22 */
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;    /* 28 screen titles */
+  --text-2xl--line-height: 2.125rem;
+
+  --spacing: 0.25rem; /* 4px grid: p-2 = 8px */
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;   /* inputs inside rows, kbd, badges */
+  --radius-md: 6px;   /* buttons, inputs, menu items */
+  --radius-lg: 10px;  /* cards, modals, popovers */
+  --radius-xl: 14px;
+
+  --ease-out-quick: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in-out-soft: cubic-bezier(0.45, 0, 0.2, 1);
+  --duration-fast: 90ms;   /* hover, press */
+  --duration-base: 160ms;  /* popover, toast, drawer */
+  --duration-slow: 260ms;  /* modal, overlay crossfade */
+
+  --layout-expr-panel: 380px;  /* expression panel default; resize 280-560 */
+  --layout-topbar: 44px;
+}
+
+@layer base {
+  html { background: var(--u-bg); color: var(--u-ink); font-family: var(--font-sans); font-size: 16px; }
+  body { font-size: var(--text-sm); line-height: 1.25rem; -webkit-font-smoothing: antialiased; font-feature-settings: "ss01", "cv11"; }
+  .num, [data-num] { font-family: var(--font-mono); font-variant-numeric: tabular-nums slashed-zero; letter-spacing: -0.01em; }
+  :focus-visible { outline: 2px solid var(--u-focus); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+}

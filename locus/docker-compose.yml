@@ -1,0 +1,67 @@
+# Locus local stack: Postgres 16 + Rust API + nginx web (http://localhost:8080).
+# cp .env.example .env   then   docker compose up --build
+name: locus
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: locus
+      POSTGRES_USER: locus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - locus_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U locus -d locus"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: ./api
+    environment:
+      DATABASE_URL: postgres://locus:${POSTGRES_PASSWORD}@db:5432/locus
+      LOCUS_BIND: 0.0.0.0:8080
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      LOCUS_TRUSTED_PROXY_HOPS: "1"
+      SEED_DEMO: ${SEED_DEMO:-true}
+      DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-admin@locus.dev}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?set DEMO_ADMIN_PASSWORD in .env}
+      # Engine: concurrent evaluations (default = CPUs) and the evaluate token bucket per user/IP.
+      LOCUS_ENGINE_SLOTS: ${LOCUS_ENGINE_SLOTS:-2}
+      LOCUS_EVAL_RATE: ${LOCUS_EVAL_RATE:-20}
+      LOCUS_EVAL_BURST: ${LOCUS_EVAL_BURST:-40}
+      RUST_LOG: ${RUST_LOG:-info,tower_http=info,sqlx=warn}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/locus-api", "healthcheck"]
+      interval: 10s
+      timeout: 4s
+      start_period: 20s
+      retries: 5
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  locus_pgdata:

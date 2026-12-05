@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE graphs SET next_version_seq = next_version_seq + 1 WHERE id = $1 RETURNING next_version_seq - 1 AS \"seq!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seq!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b49ecfa0ec3740a7e966dbb8a68c5ae960d4b96cf26586ea7fbcda828413152c"
+}

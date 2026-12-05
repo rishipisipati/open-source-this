@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT share_profile AS \"p: Json<AssessmentProfile>\" FROM graphs WHERE share_slug = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "p: Json<AssessmentProfile>",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e6a56ab721402438e7b7c97495340d7834b9195f97843093d6cf38725fc155e0"
+}

@@ -1,0 +1,32 @@
+// Friendly aliases for generated schema types. Add one line per schema you use.
+import type { components } from './schema';
+
+type S = components['schemas'];
+export type User = S['User'];
+export type Problem = S['Problem'];
+export type StaleRevisionProblem = S['StaleRevisionProblem'];
+export type GraphState = S['GraphState'];
+export type Expression = S['Expression'];
+export type SliderBounds = S['SliderBounds'];
+export type Table = S['Table'];
+export type TableColumn = S['TableColumn'];
+export type Viewport = S['Viewport'];
+export type GraphSettings = S['GraphSettings'];
+export type GraphSummary = S['GraphSummary'];
+export type GraphList = S['GraphList'];
+export type Graph = S['Graph'];
+export type GraphSaved = S['GraphSaved'];
+export type VersionSummary = S['VersionSummary'];
+export type Version = S['Version'];
+export type PublicGraph = S['PublicGraph'];
+export type Example = S['Example'];
+export type EvaluateRequest = S['EvaluateRequest'];
+export type EvaluateResponse = S['EvaluateResponse'];
+export type ExpressionResult = S['ExpressionResult'];
+export type ExprError = S['ExprError'];
+export type SliderInfo = S['SliderInfo'];
+export type Poi = S['Poi'];
+export type Regression = S['Regression'];
+export type AssessmentProfile = S['AssessmentProfile'];
+export type ShareState = S['ShareState'];
+export type ProfileFeature = AssessmentProfile['disabled'][number];
