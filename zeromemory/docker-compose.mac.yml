@@ -1,13 +1,10 @@
-# Apple Silicon: Docker Desktop cannot use the Mac's GPU, so Ollama and Chatterbox in containers run
-# on CPU only (slow first audio, sometimes seconds per sentence). This override points the API at
-# Ollama and the voice-engine running NATIVELY on the Mac (Metal / MPS) instead. See README "On a Mac".
+# Apple Silicon, fastest setup: also run the voice-engine NATIVELY on the Mac (see README "On a Mac").
+# Ollama already runs natively by default (docker-compose.yml points the API at host.docker.internal:11434);
+# this override additionally points the API at a native voice-engine on :8000 and leaves it out of Docker.
 #
 #   docker compose -f docker-compose.yml -f docker-compose.mac.yml up --build db api web
 #
 services:
   api:
     environment:
-      ZEROMEMORY_OLLAMA_URL: http://host.docker.internal:11434
       ZEROMEMORY_VOICE_ENGINE_URL: http://host.docker.internal:8000
-    extra_hosts:
-      - "host.docker.internal:host-gateway"

@@ -71,15 +71,41 @@ browser ──WS (PCM16 16 kHz up / 24 kHz down + JSON events)──► api (Rus
 - **Design history:** `handoff/` (brief, design spec and mockups, contract, lane status files, review).
 
 ## Run it
-### Docker compose (local models)
+### 1. Run the LLM natively, outside Docker
+Ollama runs on your machine, not in a container, so it can use the GPU (Metal on Apple Silicon, CUDA
+on Linux and Windows). Inside Docker on a Mac it is CPU-only and replies are several times slower.
+```bash
+# macOS / Windows: install and open the Ollama app (ollama.com/download)
+# Linux: curl -fsSL https://ollama.com/install.sh | sh
+ollama pull llama3.2:3b
+curl -s http://localhost:11434/api/version      # prints a version when Ollama is up
+```
+- **Linux only:** the containers reach the host through the Docker bridge, so Ollama has to listen on
+  more than 127.0.0.1. Run `sudo systemctl edit ollama`, add `[Service]` and
+  `Environment="OLLAMA_HOST=0.0.0.0:11434"`, then run `sudo systemctl restart ollama`. Ollama has no
+  authentication, so keep port 11434 closed to other machines with your firewall. Docker Desktop on Mac
+  and Windows needs no change.
+- Keep `OLLAMA_DEBUG` unset, because it logs prompts.
+
+### 2. Start everything else with Docker compose
 ```bash
 cp .env.example .env
 docker compose up --build        # http://localhost:8080 · admin@zeromemory.dev / zeromemory-demo-2026
 ```
-Compose runs Postgres, the API, nginx serving the web app, the voice-engine, Ollama, and a one-shot
-service that pulls `llama3.2:3b`. The first start downloads models (several GB). Set
+Compose runs Postgres, the API, nginx serving the web app and the voice-engine. The API reaches your
+native Ollama at `http://host.docker.internal:11434` (change it with `ZEROMEMORY_COMPOSE_OLLAMA_URL`
+in `.env`). The first start downloads the speech models (about 3 GB). Set
 `ZEROMEMORY_ENGINE_MODE=sim` in `.env` to try the app with no models, or switch modes at runtime on the
 **Engines** screen. For a GPU, build the voice-engine with the CUDA build argument (see `.env.example`).
+If calls can't reach the model, check that `curl http://localhost:11434/api/version` works on the
+host, that the model is pulled (`ollama list`), and on Linux the `OLLAMA_HOST` setting above.
+
+**Ollama in Docker instead.** For example, on a GPU server with the NVIDIA Container Toolkit, or for a
+fully containerised setup:
+```bash
+ZEROMEMORY_COMPOSE_OLLAMA_URL=http://ollama:11434 docker compose --profile ollama up --build
+```
+This also starts a one-shot service that pulls `llama3.2:3b`. On a Mac this path is CPU-only.
 
 **Everything is loaded before you need it.** At startup the voice-engine downloads (first start only),
 loads and warms up Whisper, Pocket TTS and every preset voice, then the API renders every voice preview and every
@@ -92,20 +118,18 @@ Only configuration audio is cached (the fixed preview phrase and persona greetin
 and tested); nothing said in a call is ever written. Live replies are streamed: Pocket TTS sends the first
 audio of a sentence after roughly 0.2 s instead of synthesizing the whole sentence first.
 
-### On a Mac (recommended there)
-Docker Desktop cannot use the Mac's GPU, so Ollama inside a container runs on CPU only. Run Ollama
-natively on the GPU (Metal) and the voice-engine natively on the CPU (Pocket TTS is built for CPUs and
-Whisper int8 is faster there than on the experimental Metal backend), and keep the rest in Docker:
+### On a Mac: run the voice-engine natively too (fastest)
+With Ollama already running natively (step 1), you can also run the voice-engine natively on the CPU.
+Pocket TTS is built for CPUs, and Whisper int8 is faster there than on the experimental Metal backend.
+Keep only Postgres, the API and the web app in Docker:
 ```bash
-# 1. Ollama: install the Mac app (ollama.com), then
-ollama pull llama3.2:3b
-# 2. voice-engine (Python 3.11 or 3.12) on CPU; VOICE_STT_DEVICE=mps opts Whisper into the GPU
+# voice-engine (Python 3.11 or 3.12) on CPU; VOICE_STT_DEVICE=mps opts Whisper into the GPU
 cd voice-engine && python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 VOICE_HOST=0.0.0.0 python app.py              # first start downloads the models; wait for "warm-up done on cpu"
 # 0.0.0.0 so the API container can reach it via host.docker.internal; it is unauthenticated, so keep the
 # macOS firewall on (or use a trusted network). Each request logs timing lines (numbers only).
-# 3. everything else, pointed at the two native services
+# then, from the project root, everything else pointed at the native voice-engine:
 docker compose -f docker-compose.yml -f docker-compose.mac.yml up --build db api web
 ```
 
@@ -144,7 +168,8 @@ Setting `ZEROMEMORY_WIPE_UNLOADS_MODEL=false` keeps the model loaded for speed. 
   work per second of speech on an M-series Mac. Pocket TTS sounds somewhat less rich and has no
   expressiveness knob (the slider has no audible effect).
 - **Verified on a Mac, natively.** Ollama, Whisper and Pocket TTS run against real models on Apple
-  Silicon with the setup under "On a Mac". The all-Docker path is CPU-only there and slower. Pinned:
+  Silicon with Ollama native (step 1) and the setup under "On a Mac". Ollama in Docker
+  (`--profile ollama`) is CPU-only there and slower. Pinned:
   pocket-tts 4.0.1, torch 2.6.0, faster-whisper 1.2.1. The `ollama/ollama` tag is unverified (override
   with `OLLAMA_IMAGE_TAG`).
 - **Review findings still open** (see `handoff/review.md`):

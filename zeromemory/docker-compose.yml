@@ -1,9 +1,15 @@
 # Church of Zero Memory local stack (http://localhost:8080):
 #   db (Postgres 16) + api (Rust) + web (nginx: SPA + /api incl. the call WebSocket)
-#   + voice-engine (faster-whisper + Chatterbox) + ollama (+ a one-shot model pull).
+#   + voice-engine (faster-whisper + Pocket TTS).
+# The LLM (Ollama) runs NATIVELY on the host by default, so it can use the GPU / Metal; the API reaches it at
+# host.docker.internal:11434. See README "Run it".
 #
+#   ollama pull llama3.2:3b     # on the host, once
 #   cp .env.example .env        # then edit; defaults below are for localhost only
 #   docker compose up --build
+#
+# Ollama in a container instead (CPU-only on a Mac):
+#   ZEROMEMORY_COMPOSE_OLLAMA_URL=http://ollama:11434 docker compose --profile ollama up --build
 #
 # Engine mode: ZEROMEMORY_ENGINE_MODE=local (default here: real models, needs the pulls/downloads)
 # or ZEROMEMORY_ENGINE_MODE=sim (deterministic sim engines, no models; the whole UI still works).
@@ -50,7 +56,8 @@ services:
       DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-admin@zeromemory.dev}
       DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-zeromemory-demo-2026}
       ZEROMEMORY_ENGINE_MODE: ${ZEROMEMORY_ENGINE_MODE:-local}
-      ZEROMEMORY_OLLAMA_URL: http://ollama:11434
+      # Native Ollama on the host by default; http://ollama:11434 with --profile ollama.
+      ZEROMEMORY_OLLAMA_URL: ${ZEROMEMORY_COMPOSE_OLLAMA_URL:-http://host.docker.internal:11434}
       ZEROMEMORY_VOICE_ENGINE_URL: http://voice-engine:8000
       ZEROMEMORY_DEFAULT_MODEL: ${ZEROMEMORY_DEFAULT_MODEL:-llama3.2:3b}
       ZEROMEMORY_WIPE_UNLOADS_MODEL: ${ZEROMEMORY_WIPE_UNLOADS_MODEL:-true}
@@ -60,6 +67,10 @@ services:
       ZEROMEMORY_SIM_DELAYS: ${ZEROMEMORY_SIM_DELAYS:-true}
       RUST_LOG: ${RUST_LOG:-info}
       LOG_FORMAT: ${LOG_FORMAT:-text}
+    # Lets the API container reach services on the host (native Ollama). Docker Desktop has it built in;
+    # on Linux this maps it to the Docker bridge gateway.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy
@@ -119,8 +130,11 @@ services:
     #     reservations:
     #       devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
 
+  # Optional: Ollama in a container. Off by default (the LLM runs natively on the host); enable with
+  # --profile ollama and ZEROMEMORY_COMPOSE_OLLAMA_URL=http://ollama:11434.
   ollama:
     image: ollama/ollama:${OLLAMA_IMAGE_TAG:-0.12.3}
+    profiles: ["ollama"]
     <<: *no-dumps
     environment:
       OLLAMA_HOST: 0.0.0.0:11434
@@ -137,9 +151,11 @@ services:
     restart: unless-stopped
     # NVIDIA GPU: same deploy block as voice-engine.
 
-  # One-shot: pull the default model, then exit. Re-run: docker compose run --rm ollama-pull
+  # One-shot (with --profile ollama): pull the default model, then exit.
+  # Re-run: docker compose --profile ollama run --rm ollama-pull
   ollama-pull:
     image: ollama/ollama:${OLLAMA_IMAGE_TAG:-0.12.3}
+    profiles: ["ollama"]
     environment:
       OLLAMA_HOST: http://ollama:11434
     entrypoint: ["ollama", "pull", "${ZEROMEMORY_DEFAULT_MODEL:-llama3.2:3b}"]

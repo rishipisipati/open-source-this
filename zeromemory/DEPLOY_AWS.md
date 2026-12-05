@@ -288,7 +288,8 @@ export ENGINE_MODE=local
 On the host (SSM Session Manager, no SSH): copy the repo, uncomment the `deploy:` GPU blocks for
 `voice-engine` and `ollama` in `docker-compose.yml`, publish their ports on the private IP only
 (`"${GPU_HOST_IP}:8000:8000"`, `"${GPU_HOST_IP}:11434:11434"`), then
-`VOICE_TORCH_INDEX=https://download.pytorch.org/whl/cu124 docker compose up -d --build voice-engine ollama ollama-pull`.
+`VOICE_TORCH_INDEX=https://download.pytorch.org/whl/cu124 docker compose --profile ollama up -d --build voice-engine ollama ollama-pull` (the `ollama`
+services sit behind a compose profile because locally the LLM runs natively by default).
 Turn swap off on the host (`swapoff -a`) and keep `OLLAMA_DEBUG` unset (it logs prompts). Re-register the
 task definition (section 8 heredoc, now with `ENGINE_MODE=local` and `GPU_HOST_IP` set) and update the service.
 One A10G/L4 holds about 2 concurrent calls inside the latency target: keep `ZEROMEMORY_MAX_CALLS=2`.
