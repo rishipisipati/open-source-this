@@ -1,8 +1,8 @@
 # Tranche
 
-**An open-source, self-hosted cap table, round modeler and exit waterfall** — an open-source alternative inspired by equity-management / cap-table software. Keep your company's ownership record as a dated ledger, model a priced round live, and see who gets what at any exit value — with every number able to show its work.
+Tranche is a self-hosted cap table, round modeler and exit waterfall. It keeps your company's ownership as a dated ledger, models a priced round live and shows who gets what at any exit value. It's an open-source alternative inspired by equity-management and cap-table software.
 
-> Modeling tool — not legal, tax or investment advice.
+> Modeling tool only. Not legal, tax or investment advice.
 
 ![Round modeler with the Explain panel](docs/screenshots/round-modeler-light.png)
 
@@ -10,37 +10,28 @@
 |---|---|
 | ![Exit waterfall](docs/screenshots/exit-waterfall-dark.png) | ![Cap table](docs/screenshots/cap-table-light.png) |
 
-## Why it's better
+## Why
 
-1. **Show-your-work math.** Select any computed number — price per share, a holder's fully-diluted %, a waterfall payout, a breakpoint — and the Explain panel shows the derivation step by step with the actual inputs highlighted. The engine computes in exact rationals (no float or 28-digit-decimal drift), and is unit-tested against hand-worked golden examples.
-2. **Live, scrubbable modeling.** Drag pre-money, raise, or pool target and the before→after ownership bands update instantly (the engine is mirrored in TypeScript with exact bigint rationals; the Rust API is authoritative on save). The exit chart plots payout per class across the whole exit range with exact breakpoints where preferences clear, options enter the money, or preferred converts.
-3. **A ledger, not a spreadsheet — and yours.** The cap table is a projection of an append-only ledger of dated transactions (issue, grant, exercise, transfer, cancel, SAFE, convert, pool increase; edits are void + replace). Scrub to any "as of" date. CSV import (dry-run, all-or-nothing, undo) and export, a documented OpenAPI 3.1 contract, keyboard-first UI (⌘K palette, `g`-sequences, `j/k`), light/dark, axe-clean. Self-host with one `docker compose up`.
+A term sheet arrives and the answer to "what does this do to my stake?" lives in a spreadsheet someone built two rounds ago. I wanted the math in the open and a record you can rewind to any date.
 
-## Features
+## What it does
 
-- Company overview, cap table by stakeholder or class, outstanding vs fully diluted, as-of timeline scrubber
-- Ledger with 8 transaction types, inline server-side validation (dry run), optimistic concurrency (`If-Match`), void/correct
-- Stakeholders with holdings and vesting chart; share classes with seniority, liquidation multiple, participation and caps
-- Round modeler: pre-money pool shuffle / post-money pool, multiple investors, post-money SAFE conversion (cap vs discount), save / duplicate / compare scenarios
-- Exit waterfall: seniority stacks, non-participating / participating / capped preferred with conversion decisions, options net of strike (all or vested only), transaction expenses, breakpoints
-- Auth: users with argon2id hashes, server-side sessions in an HttpOnly cookie, admin/member roles, `tranche user …` CLI
+Pick any computed number (price per share, fully diluted %, a payout, a breakpoint) and the Explain panel walks through the derivation with the actual inputs highlighted. The engine uses exact rationals (no float or 28-digit-decimal drift), unit-tested against hand-worked golden examples.
 
-## Architecture
+In the round modeler, drag pre-money, raise or pool target and the before→after ownership bands update instantly, since the engine is mirrored in TypeScript with exact bigint rationals (the Rust API is authoritative on save). It handles a pre-money pool shuffle or post-money pool, multiple investors and post-money SAFE conversion (cap vs discount). Scenarios can be saved, duplicated and compared.
 
-```
-browser ── Svelte 5 SPA (nginx) ──/api──▶ Rust API (Axum, Tokio, sqlx) ──▶ Postgres 16
-                 │                              │
-                 └─ TS engine mirror (live)      └─ engine crate: pure, exact-rational math + explain traces
-```
+The exit chart plots payout per class over the whole exit range with exact breakpoints where preferences clear, options enter the money, or preferred converts. The waterfall covers seniority stacks, non-participating, participating and capped preferred with conversion decisions, options net of strike (all or vested only), and transaction expenses.
 
-- `api/` — Rust workspace: `crates/engine` (no I/O: ledger replay, vesting, priced round, waterfall, breakpoints, explain) and `crates/server` (HTTP, auth, persistence, CLI). Compile-checked SQL with committed `.sqlx` offline data. utoipa spec checked against the frozen contract in CI tests.
-- `web/` — Vite + Svelte 5 (runes) + TypeScript strict + Tailwind 4; typed client generated from `handoff/arch/openapi.yaml` (openapi-typescript + openapi-fetch); hand-built SVG charts.
-- Postgres — ledger is the source of truth; cap tables are computed on read as of a date (ETag/304), not materialized. See `handoff/arch/ADR.md` for the decisions and the 10× risk analysis.
-- `handoff/` — design history: brief, brand and component specs, UX flows, the API contract, the math spec with worked examples, and the code review.
+The cap table is a projection of an append-only ledger of dated transactions, scrubbable to any "as of" date. The 8 transaction types are issue, grant, exercise, transfer, cancel, SAFE, convert and pool increase, and an edit is a void plus a replacement. The server validates entries inline (dry run), with optimistic concurrency (`If-Match`). Besides the company overview there's a cap table by stakeholder or class (outstanding or fully diluted), stakeholders with holdings and a vesting chart, and share classes with seniority, liquidation multiple, participation and caps. Also:
 
-## Run it
+- CSV import (dry run, all-or-nothing, undo) and export
+- A documented OpenAPI 3.1 spec
+- Keyboard navigation (⌘K palette, `g`-sequences, `j/k`), light/dark, axe-clean
+- Users with argon2id hashes, server-side sessions in an HttpOnly cookie, admin/member roles, a `tranche user …` CLI
 
-**Docker (recommended)**
+## Running it
+
+### Docker
 
 ```sh
 cp .env.example .env          # demo admin: admin / tranche-demo
@@ -48,9 +39,9 @@ docker compose up --build
 open http://localhost:8080
 ```
 
-Loads two fictional demo companies (Northwind Robotics, Larkspur Bio) on first start. Replace the admin hash in `.env` before exposing it anywhere (`docker compose run --rm -e TRANCHE_PASSWORD='…' api hash-password`).
+First start loads two fictional companies (Northwind Robotics, Larkspur Bio). Replace the admin hash in `.env` before exposing it anywhere (`docker compose run --rm -e TRANCHE_PASSWORD='…' api hash-password`).
 
-**Native**
+### Without Docker
 
 ```sh
 # Postgres 16 on :5433, then:
@@ -64,23 +55,37 @@ cd ../web && npm ci
 TRANCHE_API_PROXY=http://localhost:8080 TRANCHE_API_PROXY_STRIP=false npm run dev   # http://localhost:5173
 ```
 
-Details: `api/README-dev.md`. AWS (ECS Fargate + RDS + S3/CloudFront): `DEPLOY_AWS.md`.
+Details: `api/README-dev.md`. AWS (ECS Fargate, RDS, S3 and CloudFront): `DEPLOY_AWS.md`.
 
-**Tests**
+## How it's built
+
+```
+browser ── Svelte 5 SPA (nginx) ──/api──▶ Rust API (Axum, Tokio, sqlx) ──▶ Postgres 16
+                 │                              │
+                 └─ TS engine mirror (live)      └─ engine crate: pure, exact-rational math + explain traces
+```
+
+`api/` is a Rust workspace. `crates/engine` has no I/O (ledger replay, vesting, priced round, waterfall, breakpoints, explain) and `crates/server` does HTTP, auth, persistence and the CLI. SQL is compile-checked (committed `.sqlx` offline data), and CI tests check the utoipa spec against the frozen OpenAPI spec.
+
+`web/` is Vite, Svelte 5 (runes), strict TypeScript and Tailwind 4, with hand-built SVG charts and a typed client generated from `handoff/arch/openapi.yaml` (openapi-typescript + openapi-fetch).
+
+In Postgres the ledger is the record; cap tables are computed on read as of a date (ETag/304). `handoff/arch/ADR.md` has the decisions and the 10× risk analysis. The rest of `handoff/` is design history (brief, brand and component specs, UX flows, the OpenAPI spec, the math spec with worked examples, the code review).
+
+## Tests
 
 ```sh
 cd api && cargo test && cargo clippy --all-targets -- -D warnings   # 79 tests (needs DATABASE_URL)
 cd web && npm run check && npm run lint && npm test && npm run test:e2e   # 48 unit + 43 e2e/axe
 ```
 
-## What's rough
+## Known gaps
 
-- A scenario-based exit waterfall re-runs the round on the current ledger, so if that round was later recorded in the ledger, it is modelled on top of itself. This is detected and flagged (`basis.scenarioStale` and the Exit page banner) but not prevented. Open the scenario and review it.
-- The login throttle is in-process: with N API tasks the effective limit is N×. On AWS, use the WAF rate-based rule in `DEPLOY_AWS.md` §10.
+- A scenario-based exit waterfall re-runs the round on the current ledger, so if that round was later recorded, it's modeled on top of itself. This is flagged (`basis.scenarioStale` and the Exit page banner) but not prevented. Open and check the scenario.
+- The login throttle is in-process, so with N API tasks the effective limit is N×. On AWS, use the WAF rate-based rule in `DEPLOY_AWS.md` §10.
 - Compose's nginx sends `X-Frame-Options`, `nosniff` and `Referrer-Policy`, but no CSP or HSTS. Only the CloudFront response-headers policy adds those.
-- Round editor: investor name field is cramped, no "change base date" picker; routes aren't lazy-loaded (one ~400 KB bundle).
-- No image builds were run in development (no Docker daemon); `docker compose config` validates.
-- Out of scope: issuing real securities, e-signatures, payments, 409A, tax.
+- The round editor's investor name field is cramped, and there's no "change base date" picker. Routes aren't lazy-loaded (one bundle of about 400 KB).
+- No images were built during development (no Docker daemon). `docker compose config` validates.
+- Out of scope: issuing real securities, e-signatures, payments, 409A and tax.
 
 ## License
 

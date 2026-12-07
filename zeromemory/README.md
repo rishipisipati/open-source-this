@@ -1,38 +1,27 @@
 # Church of Zero Memory
 
-> Talk out loud to an AI persona that runs entirely on your own machine and forgets you the moment you hang up.
+Church of Zero Memory is a self-hosted, real-time voice agent. You pick a persona (a "vessel"), press **Call** and talk to it out loud. It runs entirely on your own machine, and it forgets you the moment you hang up. It's an open-source alternative inspired by real-time AI voice-agent apps (consumer AI personas you talk to by voice, with expressive avatars and a catalog of voices), and shares no code, branding or assets with any product in that category.
 
 ![Mid-call, dark theme](docs/screenshots/call-dark.png)
 
-## What it is
-Church of Zero Memory is a self-hosted, real-time voice agent. You pick a persona (a "vessel"), press
-**Call** and talk. Whisper transcribes you, a local Ollama model thinks, Kyutai's Pocket TTS answers out loud in the
-persona's voice (streamed as it is generated), and an animated avatar listens, thinks and speaks with you. You can interrupt it
-mid-sentence. When the call ends for any reason (hang-up, closed tab, dropped network, idle timeout or
-server shutdown), the server zeroes the audio buffers and the context window, tells Ollama to drop its
-cached context, and sends a **wipe receipt** that contains counts only. The next call starts from nothing.
+## Why
 
-## Inspiration
-Category: real-time AI voice-agent apps (consumer AI personas you talk to by voice, with expressive
-avatars and a catalog of voices). This is an open-source alternative inspired by that category. It shares
-no code, branding or assets with any product in it.
+People say things to a voice assistant late at night that they'd never type into a search box. I wanted one that never writes the conversation down and wipes what it held in memory as soon as the call ends.
 
-## Better than the usual
-- **Amnesia by construction, and it is tested.** There is no table, file or log line that could hold a
-  conversation. A test asserts the exact table *and* column allowlist (G1). Another runs a full call with
-  TRACE logging captured and fails if any utterance, reply, greeting or ticket shows up (G3). Every call
-  buffer is `Zeroizing`, every way a call can end runs the same wipe steps W1–W7 (G8), and the receipt's
-  "audio zeroed" figure is checked against bytes in plus bytes out (G4). Core dumps and ptrace are
-  disabled in the API process.
-- **Fully local.** It uses any model you've pulled into Ollama, faster-whisper for speech-to-text and
-  Pocket TTS (MIT code, ~100M parameters, built for CPUs) for speech. There is no cloud account and no telemetry. A **sim engine** runs the
-  whole product with no models at all: scripted persona replies and a speech-like synthetic voice.
-- **Open personas and voices.** System prompt, model, temperature and voice are all on screen and
-  editable. Four built-in voices map to Pocket TTS catalog voices (`VOICE_PRESETS` changes the mapping).
-- **The Vow screen shows what the server holds right now**: open calls and the bytes each one keeps in
-  RAM (never content), the table allowlist check, and how many wipes have run since boot.
+## What it does
 
-## Screenshots
+Whisper transcribes you, a local Ollama model thinks, and Kyutai's Pocket TTS answers out loud in the persona's voice, streamed as it's generated. An animated avatar listens, thinks and speaks along with you, and you can interrupt it mid-sentence.
+
+When the call ends for any reason (hang-up, closed tab, dropped network, idle timeout or server shutdown), the server zeroes the audio buffers and the context window, tells Ollama to drop its cached context, and sends a **wipe receipt** that contains counts only. The next call starts from nothing.
+
+The forgetting is tested. There's no table, file or log line that could hold a conversation, and a test asserts the exact table *and* column allowlist (G1). Another runs a full call with TRACE logging captured and fails if any utterance, reply, greeting or ticket shows up (G3). Every call buffer is `Zeroizing`, every way a call can end runs the same wipe steps W1–W7 (G8), and the receipt's "audio zeroed" figure is checked against bytes in plus bytes out (G4). Core dumps and ptrace are disabled in the API process.
+
+The Vow screen shows what the server holds right now: open calls and the bytes each one keeps in RAM (never content), the table allowlist check, and how many wipes have run since boot.
+
+It uses any model you've pulled into Ollama, faster-whisper for speech-to-text, and Pocket TTS (MIT code, about 100M parameters, built for CPUs) for speech. There's no cloud account and no telemetry. A sim engine runs the whole product with no models at all, using scripted persona replies and a speech-like synthetic voice.
+
+A persona's system prompt, model, temperature and voice are all on screen and editable. Four built-in voices map to Pocket TTS catalog voices, and `VOICE_PRESETS` changes the mapping.
+
 | Light | Dark |
 |---|---|
 | ![Call, light](docs/screenshots/call-light.png) | ![Call, dark](docs/screenshots/call-dark.png) |
@@ -41,87 +30,65 @@ no code, branding or assets with any product in it.
 After hang-up, the vessel collapses while the call is wiped:
 ![Wiping](docs/screenshots/absolution-dark.png)
 
-## Architecture
-```
-browser ──WS (PCM16 16 kHz up / 24 kHz down + JSON events)──► api (Rust) ──► Ollama  (/api/chat, keep_alive:0 on wipe)
-   │                                                            │
-   └── REST (personas, voices, engines, vow, tickets) ─────────►├──► voice-engine (Python: faster-whisper STT, Pocket TTS)
-                                                                └──► Postgres (users, sessions, personas, voices — nothing else)
-```
-- **api/** is Rust (Axum 0.8, Tokio, sqlx 0.8, Postgres 16), and all domain logic lives here.
-  - `src/domain/` holds the pure logic: energy VAD and endpointing, the turn manager, barge-in, the
-    sentence chunker, the token-capped context window and the wipe plan.
-  - `src/call/` runs one actor per WebSocket, holding all conversation state in RAM.
-  - `src/engine/` defines the `Stt`/`Llm`/`Tts` traits with `local` and `sim` implementations.
-  - Auth uses argon2id and server-side sessions in an HttpOnly cookie. CSRF is blocked by an Origin
-    check, which also runs on the WebSocket upgrade, and the login rate limit fails closed. Calls open
-    with single-use 30-second tickets.
-- **voice-engine/** is a thin FastAPI sidecar (`/stt`, `/tts` streaming, `/health`). It loads and warms
-  everything at startup, turns access logs off and holds no conversation state.
-- **web/** is Svelte 5 (runes), TypeScript strict and Tailwind 4.
-  - It captures the mic with an AudioWorklet and plays audio through a Web Audio scheduler that drops
-    stale chunks on barge-in.
-  - The SVG avatar has 7 states and a reduced-motion fallback.
-  - Captions live only in component state.
-- **Contracts:**
-  - REST: `handoff/arch/openapi.yaml`. It has 18 endpoints, every response is validated in tests, and a
-    coverage test requires every operation to be tested.
-  - Call socket: `handoff/arch/ws-protocol.md`.
-  - Design notes: `handoff/arch/ADR.md`.
-- **Design history:** `handoff/` (brief, design spec and mockups, contract, lane status files, review).
+## Where the guarantee stops
 
-## Run it
+The app never writes conversation content anywhere, and the tests above enforce that. It can't control these:
+
+- OS swap and hibernation files. Use encrypted swap, or turn swap off.
+- Ollama run with `OLLAMA_DEBUG`. That mode logs prompts, so leave it off.
+- Your browser's own memory, and any OS-level audio or accessibility tools.
+- Anyone with root on the host while a call is live.
+
+Setting `ZEROMEMORY_WIPE_UNLOADS_MODEL=false` keeps the model loaded for speed, and the receipt then says `kept`. When another call is using the same model, the unload waits for the last one and the receipt says `deferred`.
+
+## Running it
+
 ### 1. Run the LLM natively, outside Docker
-Ollama runs on your machine, not in a container, so it can use the GPU (Metal on Apple Silicon, CUDA
-on Linux and Windows). Inside Docker on a Mac it is CPU-only and replies are several times slower.
+
+Ollama runs directly on your machine so it can use the GPU (Metal on Apple Silicon, CUDA on Linux and Windows). Inside Docker on a Mac it's CPU-only, and replies are several times slower.
+
 ```bash
 # macOS / Windows: install and open the Ollama app (ollama.com/download)
 # Linux: curl -fsSL https://ollama.com/install.sh | sh
 ollama pull llama3.2:3b
 curl -s http://localhost:11434/api/version      # prints a version when Ollama is up
 ```
-- **Linux only:** the containers reach the host through the Docker bridge, so Ollama has to listen on
-  more than 127.0.0.1. Run `sudo systemctl edit ollama`, add `[Service]` and
-  `Environment="OLLAMA_HOST=0.0.0.0:11434"`, then run `sudo systemctl restart ollama`. Ollama has no
-  authentication, so keep port 11434 closed to other machines with your firewall. Docker Desktop on Mac
-  and Windows needs no change.
-- Keep `OLLAMA_DEBUG` unset, because it logs prompts.
+
+On Linux, the containers reach the host through the Docker bridge, so Ollama has to listen on more than 127.0.0.1. Run `sudo systemctl edit ollama`, add `[Service]` and `Environment="OLLAMA_HOST=0.0.0.0:11434"`, then run `sudo systemctl restart ollama`. Ollama has no authentication, so keep port 11434 closed to other machines with your firewall. Docker Desktop on Mac and Windows needs no change.
+
+Keep `OLLAMA_DEBUG` unset, because it logs prompts.
 
 ### 2. Start everything else with Docker compose
+
 ```bash
 cp .env.example .env
 docker compose up --build        # http://localhost:8080 · admin@zeromemory.dev / zeromemory-demo-2026
 ```
-Compose runs Postgres, the API, nginx serving the web app and the voice-engine. The API reaches your
-native Ollama at `http://host.docker.internal:11434` (change it with `ZEROMEMORY_COMPOSE_OLLAMA_URL`
-in `.env`). The first start downloads the speech models (about 3 GB). Set
-`ZEROMEMORY_ENGINE_MODE=sim` in `.env` to try the app with no models, or switch modes at runtime on the
-**Engines** screen. For a GPU, build the voice-engine with the CUDA build argument (see `.env.example`).
-If calls can't reach the model, check that `curl http://localhost:11434/api/version` works on the
-host, that the model is pulled (`ollama list`), and on Linux the `OLLAMA_HOST` setting above.
 
-**Ollama in Docker instead.** For example, on a GPU server with the NVIDIA Container Toolkit, or for a
-fully containerised setup:
+Compose runs Postgres, the API, nginx serving the web app, and the voice-engine. The API reaches your native Ollama at `http://host.docker.internal:11434`, which you can change with `ZEROMEMORY_COMPOSE_OLLAMA_URL` in `.env`. The first start downloads the speech models (about 3 GB). To try the app with no models, set `ZEROMEMORY_ENGINE_MODE=sim` in `.env`, or switch modes at runtime on the **Engines** screen. For a GPU, build the voice-engine with the CUDA build argument (see `.env.example`).
+
+If calls can't reach the model, check that `curl http://localhost:11434/api/version` works on the host, that the model is pulled (`ollama list`), and on Linux the `OLLAMA_HOST` setting above.
+
+### Ollama in Docker instead
+
+This suits a GPU server with the NVIDIA Container Toolkit, for example, or a fully containerized setup:
+
 ```bash
 ZEROMEMORY_COMPOSE_OLLAMA_URL=http://ollama:11434 docker compose --profile ollama up --build
 ```
-This also starts a one-shot service that pulls `llama3.2:3b`. On a Mac this path is CPU-only.
 
-**Everything is loaded before you need it.** At startup the voice-engine downloads (first start only),
-loads and warms up Whisper, Pocket TTS and every preset voice, then the API renders every voice preview and every
-persona greeting once and the voice-engine keeps them on disk. After that, previews play instantly and a
-call's greeting starts at once; on later boots it is all cache hits. Until the models are ready,
-**Call** answers "The voice engine is still loading its models". Watch it with
-`docker compose logs -f voice-engine` ("warm-up done") and `docker compose logs -f api` (`prewarm_done`).
+It also starts a one-shot service that pulls `llama3.2:3b`. On a Mac this path is CPU-only.
 
-Only configuration audio is cached (the fixed preview phrase and persona greetings, flagged by the API
-and tested); nothing said in a call is ever written. Live replies are streamed: Pocket TTS sends the first
-audio of a sentence after roughly 0.2 s instead of synthesizing the whole sentence first.
+### Startup and caching
+
+At startup the voice-engine downloads the models (first start only), then loads and warms up Whisper, Pocket TTS and every preset voice. The API then renders every voice preview and every persona greeting once, and the voice-engine keeps them on disk. After that, previews play instantly, a call's greeting starts at once, and later boots are all cache hits. Until the models are ready, **Call** answers "The voice engine is still loading its models". Watch progress with `docker compose logs -f voice-engine` ("warm-up done") and `docker compose logs -f api` (`prewarm_done`).
+
+Only configuration audio is cached: the fixed preview phrase and persona greetings, which the API flags and the tests check. Nothing said in a call is ever written. Live replies are streamed, so Pocket TTS sends the first audio of a sentence after roughly 0.2 s instead of synthesizing the whole sentence first.
 
 ### On a Mac: run the voice-engine natively too (fastest)
-With Ollama already running natively (step 1), you can also run the voice-engine natively on the CPU.
-Pocket TTS is built for CPUs, and Whisper int8 is faster there than on the experimental Metal backend.
-Keep only Postgres, the API and the web app in Docker:
+
+With Ollama running natively (step 1), you can run the voice-engine natively on the CPU too. Pocket TTS is built for CPUs, and Whisper int8 is faster there than on the experimental Metal backend. Only Postgres, the API and the web app stay in Docker:
+
 ```bash
 # voice-engine (Python 3.11 or 3.12) on CPU; VOICE_STT_DEVICE=mps opts Whisper into the GPU
 cd voice-engine && python3.11 -m venv .venv && source .venv/bin/activate
@@ -133,7 +100,8 @@ VOICE_HOST=0.0.0.0 python app.py              # first start downloads the models
 docker compose -f docker-compose.yml -f docker-compose.mac.yml up --build db api web
 ```
 
-### Native
+### Without Docker
+
 ```bash
 createdb zeromemory
 cd api && DATABASE_URL=postgres://localhost/zeromemory ZEROMEMORY_SEED_DEMO=true \
@@ -143,7 +111,25 @@ cd web && npm install && API_PROXY_TARGET=http://localhost:8080 npm run dev   # 
 # local mode: run `ollama serve` and voice-engine (`pip install -r requirements.txt && uvicorn app:app --port 8000`)
 ```
 
+## How it's built
+
+```
+browser ──WS (PCM16 16 kHz up / 24 kHz down + JSON events)──► api (Rust) ──► Ollama  (/api/chat, keep_alive:0 on wipe)
+   │                                                            │
+   └── REST (personas, voices, engines, vow, tickets) ─────────►├──► voice-engine (Python: faster-whisper STT, Pocket TTS)
+                                                                └──► Postgres (users, sessions, personas, voices — nothing else)
+```
+
+The API is Rust (Axum 0.8, Tokio, sqlx 0.8, Postgres 16), and all domain logic lives there. `src/domain/` holds the pure logic: energy VAD and endpointing, the turn manager, barge-in, the sentence chunker, the token-capped context window and the wipe plan. `src/call/` runs one actor per WebSocket and holds all conversation state in RAM. `src/engine/` defines the `Stt`/`Llm`/`Tts` traits with `local` and `sim` implementations. Auth uses argon2id and server-side sessions in an HttpOnly cookie. CSRF is blocked by an Origin check that also runs on the WebSocket upgrade, the login rate limit fails closed, and calls open with single-use 30-second tickets.
+
+The voice-engine is a thin FastAPI sidecar (`/stt`, `/tts` streaming, `/health`). It loads and warms everything at startup, turns access logs off and holds no conversation state.
+
+The web app is Svelte 5 (runes), TypeScript strict and Tailwind 4. It captures the mic with an AudioWorklet and plays audio through a Web Audio scheduler that drops stale chunks on barge-in. The SVG avatar has 7 states and a reduced-motion fallback. Captions live only in component state.
+
+The REST API is specified in `handoff/arch/openapi.yaml`: 18 endpoints, every response validated in tests, and a coverage test that requires every operation to be tested. The call socket is described in `handoff/arch/ws-protocol.md`, and design notes are in `handoff/arch/ADR.md`. `handoff/` also holds the design history: brief, design spec and mockups, OpenAPI spec, status files and review.
+
 ## Tests
+
 ```bash
 cd api && cargo test                 # unit + integration + privacy G1–G8 + WS sim calls + contract coverage (Postgres via TEST_DATABASE_URL)
 cd voice-engine && python -m pytest -q                       # fakes for the models
@@ -151,43 +137,19 @@ cd web && npm run check && npm run lint && npm run test:e2e  # Playwright e2e + 
 SMOKE_BASE_URL=http://localhost:8080 npm run test:smoke      # against the real stack: every screen, a write, a sim call
 ```
 
-## Where the guarantee stops
-The app never writes conversation content anywhere, and the tests above enforce that. It cannot
-control these:
-- **OS swap and hibernation files.** Use encrypted swap, or turn swap off.
-- **Ollama run with `OLLAMA_DEBUG`.** That mode logs prompts, so leave it off.
-- **Your browser's own memory and any OS-level audio or accessibility tools.**
-- **Anyone with root on the host** while a call is live.
+## Known gaps
 
-Setting `ZEROMEMORY_WIPE_UNLOADS_MODEL=false` keeps the model loaded for speed. The receipt then says
-`kept`. When another call uses the same model, the unload waits for the last one and the receipt says
-`deferred`.
-
-## What's rough
-- **Speech model.** Pocket TTS was chosen for speed on CPUs; an earlier, larger model needed 3–12 s of
-  work per second of speech on an M-series Mac. Pocket TTS sounds somewhat less rich and has no
-  expressiveness knob (the slider has no audible effect).
-- **Verified on a Mac, natively.** Ollama, Whisper and Pocket TTS run against real models on Apple
-  Silicon with Ollama native (step 1) and the setup under "On a Mac". Ollama in Docker
-  (`--profile ollama`) is CPU-only there and slower. Pinned:
-  pocket-tts 4.0.1, torch 2.6.0, faster-whisper 1.2.1. The `ollama/ollama` tag is unverified (override
-  with `OLLAMA_IMAGE_TAG`).
-- **Review findings still open** (see `handoff/review.md`):
-  - A pause longer than 600 ms while STT is still running is treated as barge-in and drops the first
-    half of the sentence.
-  - If the call actor panics, it skips the Ollama unload and the wipe counter. RAM is still freed and
-    zeroed on drop.
-  - The Vow's "logs" panel states the log policy; it does not measure it.
+- Pocket TTS was chosen for speed on CPUs. An earlier, larger model needed 3–12 s of work per second of speech on an M-series Mac. Pocket TTS sounds somewhat less rich and has no expressiveness knob, so that slider has no audible effect.
+- Real models were verified on a Mac, natively: Ollama, Whisper and Pocket TTS on Apple Silicon, with Ollama native (step 1) and the setup under "On a Mac". Ollama in Docker (`--profile ollama`) is CPU-only there and slower. Pinned versions are pocket-tts 4.0.1, torch 2.6.0 and faster-whisper 1.2.1. The `ollama/ollama` tag is unverified (override it with `OLLAMA_IMAGE_TAG`).
+- Review findings still open (see `handoff/review.md`):
+  - A pause longer than 600 ms while STT is still running is treated as barge-in and drops the first half of the sentence.
+  - If the call actor panics, it skips the Ollama unload and the wipe counter. RAM is still freed and zeroed on drop.
+  - The Vow's "logs" panel states the log policy; it doesn't measure it.
   - Plus 8 Low items.
-- **Rough edges:**
-  - At 390 px the top nav scrolls sideways.
-  - The API must run as a single process, because tickets and live calls are held in memory.
-    `ZEROMEMORY_MAX_CALLS` defaults to 2.
-- **Next:**
-  - Real-model latency measurements.
-  - Streaming TTS.
-  - Wipe bookkeeping that still runs when the actor panics.
-  - An opt-in "no swap" (`mlockall`) mode.
+- At 390 px the top nav scrolls sideways.
+- The API must run as a single process, because tickets and live calls are held in memory. `ZEROMEMORY_MAX_CALLS` defaults to 2.
+- Next: real-model latency measurements, streaming TTS, wipe bookkeeping that still runs when the actor panics, and an opt-in "no swap" (`mlockall`) mode.
 
 ## License
+
 MIT. See [LICENSE](LICENSE).

@@ -1,46 +1,39 @@
 # Heisen
 
-**Flaky tests, with proof.** A self-hosted flaky-test detector and quarantine manager for CI —
-an open-source alternative inspired by commercial flaky-test detection & quarantine tools.
+Heisen finds the flaky tests in your CI and keeps track of the ones you've decided to quarantine. You send it JUnit XML from your pipeline, and it tells you which tests are flaky, which are actually broken, and which quarantines are hiding something they shouldn't. It's self-hosted and MIT-licensed, an open-source alternative inspired by commercial flaky-test detection tools.
 
-A red build that has nothing to do with your change leaves two bad options: spend an hour proving it,
-or hit retry. Retry culture is how teams stop trusting CI, and how real regressions get waved through
-as "probably flaky". Heisen ingests your JUnit XML, tells flaky from broken with evidence, quarantines
-flaky tests with an owner and an expiry, and lets you simulate a quarantine policy before you enforce it.
+![Overview: flake matrix and policy simulator (dark)](docs/screenshots/overview-dark.png)
 
-![Overview — flake matrix and policy simulator (dark)](docs/screenshots/overview-dark.png)
+## Why
 
-## What's different
+Your PR goes red on a test you never touched. You can spend an hour proving it isn't your fault, or you can hit retry. Most people hit retry, and after a few months of that nobody trusts a red build anymore. That's how a real regression gets merged with a shrug and a "probably flaky".
 
-1. **Evidence, not a score.** A test is only called *flaky* when it both passed and failed on the
-   **same commit** — and Heisen shows you that exact pair of runs. A test that turns red on a commit
-   and stays red is *broken* (with the commit it broke on), never "flaky". Flip rates come with a
-   Wilson 95% confidence interval, so 1 failure in 3 runs doesn't look like 33% certainty.
-2. **Quarantines expire.** Every quarantine has an owner, a reason and an expiry (default 14 days).
-   Expired quarantines put the test back on the critical path and surface on the Quarantine screen —
-   no graveyard of skipped tests nobody remembers.
-3. **Simulate the policy before you enforce it.** Drag the thresholds (min flip rate, min evidence
-   pairs, window) and see live which tests would be quarantined, the re-runs and CI minutes saved —
-   and the **risk**: real failures the policy would have hidden.
-4. **Self-hosted.** Test names and failure messages never leave your network.
+I wanted a tool that only calls a test flaky when it can show you why, and that doesn't let a quarantine quietly become permanent.
+
+## What it does
+
+A test only gets labeled flaky when it passed and failed on the same commit. Heisen shows you that exact pair of runs, so you can open both logs and see for yourself. A test that goes red on a commit and stays red is labeled broken instead, along with the commit where it broke. Flip rates come with a Wilson 95% confidence interval, which keeps one failure in three runs from looking like a confident 33%.
+
+Every quarantine has an owner, a reason and an expiry date (14 days by default). When it runs out, the test goes back on the critical path and shows up on the Quarantine screen, so you don't end up with a pile of skipped tests nobody remembers adding.
+
+Before you turn on an automatic quarantine policy, you can try it out. Drag the thresholds (minimum flip rate, minimum evidence pairs, window) and watch the list of tests it would quarantine update, along with the re-runs and CI minutes it would save. It also shows the real failures that policy would have hidden, which is the number that usually changes people's minds.
+
+It runs on your own infrastructure, so test names and failure messages stay inside your network.
 
 | Light | Test detail | Quarantine |
 |---|---|---|
 | ![Overview light](docs/screenshots/overview-light.png) | ![Test detail](docs/screenshots/test-detail-dark.png) | ![Quarantine](docs/screenshots/quarantine-dark.png) |
 
-## Run it
+## Running it
 
 ```bash
 docker compose up --build
 # open http://localhost:3000 — demo login: admin@heisen.local / heisen-demo
 ```
 
-The demo seeds a deterministic project (`acme/monorepo`: ~450 tests, 12 suites, ~280 CI runs over
-90 days, ~140k results) with planted stories: timing- and order-dependent flakes, a test that genuinely
-broke on one commit and was fixed four days later, a hand-made quarantine that hid a real regression,
-an expired quarantine and one expiring tomorrow.
+The demo loads a made-up project, `acme/monorepo`, with about 450 tests in 12 suites and roughly 280 CI runs over 90 days (around 140k results). A few stories are planted in the data for you to find: flakes caused by timing and test order, a test that really did break on one commit and got fixed four days later, a hand-made quarantine that hid a real regression, an expired quarantine, and one that expires tomorrow.
 
-### Send it your CI results
+### Sending it your CI results
 
 ```bash
 curl -X POST "$HEISEN_URL/api/v1/projects/<project>/runs" \
@@ -50,12 +43,11 @@ curl -X POST "$HEISEN_URL/api/v1/projects/<project>/runs" \
   --data-binary @junit.xml
 ```
 
-Create the token on the Runs screen (its empty state walks you through it, including a GitHub Actions
-step). CI can ask which tests are quarantined with `GET /api/v1/projects/<project>/quarantine` (same token).
-JUnit dialects from JUnit, Jest, pytest, Playwright and cargo2junit are supported. Heisen was verified
-end-to-end by ingesting its own Playwright suite's JUnit reports (50 tests, 0 flaky).
+You create the token on the Runs screen. Until a project has any runs, that screen walks you through the setup, including a ready-made GitHub Actions step. Your CI can ask which tests are currently quarantined with `GET /api/v1/projects/<project>/quarantine`, using the same token.
 
-### Native (no Docker)
+Heisen reads the JUnit flavors produced by JUnit, Jest, pytest, Playwright and cargo2junit. As an end-to-end check, it was fed its own Playwright suite's reports (50 tests, 0 flaky).
+
+### Without Docker
 
 ```bash
 # Postgres 16 running; then
@@ -65,7 +57,7 @@ cd web && npm ci && API_PROXY=http://127.0.0.1:8080 npm run dev   # UI on :5173
 # add HEISEN_ALLOWED_ORIGINS=http://localhost:5173 to the API env for the dev proxy
 ```
 
-## Architecture
+## How it's built
 
 ```
 engine/   pure Rust domain crate, no I/O: classification (healthy/flaky/broken), flip rate + Wilson CI,
@@ -73,15 +65,13 @@ engine/   pure Rust domain crate, no I/O: classification (healthy/flaky/broken),
 api/      Axum + Tokio + sqlx (compile-checked queries, offline data in .sqlx/), Postgres 16.
           JUnit ingest (quick-xml, UNNEST bulk inserts, stats recomputed in the ingest transaction),
           session auth (argon2id, HttpOnly cookie, sliding), hashed per-project ingest tokens
-web/      Svelte 5 (runes) + TypeScript strict + Tailwind 4; typed client generated from the OpenAPI contract
-handoff/  design history: brief, design spec + mockups, OpenAPI 3.1 contract, schema, ADR, review notes
+web/      Svelte 5 (runes) + TypeScript strict + Tailwind 4; typed client generated from the OpenAPI spec
+handoff/  design history: brief, design spec + mockups, OpenAPI 3.1 spec, schema, ADR, review notes
 ```
 
-All domain logic lives in `engine/`; the UI never re-implements it. The policy simulator calls a preview
-endpoint over precomputed per-test window stats (~3 ms server time), debounced at 150 ms with stale
-requests aborted. The engine has no I/O, so it can later be compiled to WASM for in-browser preview.
+All the classification logic lives in `engine/`, and the frontend never duplicates it. When you drag a slider in the policy simulator, the UI waits 150 ms, cancels any request still in flight and asks the API, which answers from precomputed per-test stats in a few milliseconds. Because the engine does no I/O, it could later be compiled to WASM and run in the browser.
 
-## Tests & CI
+## Tests
 
 ```bash
 DATABASE_URL=postgres://postgres@127.0.0.1:5432/heisen_build cargo test --workspace   # 94 tests
@@ -90,21 +80,18 @@ cd web && npm run check && npm run lint && npm run build && npm run test:e2e    
 HEISEN_API_URL=http://127.0.0.1:8080 npm run test:integration                     # real-API smoke
 ```
 
-`ci/github-workflow.yml` (installed as `.github/workflows/heisen.yml` at the repo root) runs all of the
-above plus a Docker build of both images on every push touching `heisen/**`.
+`ci/github-workflow.yml` runs all of the above on every push that touches `heisen/**`, plus a Docker build of both images. To use it, install it as `.github/workflows/heisen.yml` at the repo root.
 
-Deploying to AWS (ECS Fargate + RDS + S3/CloudFront): see [DEPLOY_AWS.md](DEPLOY_AWS.md).
+Deploying to AWS (ECS Fargate, RDS, S3 and CloudFront) is covered step by step in [DEPLOY_AWS.md](DEPLOY_AWS.md).
 
-## What's rough
+## Known gaps
 
-- The Docker images and the CI workflow were written but not executed where Heisen was built (no Docker
-  daemon); the first push runs them for real.
-- Every ingest recomputes the project's stats inside the ingest transaction. Fine at demo scale
-  (~0.3 s); at ~1M results it would serialise concurrent uploads — incremental recompute is the next step.
-- The seeded demo admin password is the default when `HEISEN_SEED=1`; change it for anything non-local.
-- Test detail lists every evidence pair (no "show more" yet); the Quarantine table scrolls below ~1100 px.
-- No user management, SSO, PR comments or Slack — out of scope for v1.
+- The Docker images and the CI workflow have never actually run. The machine Heisen was built on had no Docker daemon, so the first push will be their first real test.
+- Every ingest recomputes the whole project's stats inside the ingest transaction. At demo scale that takes about 0.3 s. Around a million results it would start blocking concurrent uploads, so the next step is to recompute incrementally.
+- With `HEISEN_SEED=1`, the demo admin gets the default password. Change it before running this anywhere but your laptop.
+- Test detail lists every evidence pair with no "show more" yet. The Quarantine table needs horizontal scrolling below about 1100 px.
+- There's no user management, SSO, PR comments or Slack integration. Those were left out of v1 on purpose.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

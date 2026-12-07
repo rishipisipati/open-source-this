@@ -1,71 +1,72 @@
 # Open Source This
 
-An experiment in rebuilding existing enterprise software as open-source reworks, written almost entirely by an LLM.
+This repo is an experiment. I take a piece of commercial software, usually something enterprise teams pay a lot per seat for, and have an LLM rebuild it as a self-hostable open-source app. Almost all of the code and docs here were written by the model. I pick the targets, review the results and commit them.
 
-Each folder here is a working, self-hostable app built from an existing commercial product. The goal isn't a pixel-perfect copy. Each rework rebuilds the core workflow people pay for, then tries to improve on it: faster, local-first, more transparent, easier to extend.
+Nothing here is a pixel-for-pixel copy. Each project rebuilds the part of the product people actually pay for and then tries to do one or two things better than the original. Usually that means it runs on your own machine, shows its work, or lets you try out a change before you commit to it.
 
 ## Why
 
-I mainly want to learn **how far LLMs can be pushed toward professional-grade software**. That means more than demos: real products with a real front end, a real backend, tests, Docker and deployment docs. Every project asks the same question: if you give a model one shot at a real product category, how close does it get to something you'd ship?
+Mostly I want to find out how close an LLM can get to software I'd actually ship. A demo that looks good in a screenshot isn't enough. I want a real frontend and backend, tests that pass, a linter with nothing to complain about, Docker, and deployment docs someone could follow.
 
-What I'm watching for:
+Here's what I look at in each one:
 
-- **Product judgment:** Can it work out what users actually pay for and cut scope to a slice that's actually good?
-- **Design quality:** Does the UI feel deliberate and distinctive, or generic and templated?
-- **Engineering quality:** Does it type-check, test cleanly and lint without warnings? Does it hold up under scripted interaction?
-- **Self-critique:** Does it screenshot its own work, catch what's wrong and fix it before calling it done?
-- **Honesty:** Does it say what's rough, what wasn't verified and what's next?
+- Does it figure out what customers are really paying for, and cut the scope down to a slice that's good rather than a broad one that's thin?
+- Does the UI look like someone designed it, or like a template?
+- Does it type-check, pass its tests and lint clean? Does it survive being clicked through by a script?
+- Does it screenshot its own work, notice what's off and fix it before saying it's done?
+- Is it upfront about what's rough, what it couldn't verify and what should come next?
 
-The goal is to see how far I can push my 20$ Claude Pro subscription. 
-## How each project is made
+I'm also curious how far I can stretch a $20 Claude Pro subscription.
 
-Each project is built in a single automated run:
+## How a project gets made
 
-1. **Pick a product.** The run takes one company and checks that it has a real software product people use, as opposed to a service, hardware or a marketplace whose value is the network. It also checks that the core workflow can be shown with seed data or public data, and that nothing makes it illegal to run for real: no moving money, no licensed content, no regulated advice.
-2. **Write a concept.** It studies the product, defines the core experience and commits to 2–3 concrete ways the open-source version will be *better*.
-3. **Build it.** The front end is Svelte 5 + TypeScript + Tailwind. When the product needs persistence, sync or feeds, the back end is Rust (Axum + Tokio + SQLite). Every project includes `docker-compose.yml`, a README and step-by-step AWS deployment docs.
-4. **Repeat until it's ready to show.** The run builds, tests, screenshots each flow in a headless browser, critiques what it sees, fixes it and repeats.
-5. **Ship it here** as a self-contained folder.
+Each project comes out of one automated run.
+
+1. **Pick a product.** The run starts from a company and checks that there's a real piece of software to rebuild. A service, a hardware business or a marketplace that only works because of its network doesn't count. It also checks that the core workflow can be shown with seed data or public data, and that running it for real wouldn't need anything off-limits: no moving money, no licensed content, no regulated advice.
+2. **Write a brief.** The model studies the product, works out the core experience and commits to a couple of concrete ways the open-source version should be better.
+3. **Build it.** The frontend is Svelte 5, TypeScript and Tailwind. The backend is Rust with Axum. The first few projects used SQLite, and everything since Tranche uses Postgres. Every project ships with a `docker-compose.yml`, a README and a step-by-step AWS deployment guide.
+4. **Check it.** The run builds the project, runs the tests, clicks through every screen in a headless browser, looks at the screenshots, fixes what it doesn't like and goes around again.
+5. **Drop it here** as a self-contained folder.
 
 ## Projects
 
-| Project | Category it reworks | What's different |
+| Project | What it reworks | What's different about it |
 |---|---|---|
-| [**Sluice**](sluice/) | Low-code business process automation | A canvas process designer you can simulate instantly in the browser, plus a small Rust engine that runs processes with a shared task inbox |
-| [**Porchlight**](porchlight/) | Short-term-rental property management | A drag-and-drop multi-property calendar with live conflict checks, a single guest inbox with template previews, and open iCal channel sync |
-| [**Shiftloom**](shiftloom/) | Workforce management for hourly teams | Demand forecast → staffing needs → an auto-scheduler that explains each shift → a drag-and-drop board with live labor-rule checks and a calendar feed for every employee |
-| [**Tranche**](tranche/) | Equity management / cap tables | A dated, append-only ownership ledger you can scrub to any date, a live round modeler and exit waterfall where every number can show its math step by step, exact-fraction engine (Rust + mirrored TS), Postgres |
-| [**Muster**](muster/) | Remote monitoring & management (RMM) for MSP/IT fleets | A live fleet health grid driven by a built-in 240-device simulator, alerts that show the samples and hysteresis behind them, and patch rings with an automatic circuit breaker; Rust + Svelte 5 + Postgres |
-| [Lintel](lintel/) | Workforce identity & sign-on policy consoles | Draft policies preview their impact on the whole directory × every app before publish; every decision (simulator, heatmap, real OIDC sign-in) carries an explainable trace; versioned policy-as-data, self-hosted |
-| [**Cairn**](cairn/) | K–12 adaptive assessment & progress monitoring | An explainable Rasch adaptive math screener with a live, replayable ability trace and a built-in simulated student, an open item bank generated from templates, local norms with editable tier cuts (live impact preview), and growth charts whose decision rule says which rule fired; Rust + Svelte 5 + Postgres |
-| [**Coffer**](coffer/) | Enterprise content clouds / secure file sharing & governance | Governs files in place in a bucket you own (nothing migrates); a Reach map shows what any person, guest, group or AI agent can reach and why, with drag-to-grant blast-radius previews; agents are scoped principals whose every query leaves a receipt of what was returned and withheld; Rust + Svelte 5 + Postgres |
-| [**Ullage**](ullage/) | Fuel supply & dispatch for fuel retailers/wholesalers | A drag-and-drop dispatch board where every move is re-checked live (runout, compartment ullage fit, shift hours, landed $/gal), explainable best-buy ranking by landed cost under contract allocations, and a built-in deterministic tank/price simulator; Rust + Svelte 5 + Postgres |
-| [**Church of Zero Memory**](zeromemory/) | Real-time AI voice-agent apps (talk to personas with expressive avatars and many voices) | Fully local (Ollama, Whisper, Pocket TTS streaming speech). Every call is wiped from RAM the moment it ends and returns a counts-only wipe receipt; no transcript can be stored by construction, enforced by privacy tests; a sim engine demos it with no models |
-| [**Winnow**](winnow/) | Legal e-discovery review | Your evidence stays in your own Postgres and disk with no per-gigabyte fees; email threads, exact and near-duplicates and privilege suggestions each show why; a prioritized review queue with a built-in recall check you can defend; Rust + Tantivy + Svelte 5 + Postgres |
-| [**Hashmark**](hashmark/) | Sports video analysis (live coding + timeline) | Browser-based and self-hosted, footage stays on your disk; hotkey coding on a multi-lane timeline with server-normalised instances; every matrix cell and sorter result explains itself; a built-in match simulator with ground truth that scores your coding (precision/recall/offset) to train analysts; Rust + Svelte 5 + Postgres |
-| [**Switchyard**](switchyard/) | Lifecycle messaging / journey builder | Live dry-run of your unsaved journey against your real profiles and last 14 days of events; every branch, suppression and quiet-hours deferral explains itself per profile; one Rust engine for simulation and the live runner, holdout uplift with a confidence interval; Rust + Svelte 5 + Postgres |
-| [**Wayfold**](wayfold/) | Trip planning & intent-driven travel search for travel brands | Explainable ranking of your own inventory (per-traveler score breakdowns), a drag-and-drop day timeline where every move is re-checked live by the server (hours, travel time, budget, pace), and a group solver that makes the least-happy traveler happier first; Rust + Svelte 5 + Postgres |
-| [**Gatecrash**](gatecrash/) | Quiz & flashcard study apps (original game) | An adaptive quiz played as a low-poly motorcycle ride: steer into the gate with the right answer and throttle through. Classic is an endless ride with pips and rematch gates; Speedrun clears a whole bank against a server-kept clock with splits, a PB ghost, medals and fluency tracking (New → Fluent → Locked in); import your own CSV/JSON banks; Rust + three.js + Svelte 5 + Postgres |
-| [**Seedline**](seedline/) | Social-commerce affiliate programs (creator outreach, sample requests, creator CRM) | Explainable sample auto-approve rules: every verdict shows each condition's actual value, and editing a draft replays it live against the last 90 days of requests (spend, GMV, ROI delta, every creator whose verdict would flip); honest per-creator ROI (COGS + shipping + commission vs attributed GMV); keyboard-first triage inbox; deterministic shop simulator; Rust + Svelte 5 + Postgres |
-| [**Plumbline**](plumbline/) | Certification exam development & computer-based testing | A form builder that evaluates the unsaved draft live (blueprint coverage, projected KR-20, pass rate at the cut) with explainable auto-fill, an in-browser timed player, and item analysis where every statistic shows its formula and inputs |
-| [**Locus**](locus/) | Online graphing calculators (embeddable, licensed to test platforms) | Every root, extremum, intersection and regression shows how it was found (method, bracket, iterations, residual); share links and embeds carry assessment profiles (View/Explore, features turned off) enforced by the engine itself, not just hidden; version history with ghosted overlay diff; the math engine is an open, documented HTTP API; Rust + Svelte 5 + Postgres |
-| [**Heisen**](heisen/) | Flaky-test detection & quarantine for CI | Calls a test flaky only with proof (a pass and a fail on the same commit, shown as the exact run pair) and tells it apart from a genuinely broken test; quarantines carry an owner and expire; a live policy simulator shows tests quarantined, re-runs saved and the real failures a policy would hide; JUnit ingest + CI quarantine API; Rust + Svelte 5 + Postgres |
+| [**Sluice**](sluice/) | Low-code business process automation | You draw a process on a canvas and can run it right there in the browser. A small Rust engine runs it for real, with a shared task inbox. |
+| [**Porchlight**](porchlight/) | Short-term-rental property management | One drag-and-drop calendar across all your properties that catches double bookings as you move things, plus a single guest inbox and plain iCal sync. |
+| [**Shiftloom**](shiftloom/) | Workforce scheduling for hourly teams | It goes from a demand forecast to a full schedule and tells you why each shift is there. Drag a shift and labor rules are re-checked on the spot. Every employee gets a calendar feed. |
+| [**Tranche**](tranche/) | Cap tables and equity management | Ownership is a dated ledger you can rewind to any day. Model a round or an exit and any number will show you the math behind it. |
+| [**Muster**](muster/) | Remote monitoring for IT fleets | A live health grid fed by a built-in 240-device simulator. Each alert shows the samples that set it off. Patch rollouts stop themselves when too many machines fail. |
+| [**Lintel**](lintel/) | Workforce sign-on and access policies | Before you publish a policy change, it shows you who in the directory would gain or lose access to which apps. Every sign-in decision can be traced back to the rule that made it. |
+| [**Cairn**](cairn/) | Adaptive math screening for K–6 | An adaptive math screener where you can replay how it settled on a student's level, with a simulated student for demos. It also has growth charts that say which decision rule they applied. |
+| [**Coffer**](coffer/) | Enterprise file sharing and governance | It governs files where they already sit, in a bucket you own. A map shows who and what can reach each file, and AI agents get scoped access with a record of every query. |
+| [**Ullage**](ullage/) | Fuel supply and dispatch | A dispatch board that re-checks each load as you drag it: will the tank run dry, does it fit, is the driver over hours, what does it cost per gallon. A tank and price simulator is built in. |
+| [**Church of Zero Memory**](zeromemory/) | Real-time AI voice agents | Talk to voice personas that run entirely on your machine. Each call is wiped from memory the moment it ends, and tests check that no transcript can be saved. |
+| [**Winnow**](winnow/) | Legal e-discovery review | Your evidence stays on your own Postgres and disk with no per-gigabyte fees. Threads, near-duplicates and privilege flags all show their reasoning, and a built-in recall check gives you a number to stand behind when you stop reviewing. |
+| [**Hashmark**](hashmark/) | Sports video analysis | Tag game footage with hotkeys on a multi-lane timeline in the browser. A match simulator with known answers grades your tagging, which makes it useful for training analysts. |
+| [**Switchyard**](switchyard/) | Lifecycle messaging journeys | Test-run a journey you haven't saved yet against your real customers and the last two weeks of events, and see why each person went down each branch. |
+| [**Wayfold**](wayfold/) | Trip planning for travel brands | Drag stops around a day plan and the server re-checks opening hours, travel time and budget. For groups, it makes the least happy traveler happier first. |
+| [**Gatecrash**](gatecrash/) | Quiz and flashcard study (original game) | An adaptive quiz you play on a low-poly motorcycle, steering into the gate with the right answer. Speedrun mode races a whole question bank against the clock. |
+| [**Seedline**](seedline/) | Creator affiliate programs for social commerce | Edit your sample auto-approve rules and see how they would have played out over the last 90 days before you save. It also shows each creator's real ROI once samples and shipping are counted. |
+| [**Plumbline**](plumbline/) | Certification exam development | Build an exam form and watch blueprint coverage, reliability and pass rate update as you go. Then deliver it in a timed browser player and analyze every item afterwards. |
+| [**Locus**](locus/) | Online graphing calculators | Every root, intersection and regression tells you how it was found. Embeds can lock features for exams, and the engine enforces that instead of just hiding buttons. |
+| [**Heisen**](heisen/) | Flaky-test detection for CI | A test is only called flaky when it passed and failed on the same commit, and you can see both runs. Quarantines have an owner and expire (after 14 days by default). |
 
-Every project runs the same way:
+Every project starts the same way:
 
 ```bash
 cd <project>
 docker compose up --build
 ```
 
-Each project's README has the port, local dev instructions, screenshots and architecture notes.
+Each project's README has the port, the demo login, how to run it without Docker, screenshots and notes on how it's put together.
 
 ## Ground rules
 
-- **No copying.** Each project gets an original name and visual identity. No logos, branding, copy or proprietary assets from the products that inspired them. Each one is described as "an open-source alternative inspired by *a category*", not as a clone of a named product.
-- **Not affiliated** with any of the companies whose products inspired these reworks.
-- **Demo data is fictional.** Sample businesses, people and history are generated.
-- **Built by an LLM, reviewed by a human.** Treat these as strong prototypes, not audited production software. Each README lists what's still rough.
+- Every project has its own name and look. Nothing is copied from the products that inspired them: no logos, branding, copy or other assets. Each one is described as an open-source alternative inspired by a category of software, never as a clone of a specific product.
+- None of this is affiliated with the companies whose products inspired it.
+- All demo data is made up. The businesses, people and history are generated.
+- An LLM wrote these and a human reviewed them. Treat them as solid prototypes rather than audited production software. Each README has a "Known gaps" section that says what's still rough.
 
 ## License
 

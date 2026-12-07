@@ -1,23 +1,22 @@
 # Muster
 
-**A self-hosted RMM console: watch a whole fleet of endpoints live, find out why an alert fired, run scripts and roll out patches in stages.**
-
-Muster is an open-source alternative inspired by the remote monitoring & management (RMM) consoles that MSPs and IT teams use.
-It comes with a fleet simulator that drives 240 devices across 6 client organisations, so the demo always has something happening:
-a database server running out of disk, a CPU-pegged app server, a warehouse site dropping offline, a memory leak on a teller PC.
+Muster is a self-hosted console for MSPs and IT teams: watch a fleet of endpoints live, see why an alert fired, run scripts and roll out patches in stages. It's an open-source alternative inspired by remote monitoring and management (RMM) consoles. It ships with a fleet simulator that drives 240 devices across 6 client organizations, so the demo always has something going on: a database server running out of disk, a CPU-pegged app server, a warehouse site dropping offline, a memory leak on a teller PC.
 
 ![Fleet, dark](docs/screenshots/fleet-dark.png)
 
-## What makes it different
+## Why
 
-1. **Alerts explain themselves.** Every alert shows the monitor rule, the exact samples that tripped it and the hysteresis behind it:
-   it opens after *N* consecutive breaches and resolves itself after *M* healthy samples. That stops alerts flapping and alert storms.
-2. **Patch rings with a circuit breaker.** An approved patch goes out Canary (5 %) → Early (25 %) → Broad. Each ring has a failure-rate limit.
-   If a ring goes over its limit, the rollout halts on its own and tells you why ("5 of 42 devices failed (11.9 %), over the 10 % limit").
-3. **Self-hosted and keyboard-first, with no per-endpoint licence.** Start it with one `docker compose up`.
-   Triage alerts with j / k / a / r, press ⌘K to jump to any device, and use `g f`, `g a`, `g r`, `g p` to move between screens.
-4. **Open agent protocol.** The simulator calls the same ingest service as `POST /api/agent/checkin`, using a per-device bearer token stored hashed.
-   A real agent only has to speak that one endpoint.
+It's 2 a.m. and a disk alert keeps opening and closing. Last night's patch went to every machine at once, and you're learning which ones broke one ticket at a time. I wanted alerts that show their evidence and rollouts that stop themselves.
+
+## What it does
+
+Every alert shows the monitor rule, the exact samples that tripped it and the hysteresis behind it. It opens after *N* consecutive breaches and resolves itself after *M* healthy samples, which stops flapping and alert storms.
+
+An approved patch goes out in rings: Canary (5 %), then Early (25 %), then Broad. Each ring has a failure-rate limit. If a ring goes over, the rollout halts and tells you why ("5 of 42 devices failed (11.9 %), over the 10 % limit").
+
+Triage alerts with j / k / a / r, press ⌘K to jump to any device, and use `g f`, `g a`, `g r`, `g p` to switch screens. There's no per-endpoint license, and one `docker compose up` starts it.
+
+The simulator calls the same ingest service as `POST /api/agent/checkin`, with a per-device bearer token stored hashed. A real agent only has to speak that one endpoint.
 
 | Alerts triage | Staged rollout, halted by the breaker |
 |---|---|
@@ -25,17 +24,38 @@ a database server running out of disk, a CPU-pegged app server, a warehouse site
 
 Light theme: [fleet-light.png](docs/screenshots/fleet-light.png)
 
-## Screens
+### Screens
 
-- **Fleet** shows a live health grid with one tile per device, grouped by client and coloured by its worst metric.
-  Tiles pulse when an alert opens. You can move around the grid with the arrow keys and open a device's details in a side drawer.
-- **Device** shows 24 h CPU, memory and disk charts with threshold lines, plus the device's open alerts, recent script runs and pending patches.
+- **Fleet** is a live health grid with one tile per device, grouped by client and colored by its worst metric. Tiles pulse when an alert opens. Arrow keys move around it, and device details open in a side drawer.
+- **Device** has 24 h CPU, memory and disk charts with threshold lines, plus the device's open alerts, recent script runs and pending patches.
 - **Alerts** is an inbox you can work entirely from the keyboard. A "why" pane shows the evidence chart and the alert's timeline.
-- **Automation** holds the script library and lets you run a script on a set of devices, with each device's results arriving live.
-  You also edit monitors here.
-- **Patches** has the patch catalogue and the rollouts. Each rollout shows its ring lanes filling in real time, with start, pause, resume and cancel controls.
+- **Automation** holds the script library and runs a script on a set of devices, with each device's result arriving live. Monitors are edited here too.
+- **Patches** has the patch catalog and the rollouts. Each rollout shows its rings filling in real time, with start, pause, resume and cancel controls.
 
-## Architecture
+## Running it
+
+### Docker
+
+```bash
+cp .env.example .env
+docker compose up --build
+# open http://localhost:8080 — sign in as admin@muster.local / Muster-Demo-2026!
+```
+
+### Without Docker
+
+```bash
+# Postgres 16 running locally, then:
+cd api
+DATABASE_URL=postgres://postgres@localhost:5432/muster MUSTER_SEED=true MUSTER_SIMULATOR=on \
+MUSTER_ADMIN_PASSWORD='Muster-Demo-2026!' MUSTER_COOKIE_SECURE=false MUSTER_PUBLIC_ORIGIN=http://localhost:5173 \
+MUSTER_BIND=127.0.0.1:8080 cargo run
+cd ../web && npm install && MUSTER_API_TARGET=http://127.0.0.1:8080 npm run dev   # http://localhost:5173
+```
+
+Deploying to AWS (ECS Fargate, RDS, S3 and CloudFront) is covered in [DEPLOY_AWS.md](DEPLOY_AWS.md).
+
+## How it's built
 
 ```
 browser ── nginx (SPA + /api proxy, SSE unbuffered, security headers)
@@ -48,34 +68,11 @@ browser ── nginx (SPA + /api proxy, SSE unbuffered, security headers)
                  Postgres 16 (24 h sample retention, BRIN-indexed)
 ```
 
-- All domain logic lives in the Rust API. The Svelte 5 frontend (runes, TS strict, Tailwind 4) only renders what the API computes.
-  Its typed client is generated from the OpenAPI file.
-- Auth uses argon2id passwords and server-side sessions in an HttpOnly cookie that slides its expiry.
-  State-changing requests must pass an Origin check (CSRF), and logins are rate-limited; the limiter fails closed.
-- Design history is kept in `handoff/`: the brief, design spec and mockups, the API contract, the ADR and the review.
+All the domain logic lives in the Rust API. The Svelte 5 frontend (runes, strict TypeScript, Tailwind 4) only renders what the API computes, via a typed client generated from the OpenAPI file.
 
-## Run it
+Auth uses argon2id passwords and server-side sessions in an HttpOnly cookie with a sliding expiry. State-changing requests have to pass an Origin check (CSRF), and logins are rate-limited by a limiter that fails closed.
 
-**Docker (recommended)**
-
-```bash
-cp .env.example .env
-docker compose up --build
-# open http://localhost:8080 — sign in as admin@muster.local / Muster-Demo-2026!
-```
-
-**Native**
-
-```bash
-# Postgres 16 running locally, then:
-cd api
-DATABASE_URL=postgres://postgres@localhost:5432/muster MUSTER_SEED=true MUSTER_SIMULATOR=on \
-MUSTER_ADMIN_PASSWORD='Muster-Demo-2026!' MUSTER_COOKIE_SECURE=false MUSTER_PUBLIC_ORIGIN=http://localhost:5173 \
-MUSTER_BIND=127.0.0.1:8080 cargo run
-cd ../web && npm install && MUSTER_API_TARGET=http://127.0.0.1:8080 npm run dev   # http://localhost:5173
-```
-
-Deploying to AWS (ECS Fargate, RDS, S3 + CloudFront) is covered step by step in [DEPLOY_AWS.md](DEPLOY_AWS.md).
+`handoff/` holds the design history: the brief, design spec and mockups, the OpenAPI spec, the ADR and the review.
 
 ## Tests
 
@@ -87,13 +84,12 @@ cd web && npm run test:e2e      # Playwright flows + axe accessibility scans, ag
 cd web && SMOKE_BASE_URL=http://localhost:8080 SMOKE_PASSWORD='Muster-Demo-2026!' npm run test:smoke   # against a real stack
 ```
 
-## What's rough / next
+## Known gaps
 
-- The Docker images haven't been built yet; the API, the web app and the tests were all run natively. `docker compose config` passes.
-- The open-alerts panel on the Fleet screen can show fewer rows than the summary's "Open alerts" count.
-- Login lockout behaves slightly differently for unknown and real accounts. The rate limiter is per process. Run-result SSE events re-count statuses per result.
-  `handoff/review.md` lists these and the other review notes.
-- There is no real agent yet: the protocol is documented and tested, and a small cross-platform agent is the obvious next step.
+- The Docker images haven't been built yet. The API, the web app and the tests were all run natively, and `docker compose config` passes.
+- The open-alerts panel on the Fleet screen can show fewer rows than the "Open alerts" count in the summary.
+- Login lockout behaves slightly differently for unknown and real accounts. The rate limiter is per process. Run-result SSE events re-count statuses for every result. `handoff/review.md` lists these and the other review notes.
+- There's no real agent yet. The protocol is documented and tested, and a small cross-platform agent is the next step.
 
 ## License
 

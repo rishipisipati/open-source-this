@@ -1,44 +1,44 @@
-# coffer
+# Coffer
 
-**A self-hosted governance plane for the files you already own.** Coffer indexes your bucket *in place*, layers collaboration grants, classification labels and share links on top, and answers one question better than anything else: **who — person, guest or AI agent — can reach this, and why?**
-
-An open-source alternative inspired by enterprise content clouds. Rust + Svelte 5 + Postgres, MIT licensed.
+Coffer governs the files you already keep in your own bucket. It indexes the bucket in place, layers collaboration grants, classification labels and share links on top, and tells you who (person, guest or AI agent) can reach any file, and why. It's an open-source alternative inspired by enterprise content clouds, built with Rust, Svelte 5 and Postgres, and MIT-licensed.
 
 ![Reach map: dragging the Contractors group onto Legal previews the blast radius before anything changes](docs/screenshots/reach-preview-light.png)
 
-## Why it exists
+## Why
 
-Enterprise content clouds ask you to move your files into them before they will secure them or let AI use them. Coffer flips that:
+Someone asks if contractors can see the Legal folder, and the next hour goes into group memberships, inherited grants and a share link nobody remembers making. Now add an AI assistant searching on someone's behalf.
 
-1. **Nothing moves.** Your bytes stay in your bucket (local disk, or S3 with the `s3` cargo feature). Coffer keeps an index and a policy layer; a scan picks up what was added, changed or removed. Keys never leave your account, so your compliance story is your cloud's story.
-2. **Every access decision explains itself, and every change is previewed.** The Reach engine computes effective access for any principal with a step-by-step trace (membership → grant → inheritance → label rule). Before a grant or a label-rule change commits you see its blast radius: files gained and lost by label, who is affected, and what a rule keeps out.
-3. **AI agents are first-class principals with receipts.** An agent is an identity owned by a user with a folder scope. Its reach is the owner's reach ∩ its scope − labels that block agents, computed by the same engine. Agents query through a bearer-token API (`POST /api/agent-api/search`, ready for an LLM or MCP client); every query writes a receipt listing what came back and how many files were withheld, grouped by reason.
+Enterprise content clouds ask you to move your files into them before they'll secure them or let AI use them. I wanted to leave the files where they are and put the policy layer on top.
 
-## Screens
+## What it does
 
-| | |
-|---|---|
-| **Reach** (signature) | Pick any person, guest, group or agent; a squarified treemap shows how much of each folder they reach, with label-blocked files hatched. Drag a principal onto a tile (or Space, then Enter) for a live preview, then commit with Ctrl/⌘+Enter. Click a tile for its trace. |
-| **Files** | Tree, keyboard-driven grid, drawer with Preview / Access (who and *why*) / Label / Links, upload, new folder, rename, trash, Share with live preview. |
-| **Agents** | Create scoped agents (token shown once), run queries as an agent, see withheld counts, browse receipts, copy the curl snippet. |
-| **Audit** | Filterable event log with cursor paging and a JSON detail drawer. |
-| **Policy** | Label × (external / agents / links) rule matrix with previewed impact before saving; sources with Scan now. |
+Your bytes stay in your bucket, on local disk or in S3 with the `s3` cargo feature. Coffer keeps an index and a policy layer, and a scan picks up what was added, changed or removed. Keys never leave your account, so your compliance story is your cloud's story.
+
+The Reach engine works out effective access for any principal, with a step-by-step trace (membership → grant → inheritance → label rule). Before a grant or label-rule change commits, you see its blast radius: files gained and lost by label, who is affected, and what a rule keeps out.
+
+An AI agent is an identity owned by a user, with a folder scope. It reaches what its owner reaches inside that scope, minus labels that block agents, computed by the same engine. Agents query through a bearer-token API (`POST /api/agent-api/search`, ready for an LLM or MCP client). Every query writes a receipt listing what came back and how many files were withheld, grouped by reason.
+
+- Reach: pick any person, guest, group or agent, and a squarified treemap shows how much of each folder they reach, with label-blocked files hatched. Drag a principal onto a tile (or Space, then Enter) for a live preview; commit with Ctrl/⌘+Enter. Click a tile for its trace.
+- Files: tree, keyboard-driven grid, and a drawer with Preview / Access (who and why) / Label / Links. Upload, new folder, rename, trash, and Share with a live preview.
+- Agents: create scoped agents (token shown once), run queries as an agent, see withheld counts, browse receipts and copy the curl snippet.
+- Audit: a filterable event log with cursor paging and a JSON detail drawer.
+- Policy: a matrix of labels against the external, agent and link rules, with the impact previewed before you save. Also sources, with Scan now.
 
 ![Files in dark mode](docs/screenshots/files-dark.png)
 ![Reach preview in dark mode](docs/screenshots/reach-preview-dark.png)
 
-Keyboard: `/` search · `g f` `g r` `g a` `g l` `g p` to jump · `?` for all shortcuts. Light, dark and system themes.
+`/` searches, `g f` `g r` `g a` `g l` `g p` jump between screens, and `?` lists all shortcuts. Light, dark and system themes.
 
-## Run it
+## Running it
 
 ```bash
 docker compose up --build
 # open http://localhost:8080 — sign in as admin@fernhill.example / fernhill-demo-2026 (demo seed)
 ```
 
-The seed creates a fictional company, Fernhill Labs: 40 users (6 external guests), 8 groups, 3 agents, ~2,400 text/markdown/CSV files written to a local bucket and indexed by a real scan, plus share links, 300 audit events and 20 receipts. Set `COFFER_SEED=` (empty) to start clean. See `.env.example` for all settings.
+The seed creates Fernhill Labs, a made-up company with 40 users (6 of them external guests), 8 groups and 3 agents. About 2,400 text, Markdown and CSV files are written to a local bucket and indexed by a real scan, plus share links, 300 audit events and 20 receipts. Set `COFFER_SEED=` (empty) to start clean. `.env.example` lists every setting.
 
-### Native (no Docker)
+### Without Docker
 
 ```bash
 # Postgres 16 running locally; then
@@ -53,7 +53,7 @@ COFFER_API_URL=http://127.0.0.1:8081 COFFER_PUBLIC_ORIGIN=http://127.0.0.1:4173 
 
 For frontend work without a backend: `npx @stoplight/prism-cli mock handoff/arch/openapi.yaml -p 4010` and `npm run dev`.
 
-## Architecture
+## How it's built
 
 ```
 web (Svelte 5 runes, TS strict, Tailwind 4)  ──/api──▶  api (Rust: Axum, Tokio, sqlx)  ──▶  Postgres 16
@@ -62,13 +62,15 @@ web (Svelte 5 runes, TS strict, Tailwind 4)  ──/api──▶  api (Rust: Axu
                                                            └──▶  Storage trait: local FS | S3 (feature `s3`)
 ```
 
-- **All domain logic lives in the API.** The frontend asks for computed results (previews are debounced ~150 ms) and never re-implements access rules.
-- **Reach engine:** a per-request read-only snapshot (folder tree, grants, labels, rules) at REPEATABLE READ; folder-level evaluation with file-level overrides; previews apply changes to a cloned snapshot and never write. A `policy_version` bumped by database triggers guards every commit against stale previews (409 `stale_policy`).
-- **Agent search:** Postgres full-text search filtered in SQL by the same decisions; withheld files are counted once by first failing check (owner lacks access → outside scope → label blocks agents) and never leave the database.
-- **Security:** argon2id passwords, server-side sessions in an HttpOnly cookie with sliding expiry, CSRF via Origin check, fail-closed login rate limit, hashed agent and link tokens, read-only "view as" (GET only), path-safe storage keys, nosniff downloads, strict security headers in nginx.
-- Design history (brief, design spec, mockup, OpenAPI contract, ADR, review) is in [`handoff/`](handoff/).
+All domain logic lives in the API. The frontend asks for computed results (previews are debounced by about 150 ms) and never re-implements access rules.
 
-Deploying to AWS (ECS Fargate + RDS + S3 + CloudFront): see [DEPLOY_AWS.md](DEPLOY_AWS.md).
+Per request, the Reach engine takes a read-only snapshot of the folder tree, grants, labels and rules at REPEATABLE READ. It evaluates per folder with file-level overrides, and previews apply changes to a cloned snapshot without writing. A `policy_version`, bumped by database triggers, guards every commit against a stale preview (409 `stale_policy`).
+
+Agent search is Postgres full-text search, filtered in SQL by the same decisions. Each withheld file is counted once, under the first check it fails (owner lacks access → outside scope → label blocks agents), and never leaves the database.
+
+For security: argon2id passwords, server-side sessions in an HttpOnly cookie with sliding expiry, an Origin check against CSRF, a fail-closed login rate limit, hashed agent and link tokens, a read-only "view as" (GET only), path-safe storage keys, nosniff downloads, and strict security headers in nginx.
+
+The design history (brief, design spec, mockup, OpenAPI spec, ADR, review) is in [`handoff/`](handoff/). For AWS (ECS Fargate, RDS, S3 and CloudFront), see [DEPLOY_AWS.md](DEPLOY_AWS.md).
 
 ## Tests
 
@@ -79,15 +81,16 @@ cd web && npx svelte-check --fail-on-warnings && npx eslint . && npx playwright 
 COFFER_E2E_BASE_URL=http://127.0.0.1:4173 npx playwright test -c playwright.integration.config.ts   # smoke against a real API
 ```
 
-## What's rough / next
+## Known gaps
 
-- Agent tokens can't be rotated or revoked yet (needs a contract addition); disabled owners' tokens are rejected.
-- A scan treats keys missing from a *partial* listing as removed, and a returning key gets a new id (its grants and links don't come back). An empty listing over a non-empty index is refused.
-- Managers can downgrade a Restricted label; `anyone` links are governed by the link rule, not the external-access rule. Both are policy choices to tighten.
-- The snapshot is rebuilt on every request (~ms at demo scale); a version-keyed cache is the planned 10x step.
-- Folder share links return 409 in v1; the S3 backend compiles (`cargo check --features s3`) but has no tests yet; text extraction is limited to text/markdown/CSV/JSON.
+- Agent tokens can't be rotated or revoked yet (that needs an OpenAPI spec addition). Disabled owners' tokens are rejected.
+- A scan treats keys missing from a *partial* listing as removed, and a key that comes back gets a new id, so its grants and links don't return. An empty listing over a non-empty index is refused.
+- Managers can downgrade a Restricted label, and `anyone` links are governed by the link rule rather than the external-access rule. Both are policy choices to tighten.
+- The snapshot is rebuilt per request (milliseconds at demo scale). A version-keyed cache is the planned 10x step.
+- Folder share links return 409 in v1. The S3 backend compiles (`cargo check --features s3`) but has no tests yet.
+- Text extraction is limited to text, Markdown, CSV and JSON.
 - Full review notes: [`handoff/review.md`](handoff/review.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
