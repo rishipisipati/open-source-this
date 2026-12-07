@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT r.test_case_id, r.run_id\n           FROM results r\n           JOIN runs ru ON ru.id = r.run_id\n           JOIN broken_streaks b ON b.test_case_id = r.test_case_id\n                AND r.run_id >= b.from_run_id AND (b.to_run_id IS NULL OR r.run_id <= b.to_run_id)\n           WHERE b.project_id = $1 AND r.test_case_id = ANY($2) AND r.outcome = 1\n             AND ru.started_at > now() - make_interval(days => $3::int)\n           ORDER BY r.test_case_id, r.run_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "test_case_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "run_id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int8Array",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "a1e1a124cd4b177fc2e309602fc33c93699f3b4a553ed4a13df37268139ae520"
+}

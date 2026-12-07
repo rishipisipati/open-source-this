@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO policies (project_id, min_flip_rate, min_evidence_pairs, window_days, expires_in_days, applied_by, applied_at)\n           VALUES ($1, $2, $3, $4, $5, $6, $7)\n           ON CONFLICT (project_id) DO UPDATE SET\n             min_flip_rate = excluded.min_flip_rate, min_evidence_pairs = excluded.min_evidence_pairs,\n             window_days = excluded.window_days, expires_in_days = excluded.expires_in_days,\n             applied_by = excluded.applied_by, applied_at = excluded.applied_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Float8",
+        "Int2",
+        "Int2",
+        "Int2",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c0206f7bde0d4a1d34c616332f024f37c5a1330e648067d1a16bc8d13fb11793"
+}

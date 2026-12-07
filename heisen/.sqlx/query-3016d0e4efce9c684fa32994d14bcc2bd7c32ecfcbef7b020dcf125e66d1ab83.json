@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO test_stats (project_id, window_days, test_case_id, status, rank, runs, flips,\n               flip_rate, flip_ci_low, flip_ci_high, evidence_pairs, failures, broken_failures,\n               reruns_caused, ci_ms_lost, avg_duration_ms, last_flip_at, last_flip_sha)\n           SELECT $1, * FROM UNNEST($2::smallint[], $3::bigint[], $4::text[], $5::int[], $6::int[],\n               $7::int[], $8::float8[], $9::float8[], $10::float8[], $11::int[], $12::int[], $13::int[],\n               $14::int[], $15::bigint[], $16::int[], $17::timestamptz[], $18::text[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int2Array",
+        "Int8Array",
+        "TextArray",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Float8Array",
+        "Float8Array",
+        "Float8Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int8Array",
+        "Int4Array",
+        "TimestamptzArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3016d0e4efce9c684fa32994d14bcc2bd7c32ecfcbef7b020dcf125e66d1ab83"
+}

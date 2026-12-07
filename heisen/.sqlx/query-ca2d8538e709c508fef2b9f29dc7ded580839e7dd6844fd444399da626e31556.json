@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO quarantines (project_id, test_case_id, owner, reason, source, created_by, created_at,\n                                    expires_at, released_at, released_by)\n           SELECT $1, t, o, r, s, c, ca, ea, ra, CASE WHEN ra IS NULL THEN NULL ELSE c END\n           FROM UNNEST($2::bigint[], $3::text[], $4::text[], $5::text[], $6::bigint[], $7::timestamptz[],\n                       $8::timestamptz[], $9::timestamptz[]) AS u(t, o, r, s, c, ca, ea, ra)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int8Array",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int8Array",
+        "TimestamptzArray",
+        "TimestamptzArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ca2d8538e709c508fef2b9f29dc7ded580839e7dd6844fd444399da626e31556"
+}

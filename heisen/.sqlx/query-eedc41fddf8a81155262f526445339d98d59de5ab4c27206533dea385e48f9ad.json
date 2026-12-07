@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.run_id, r.attempt, r.outcome, r.quarantined, ru.sha, ru.branch, ru.started_at\n           FROM results r JOIN runs ru ON ru.id = r.run_id\n           WHERE r.test_case_id = $1\n             AND r.run_id IN (SELECT DISTINCT run_id FROM results WHERE test_case_id = $1\n                              ORDER BY run_id DESC LIMIT $2)\n           ORDER BY ru.started_at, r.run_id, r.attempt",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "attempt",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "outcome",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "quarantined",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "sha",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "branch",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "eedc41fddf8a81155262f526445339d98d59de5ab4c27206533dea385e48f9ad"
+}

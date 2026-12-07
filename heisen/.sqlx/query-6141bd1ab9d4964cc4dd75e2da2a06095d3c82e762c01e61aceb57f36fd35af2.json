@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, ci_run_id, sha, branch, status, attempts, tests, failures, retries, duration_ms, started_at\n           FROM runs WHERE id = $1 AND project_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "ci_run_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "sha",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "branch",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "attempts",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 6,
+        "name": "tests",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "failures",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "retries",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "duration_ms",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "6141bd1ab9d4964cc4dd75e2da2a06095d3c82e762c01e61aceb57f36fd35af2"
+}

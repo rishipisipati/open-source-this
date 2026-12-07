@@ -1,0 +1,59 @@
+# Heisen, all-in-one: Postgres + API (seeded demo) + web.
+#   docker compose up --build      ->  http://localhost:3000   (admin@heisen.local / heisen-demo)
+# The API is only reachable through the web container's /api proxy.
+name: heisen
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: heisen
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-heisen}
+      POSTGRES_DB: heisen
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U heisen -d heisen"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment:
+      DATABASE_URL: postgres://heisen:${POSTGRES_PASSWORD:-heisen}@db:5432/heisen
+      HEISEN_SEED: ${HEISEN_SEED:-1}
+      HEISEN_ADMIN_EMAIL: ${HEISEN_ADMIN_EMAIL:-admin@heisen.local}
+      HEISEN_ADMIN_PASSWORD: ${HEISEN_ADMIN_PASSWORD:-heisen-demo}
+      # Plain-http localhost only; remove behind HTTPS.
+      HEISEN_INSECURE_COOKIES: "1"
+      # One trusted proxy (the web container) appends the client IP to X-Forwarded-For.
+      TRUSTED_PROXY_HOPS: "1"
+      RUST_LOG: info,sqlx=warn
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/heisen", "healthcheck"]
+      interval: 10s
+      timeout: 4s
+      start_period: 60s
+      retries: 5
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    ports:
+      - "3000:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

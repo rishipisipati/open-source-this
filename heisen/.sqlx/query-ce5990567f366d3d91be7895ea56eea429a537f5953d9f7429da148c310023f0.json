@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE run_attempts a SET tests = s.tests, failures = s.failures, skipped = s.skipped\n           FROM (SELECT count(*)::int AS tests,\n                        (count(*) FILTER (WHERE outcome = 1))::int AS failures,\n                        (count(*) FILTER (WHERE outcome = 2))::int AS skipped\n                 FROM results WHERE run_id = $1 AND attempt = $2) s\n           WHERE a.run_id = $1 AND a.attempt = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int2"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ce5990567f366d3d91be7895ea56eea429a537f5953d9f7429da148c310023f0"
+}

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO project_kpis (project_id, window_days, flaky_tests, broken_tests, reruns_caused,\n                   ci_ms_lost, prev_flaky_tests, prev_broken_tests, prev_reruns_caused, prev_ci_ms_lost,\n                   series_flaky, series_broken, series_reruns, series_ci_ms_lost, runs, evidence_pairs)\n               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int2",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int8",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int8",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int8Array",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "db4f01578d8980c261e4543c00078e660fb3a9668563ab3bbade5b4bb5620569"
+}

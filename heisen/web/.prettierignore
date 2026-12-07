@@ -1,0 +1,9 @@
+dist
+node_modules
+src/tokens.css
+src/lib/api/schema.d.ts
+test-results
+playwright-report
+package-lock.json
+Dockerfile
+nginx.conf

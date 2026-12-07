@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO test_cases (project_id, key_hash, suite, name, first_seen_at, last_seen_at)\n           SELECT $1, k, s, n, $5, $5 FROM UNNEST($2::bytea[], $3::text[], $4::text[]) AS u(k, s, n)\n           ON CONFLICT (project_id, key_hash) DO UPDATE SET last_seen_at = excluded.last_seen_at\n           RETURNING id, key_hash, (xmax = 0) AS \"inserted!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "key_hash",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 2,
+        "name": "inserted!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "ByteaArray",
+        "TextArray",
+        "TextArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "4128105b0961b6967b5aa0f305c41647d7e182b3449961f39663ae1ab7787eb0"
+}

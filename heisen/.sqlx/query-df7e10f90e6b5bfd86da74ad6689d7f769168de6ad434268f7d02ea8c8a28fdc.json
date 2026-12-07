@@ -1,0 +1,126 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT tc.id, tc.suite, tc.name, tc.owner, tc.first_seen_at,\n                  ts.status, ts.runs, ts.flips, ts.flip_rate, ts.flip_ci_low, ts.flip_ci_high,\n                  ts.evidence_pairs, ts.failures, ts.reruns_caused, ts.ci_ms_lost, ts.avg_duration_ms,\n                  ts.last_flip_at, ts.last_flip_sha\n           FROM test_cases tc\n           JOIN test_stats ts ON ts.test_case_id = tc.id AND ts.window_days = $3\n           WHERE tc.id = $1 AND tc.project_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "suite",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "owner",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "first_seen_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "runs",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "flips",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "flip_rate",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 9,
+        "name": "flip_ci_low",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 10,
+        "name": "flip_ci_high",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 11,
+        "name": "evidence_pairs",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "failures",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 13,
+        "name": "reruns_caused",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 14,
+        "name": "ci_ms_lost",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 15,
+        "name": "avg_duration_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 16,
+        "name": "last_flip_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 17,
+        "name": "last_flip_sha",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "df7e10f90e6b5bfd86da74ad6689d7f769168de6ad434268f7d02ea8c8a28fdc"
+}

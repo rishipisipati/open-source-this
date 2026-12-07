@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\"\n                   FROM test_stats ts\n                   JOIN test_cases tc ON tc.id = ts.test_case_id\n                   LEFT JOIN quarantines q ON q.test_case_id = tc.id AND q.released_at IS NULL\n                   WHERE ts.project_id = $1 AND ts.window_days = $2\n                     AND ($3::text IS NULL OR (tc.suite || ' ' || tc.name) ILIKE $3)\n                     AND (NOT $4 OR ts.status = ANY($5) OR ($6 AND q.id IS NOT NULL AND q.expires_at > now()))\n                     AND (cardinality($7::text[]) = 0 OR tc.suite = ANY($7))\n                     AND (NOT $8 OR tc.owner = ANY($9) OR ($10 AND tc.owner IS NULL))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int2",
+        "Text",
+        "Bool",
+        "TextArray",
+        "Bool",
+        "TextArray",
+        "Bool",
+        "TextArray",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "fa2130686b6047b3067f0192bd2c85e3c459a772d1467e91026a884809c3ac8f"
+}

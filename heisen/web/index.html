@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Heisen: flaky tests, with proof. Self-hosted flaky-test detection and quarantine."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Heisen</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('heisen-theme');
+          if (t === 'dark' || t === 'light') document.documentElement.classList.add(t);
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT coalesce(owner, 'unassigned') AS \"value!\", count(*) AS \"count!\"\n           FROM test_cases WHERE project_id = $1 GROUP BY owner ORDER BY owner NULLS LAST",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "value!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "02f017d9c1047f0d2505f539dbb5f8abbeb960328c85df453532004ed751f532"
+}

@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ts.test_case_id, tc.suite, tc.name, ts.status, ts.flip_rate, ts.evidence_pairs,\n                  ts.reruns_caused, ts.ci_ms_lost, ts.broken_failures, q.source AS \"source?\"\n           FROM test_stats ts\n           JOIN test_cases tc ON tc.id = ts.test_case_id\n           LEFT JOIN quarantines q ON q.test_case_id = ts.test_case_id\n                AND q.released_at IS NULL AND q.expires_at > now()\n           WHERE ts.project_id = $1 AND ts.window_days = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "test_case_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "suite",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "flip_rate",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 5,
+        "name": "evidence_pairs",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "reruns_caused",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "ci_ms_lost",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "broken_failures",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "source?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "1ca0a1667b2ba7c4c6382b8583b2453910898ffe38b71f1532bd9a5e6b42a9e3"
+}

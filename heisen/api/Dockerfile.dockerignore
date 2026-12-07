@@ -1,0 +1,10 @@
+# Build context is the project root; only the Rust workspace is needed.
+**
+!Cargo.toml
+!Cargo.lock
+!clippy.toml
+!.sqlx/**
+!engine/**
+!api/**
+api/tests/**
+**/target

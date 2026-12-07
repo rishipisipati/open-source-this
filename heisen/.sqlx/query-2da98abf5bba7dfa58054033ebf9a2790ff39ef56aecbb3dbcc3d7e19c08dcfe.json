@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO test_cases (project_id, key_hash, suite, name, owner, first_seen_at, last_seen_at)\n           SELECT $1, k, s, n, o, $6, $7\n           FROM UNNEST($2::bytea[], $3::text[], $4::text[], $5::text[]) WITH ORDINALITY AS u(k, s, n, o, ord)\n           ORDER BY ord\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "ByteaArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2da98abf5bba7dfa58054033ebf9a2790ff39ef56aecbb3dbcc3d7e19c08dcfe"
+}

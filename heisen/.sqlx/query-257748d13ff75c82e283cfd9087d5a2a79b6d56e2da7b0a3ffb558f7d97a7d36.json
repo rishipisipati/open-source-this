@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO policies (project_id, min_flip_rate, min_evidence_pairs, window_days, expires_in_days, applied_by, applied_at)\n           VALUES ($1, 0.1, 2, 30, 14, $2, $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "257748d13ff75c82e283cfd9087d5a2a79b6d56e2da7b0a3ffb558f7d97a7d36"
+}

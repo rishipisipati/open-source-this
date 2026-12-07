@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO quarantines (project_id, test_case_id, owner, reason, source, created_by, created_at, expires_at)\n           SELECT $1, tc.id, tc.owner, $3, 'policy', $4, $5, $6\n           FROM test_cases tc WHERE tc.project_id = $1 AND tc.id = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int8Array",
+        "Text",
+        "Int8",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "67bc2a9888f4ed4e45fe9c40df8f856d6dc173354d020b2b799a4f1ce88b0974"
+}

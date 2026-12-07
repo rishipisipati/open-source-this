@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO runs (project_id, ci_run_id, sha, branch, started_at, updated_at, attempts, status)\n           VALUES ($1, $2, $3, $4, $5, $5, $6, 'pass')\n           ON CONFLICT (project_id, ci_run_id) DO UPDATE SET updated_at = excluded.updated_at\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "70b13f8ec1e03c383b4a6d60521d4cc0c4972b4540a656625204ee00c80213fd"
+}

@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO results (test_case_id, run_id, attempt, outcome, duration_ms, failure_message_id, quarantined)\n           SELECT t, $1, $2, o, d, f, q FROM UNNEST($3::bigint[], $4::smallint[], $5::int[], $6::bigint[], $7::bool[])\n                AS u(t, o, d, f, q)\n           ON CONFLICT (test_case_id, run_id, attempt) DO UPDATE SET\n             outcome = CASE WHEN (CASE excluded.outcome WHEN 1 THEN 2 WHEN 0 THEN 1 ELSE 0 END)\n                               > (CASE results.outcome WHEN 1 THEN 2 WHEN 0 THEN 1 ELSE 0 END)\n                            THEN excluded.outcome ELSE results.outcome END,\n             failure_message_id = CASE WHEN excluded.outcome = 1 AND results.outcome <> 1\n                                       THEN excluded.failure_message_id\n                                       ELSE coalesce(results.failure_message_id, excluded.failure_message_id) END,\n             duration_ms = greatest(results.duration_ms, excluded.duration_ms),\n             quarantined = results.quarantined OR excluded.quarantined",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int2",
+        "Int8Array",
+        "Int2Array",
+        "Int4Array",
+        "Int8Array",
+        "BoolArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a1c5c0bd475c1e0b032e7333ddf8b34bc6407eb46904668932573a00deb3bb04"
+}

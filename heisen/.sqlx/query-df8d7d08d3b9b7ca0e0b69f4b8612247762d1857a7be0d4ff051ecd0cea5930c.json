@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE runs r SET\n             attempts = s.max_attempt,\n             retries = s.max_attempt - 1,\n             duration_ms = s.total_ms,\n             started_at = least(r.started_at, s.first_at),\n             tests = l.tests,\n             failures = l.failures,\n             status = CASE WHEN l.failures > 0 THEN 'fail'\n                           WHEN s.earlier_failures > 0 THEN 'pass_on_retry'\n                           ELSE 'pass' END\n           FROM (SELECT max(attempt) AS max_attempt, sum(duration_ms)::bigint AS total_ms,\n                        min(received_at) AS first_at,\n                        count(*) FILTER (WHERE failures > 0 AND attempt < (SELECT max(attempt) FROM run_attempts WHERE run_id = $1)) AS earlier_failures\n                 FROM run_attempts WHERE run_id = $1) s,\n                (SELECT tests, failures FROM run_attempts WHERE run_id = $1 ORDER BY attempt DESC LIMIT 1) l\n           WHERE r.id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "df8d7d08d3b9b7ca0e0b69f4b8612247762d1857a7be0d4ff051ecd0cea5930c"
+}

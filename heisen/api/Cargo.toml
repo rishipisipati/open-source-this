@@ -1,0 +1,42 @@
+[package]
+name = "heisen-api"
+description = "Heisen HTTP API: auth, JUnit ingest, stats, quarantine."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+default-run = "heisen"
+
+[lib]
+name = "heisen_api"
+
+[[bin]]
+name = "heisen"
+path = "src/main.rs"
+
+[dependencies]
+engine = { package = "heisen-engine", path = "../engine" }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio", "matched-path", "original-uri"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
+tower-http = { version = "0.6", default-features = false, features = ["trace", "cors", "compression-gzip", "set-header", "fs"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "macros", "migrate", "chrono"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+quick-xml = "0.37"
+argon2 = { version = "0.5", features = ["std"] }
+rand = "0.8"
+rand_chacha = "0.3"
+sha2 = "0.10"
+base64 = "0.22"
+form_urlencoded = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi"] }
+
+[dev-dependencies]
+serde_yaml = "0.9"
+http-body-util = "0.1"
+
+[lints]
+workspace = true

@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) FILTER (WHERE expires_at > now()) AS \"active!\",\n                  count(*) FILTER (WHERE expires_at > now() AND expires_at <= now() + interval '3 days') AS \"expiring!\",\n                  count(*) FILTER (WHERE expires_at <= now()) AS \"expired!\"\n           FROM quarantines WHERE project_id = $1 AND released_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "active!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "expiring!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "expired!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "4f086193ef5a053fb8f56772bb6b3ed43344b1723c0fc8573e5e2558a9cc9a99"
+}

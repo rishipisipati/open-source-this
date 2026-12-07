@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT fm.id, fm.normalized, count(*) AS \"count!\", max(ru.started_at) AS \"last_seen_at!\",\n                  fm.sample_message, fm.sample_stack\n           FROM results r\n           JOIN runs ru ON ru.id = r.run_id\n           JOIN failure_messages fm ON fm.id = r.failure_message_id\n           WHERE r.test_case_id = $1 AND r.failure_message_id IS NOT NULL\n             AND ru.started_at > now() - make_interval(days => $2::int)\n           GROUP BY fm.id\n           ORDER BY count(*) DESC, max(ru.started_at) DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "normalized",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "last_seen_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "sample_message",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "sample_stack",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "16158ac9dda4176d2700cfc5d1886eddfaf1501557a43da9e6d64f56f919681d"
+}

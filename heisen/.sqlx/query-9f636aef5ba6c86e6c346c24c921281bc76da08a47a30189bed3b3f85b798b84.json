@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.from_run_id, b.to_run_id, b.first_sha, b.failures, r.started_at\n           FROM broken_streaks b JOIN runs r ON r.id = b.from_run_id\n           WHERE b.test_case_id = $1 ORDER BY b.from_run_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "from_run_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "to_run_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "first_sha",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "failures",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "9f636aef5ba6c86e6c346c24c921281bc76da08a47a30189bed3b3f85b798b84"
+}

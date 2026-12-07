@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT attempt, received_at, tests, failures, skipped, duration_ms FROM run_attempts WHERE run_id = $1 ORDER BY attempt",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "attempt",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 1,
+        "name": "received_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "tests",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "failures",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "skipped",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "duration_ms",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3dc881b63542fde6891882feb0b97939adc732b91328c3212f12803e6056676f"
+}

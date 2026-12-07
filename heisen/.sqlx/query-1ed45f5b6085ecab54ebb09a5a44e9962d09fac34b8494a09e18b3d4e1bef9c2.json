@@ -1,0 +1,124 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT tc.id, tc.suite, tc.name, tc.owner, ts.status, ts.flip_rate, ts.flip_ci_low, ts.flip_ci_high,\n                  ts.flips, ts.runs, ts.evidence_pairs, ts.last_flip_at, ts.last_flip_sha,\n                  q.id AS \"q_id?\", q.expires_at AS \"q_expires_at?\",\n                  count(*) OVER () AS \"matched!\"\n           FROM test_stats ts\n           JOIN test_cases tc ON tc.id = ts.test_case_id\n           LEFT JOIN quarantines q ON q.test_case_id = tc.id AND q.released_at IS NULL\n           WHERE ts.project_id = $1 AND ts.window_days = $2\n             AND ($3::text IS NULL OR (tc.suite || ' ' || tc.name) ILIKE $3)\n             AND (NOT $4 OR ts.status = ANY($5) OR ($6 AND q.id IS NOT NULL AND q.expires_at > now()))\n             AND (cardinality($7::text[]) = 0 OR tc.suite = ANY($7))\n             AND (NOT $8 OR tc.owner = ANY($9) OR ($10 AND tc.owner IS NULL))\n           ORDER BY\n             CASE WHEN $11::text = 'name' THEN tc.suite END,\n             CASE WHEN $11::text = 'name' THEN tc.name END,\n             CASE WHEN $11::text = 'flip_rate' THEN ts.flip_rate END DESC,\n             CASE WHEN $11::text = 'last_flip' THEN ts.last_flip_at END DESC NULLS LAST,\n             ts.rank\n           LIMIT $12 OFFSET $13",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "suite",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "owner",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "flip_rate",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 6,
+        "name": "flip_ci_low",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "flip_ci_high",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 8,
+        "name": "flips",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "runs",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "evidence_pairs",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "last_flip_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 12,
+        "name": "last_flip_sha",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "q_id?",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 14,
+        "name": "q_expires_at?",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 15,
+        "name": "matched!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int2",
+        "Text",
+        "Bool",
+        "TextArray",
+        "Bool",
+        "TextArray",
+        "Bool",
+        "TextArray",
+        "Bool",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "1ed45f5b6085ecab54ebb09a5a44e9962d09fac34b8494a09e18b3d4e1bef9c2"
+}

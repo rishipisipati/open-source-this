@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE test_cases SET owner = $3 WHERE id = $1 AND project_id = $2 RETURNING owner",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "owner",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "72b7fd3ee40eeab006bb45ab7a8cead0f3ad56e00de4dd82c7c5ae0841e4d346"
+}

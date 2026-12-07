@@ -1,0 +1,199 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Heisen Overview mockup</title>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap");
+:root{
+  color-scheme: light;
+  --h-bg: #f6f7f9;
+  --h-surface: #ffffff;
+  --h-surface-2: #eef0f4;
+  --h-surface-3: #e4e7ed;
+  --h-border: #d9dde5;
+  --h-border-strong: #bcc2ce;
+  --h-text: #14171f;
+  --h-muted: #566074;
+  --h-faint: #7b8598;
+  --h-accent: #4a4fd9;
+  --h-accent-hover: #3a3fc2;
+  --h-accent-soft: #e6e7fb;
+  --h-on-accent: #ffffff;
+  --h-focus: #4a4fd9;
+
+  /* status: Okabe-Ito derived; hue AND lightness differ, plus each has a glyph/pattern (see spec) */
+  --h-pass: #0b7f6f;       --h-pass-soft: #d5efe9;
+  --h-fail: #c8381f;       --h-fail-soft: #fbe0d9;
+  --h-flaky: #b87500;      --h-flaky-soft: #fbecc6;
+  --h-broken: #9c2f96;     --h-broken-soft: #f4dcf2;
+  --h-quarantined: #2574b8; --h-quarantined-soft: #d8e8f7;
+  --h-skipped: #8a93a5;    --h-skipped-soft: #e6e8ee;
+
+  --h-shadow-1: 0 1px 2px rgb(20 23 31 / .06);
+  --h-shadow-2: 0 4px 12px rgb(20 23 31 / .08), 0 1px 2px rgb(20 23 31 / .06);
+  --h-shadow-3: 0 16px 40px rgb(20 23 31 / .16), 0 2px 6px rgb(20 23 31 / .08);}
+.dark{
+  color-scheme: dark;
+  --h-bg: #0c0e14;
+  --h-surface: #131620;
+  --h-surface-2: #1a1e2b;
+  --h-surface-3: #232838;
+  --h-border: #262b3b;
+  --h-border-strong: #394058;
+  --h-text: #e8eaf2;
+  --h-muted: #98a1b8;
+  --h-faint: #6b748b;
+  --h-accent: #8b90ff;
+  --h-accent-hover: #a3a7ff;
+  --h-accent-soft: #232650;
+  --h-on-accent: #0c0e14;
+  --h-focus: #a3a7ff;
+
+  --h-pass: #3fcdb4;       --h-pass-soft: #12302b;
+  --h-fail: #ff7a5c;       --h-fail-soft: #3a1a14;
+  --h-flaky: #f2b83a;      --h-flaky-soft: #33270b;
+  --h-broken: #e27ddb;     --h-broken-soft: #351a33;
+  --h-quarantined: #62aeee; --h-quarantined-soft: #14283d;
+  --h-skipped: #6b748b;    --h-skipped-soft: #1c2030;
+
+  --h-shadow-1: 0 1px 2px rgb(0 0 0 / .4);
+  --h-shadow-2: 0 4px 14px rgb(0 0 0 / .45), 0 0 0 1px rgb(255 255 255 / .03);
+  --h-shadow-3: 0 18px 48px rgb(0 0 0 / .6), 0 0 0 1px rgb(255 255 255 / .05);}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--h-bg);color:var(--h-text);font:13px/20px Geist,ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+.n{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.app{display:grid;grid-template-columns:208px 1fr;height:900px}
+aside{background:var(--h-surface);border-right:1px solid var(--h-border);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.brand{display:flex;align-items:center;gap:9px;padding:2px 8px 14px;font-weight:600;font-size:15px;letter-spacing:-.01em}
+.proj{margin:0 0 12px;padding:7px 9px;border:1px solid var(--h-border);border-radius:7px;background:var(--h-surface-2)}
+.proj b{font-weight:500}.proj small{color:var(--h-faint);font-size:11px;display:block;line-height:14px}
+nav a{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:5px;color:var(--h-muted)}
+nav a.on{background:var(--h-accent-soft);color:var(--h-text);font-weight:500}
+nav a svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.6}
+nav a kbd{margin-left:auto;font:11px "Geist Mono",monospace;color:var(--h-faint)}
+.who{margin-top:auto;display:flex;gap:8px;align-items:center;padding:8px;border-top:1px solid var(--h-border);color:var(--h-muted);font-size:12px}
+.av{width:22px;height:22px;border-radius:50%;background:var(--h-accent);color:var(--h-on-accent);display:grid;place-items:center;font-size:11px;font-weight:600}
+main{padding:16px 22px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.top{display:flex;align-items:center;justify-content:space-between}
+h1{font-size:20px;line-height:26px;font-weight:600;letter-spacing:-.015em}
+.sub{color:var(--h-muted);font-size:12px}
+.seg{display:inline-flex;border:1px solid var(--h-border);border-radius:6px;background:var(--h-surface);overflow:hidden}
+.seg span{padding:4px 11px;font-size:12px;color:var(--h-muted)}.seg span.on{background:var(--h-surface-3);color:var(--h-text);font-weight:500}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.kpi{background:var(--h-surface);border:1px solid var(--h-border);border-radius:8px;padding:10px 14px;position:relative;overflow:hidden}
+.kpi label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--h-muted);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:2px;display:inline-block}
+.kpi .v{font:500 30px/36px "Geist Mono",monospace;letter-spacing:-.03em;margin-top:2px}
+.kpi .d{font-size:11.5px;color:var(--h-muted)}
+.kpi .d b{font-weight:500}
+.kpi svg{position:absolute;right:12px;top:12px}
+.cols{display:grid;grid-template-columns:1fr 348px;gap:14px;min-height:0;flex:1}
+.card{background:var(--h-surface);border:1px solid var(--h-border);border-radius:8px;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.ch{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--h-border)}
+.ch h2{font-size:13px;font-weight:600}
+.legend{display:flex;gap:12px;font-size:11px;color:var(--h-muted);align-items:center}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.mx{padding:10px 14px 4px;overflow:hidden;flex:1}
+.row{display:grid;grid-template-columns:268px 1fr 54px;align-items:center;height:27px;gap:10px;border-radius:4px;padding:0 4px}
+.row.hi{background:var(--h-accent-soft)}
+.row .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+.row .nm small{color:var(--h-faint);font-size:11px;margin-right:6px;font-family:"Geist Mono",monospace}
+.cells{display:grid;grid-template-columns:repeat(40,1fr);gap:2px}
+.cells i{height:15px;border-radius:2px;background:var(--h-pass);opacity:.28}
+.cells i.f{background:var(--h-fail);opacity:1}
+.cells i.r{background:linear-gradient(135deg,var(--h-fail) 50%,var(--h-pass) 50%);opacity:1}
+.cells i.s{background:var(--h-skipped);opacity:.35}
+.cells i.q{background:repeating-linear-gradient(45deg,var(--h-quarantined) 0 2px,transparent 2px 4px);opacity:1;box-shadow:inset 0 0 0 1px var(--h-quarantined)}
+.cells i.b{background:var(--h-broken);opacity:1}
+.fr{text-align:right;font-size:12px;color:var(--h-muted)}
+.axis{display:grid;grid-template-columns:268px 1fr 54px;gap:10px;padding:0 18px 8px;font-size:10.5px;color:var(--h-faint);font-family:"Geist Mono",monospace}
+.axis div:nth-child(2){display:flex;justify-content:space-between}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:0 7px;border-radius:99px;line-height:18px;font-weight:500}
+.sim{padding:12px 14px;display:flex;flex-direction:column;gap:11px}
+.sl label{display:flex;align-items:baseline;justify-content:space-between;font-size:12px;color:var(--h-muted)}.sl label b{color:var(--h-text);font:500 12px/20px "Geist Mono",monospace}
+.track{height:4px;border-radius:2px;background:var(--h-surface-3);position:relative;margin:9px 0 5px}
+.track u{position:absolute;left:0;top:0;bottom:0;background:var(--h-accent);border-radius:2px}
+.track em{position:absolute;top:-5px;width:14px;height:14px;border-radius:50%;background:var(--h-surface);border:2px solid var(--h-accent);margin-left:-7px;box-shadow:var(--h-shadow-1)}
+.impact{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.im{border:1px solid var(--h-border);border-radius:6px;padding:7px 10px;background:var(--h-surface-2)}
+.im label{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--h-muted)}
+.im div{font:500 19px/24px "Geist Mono",monospace;letter-spacing:-.02em}
+.risk{border-color:var(--h-broken);background:var(--h-broken-soft)}
+.risk label{color:var(--h-broken)}
+.flips{border-top:1px solid var(--h-border);padding:8px 14px 10px;font-size:12px;display:flex;flex-direction:column;gap:4px;flex:1;overflow:hidden}
+.flips h3{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--h-muted);font-weight:500;margin-bottom:2px;display:flex;justify-content:space-between}
+.fl{display:flex;gap:7px;align-items:center;white-space:nowrap;overflow:hidden}
+.fl span:nth-child(2){overflow:hidden;text-overflow:ellipsis;flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 12px;border-radius:6px;font-weight:500;font-size:12.5px;border:1px solid var(--h-border-strong);background:var(--h-surface);color:var(--h-text)}
+.btn.p{background:var(--h-accent);border-color:var(--h-accent);color:var(--h-on-accent)}
+.foot{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--h-border)}
+</style></head><body><div class="app">
+<aside>
+ <div class="brand"><svg width="22" height="22" viewBox="0 0 22 22"><rect width="22" height="22" rx="5" fill="var(--h-text)"/><g fill="var(--h-bg)"><rect x="4" y="4" width="4" height="4" rx="1"/><rect x="9" y="4" width="4" height="4" rx="1" opacity=".4"/><rect x="14" y="4" width="4" height="4" rx="1" opacity=".4"/><rect x="4" y="9" width="4" height="4" rx="1" opacity=".4"/><rect x="14" y="9" width="4" height="4" rx="1" opacity=".4"/><rect x="4" y="14" width="4" height="4" rx="1" opacity=".4"/><rect x="9" y="14" width="4" height="4" rx="1" opacity=".4"/><rect x="14" y="14" width="4" height="4" rx="1" opacity=".4"/></g><path d="M9 9h4v4z" fill="var(--h-fail)"/><path d="M9 9v4h4z" fill="var(--h-pass)"/></svg>Heisen</div>
+ <div class="proj"><b>acme/monorepo</b><small>main &middot; 12 suites</small></div>
+ <nav>
+ <a class="on"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><path d="M9 9l5 5M14 9l-5 5"/></svg>Overview<kbd>g o</kbd></a>
+ <a><svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/></svg>Tests<kbd>g t</kbd></a>
+ <a><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4v4l3 2"/></svg>Runs<kbd>g r</kbd></a>
+ <a><svg viewBox="0 0 16 16"><path d="M8 1.5l5.5 2v4c0 3.300-2.300 5.700-5.500 7-3.200-1.300-5.500-3.700-5.500-7v-4z" stroke-dasharray="2 2"/></svg>Quarantine<kbd>g q</kbd></a>
+ </nav>
+ <div class="who"><div class="av">MK</div><div>maya@acme.dev<br><span style="color:var(--h-faint)">press ? for shortcuts</span></div></div>
+</aside>
+<main>
+ <div class="top"><div><h1>Overview</h1><div class="sub">acme/monorepo &middot; 312 runs &middot; 94 builds green only on retry &middot; updated 2 min ago</div></div>
+  <div class="seg"><span>7d</span><span>14d</span><span class="on">30d</span><span>90d</span></div></div>
+ <div class="kpis">
+  <div class="kpi"><label><i class="dot" style="background:var(--h-flaky)"></i>Flaky tests</label><div class="v">37</div><div class="d"><b style="color:var(--h-flaky)">+4</b> vs previous 30d &middot; 8.2% of suite</div>
+   <svg width="64" height="22" viewBox="0 0 64 22"><path d="M1 17l9-3 9 1 9-6 9 2 9-5 9 1 9-4" fill="none" stroke="var(--h-flaky)" stroke-width="1.6"/><circle cx="62" cy="4" r="2.2" fill="var(--h-flaky)"/></svg></div>
+  <div class="kpi"><label><i class="dot" style="background:var(--h-broken)"></i>Broken tests</label><div class="v">3</div><div class="d">red since commit <b class="n">a41f9c2</b></div>
+   <svg width="64" height="22" viewBox="0 0 64 22"><path d="M1 18h30l1-12h30" fill="none" stroke="var(--h-broken)" stroke-width="1.6"/><circle cx="62" cy="6" r="2.2" fill="var(--h-broken)"/></svg></div>
+  <div class="kpi"><label><i class="dot" style="background:var(--h-fail)"></i>Re-runs caused</label><div class="v">1,206</div><div class="d">attempts spent on passing-on-retry tests</div>
+   <svg width="64" height="22" viewBox="0 0 64 22"><path d="M1 12l9 3 9-8 9 5 9-2 9 4 9-9" fill="none" stroke="var(--h-fail)" stroke-width="1.6"/><circle cx="62" cy="3" r="2.2" fill="var(--h-fail)"/></svg></div>
+  <div class="kpi"><label><i class="dot" style="background:var(--h-accent)"></i>CI minutes lost</label><div class="v">3,184</div><div class="d">about 53 h &middot; <b>71%</b> from 6 tests</div>
+   <svg width="64" height="22" viewBox="0 0 64 22"><path d="M1 16l9-1 9 2 9-8 9 3 9-2 9-6" fill="none" stroke="var(--h-accent)" stroke-width="1.6"/><circle cx="62" cy="3" r="2.2" fill="var(--h-accent)"/></svg></div>
+ </div>
+ <div class="cols">
+  <section class="card">
+   <div class="ch"><h2>Flake matrix <span class="sub" style="font-weight:400">&middot; worst first &middot; last 40 runs</span></h2>
+    <div class="legend"><span><i style="background:var(--h-pass);opacity:.3"></i>pass</span><span><i style="background:var(--h-fail)"></i>fail</span><span><i style="background:linear-gradient(135deg,var(--h-fail) 50%,var(--h-pass) 50%)"></i>retry passed</span><span><i style="background:var(--h-broken)"></i>broken</span><span><i style="background:repeating-linear-gradient(45deg,var(--h-quarantined) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px var(--h-quarantined)"></i>quarantined</span></div></div>
+   <div class="mx" id="mx"></div>
+   <div class="axis"><div>test</div><div><span>40 runs ago</span><span>a41f9c2</span><span>latest &middot; 9d03e7b</span></div><div style="text-align:right">flip</div></div>
+  </section>
+  <section class="card">
+   <div class="ch"><h2>Policy simulator</h2><span class="pill" style="background:var(--h-accent-soft);color:var(--h-accent)">draft, not enforced</span></div>
+   <div class="sim">
+    <div class="sl"><label>Min flip rate <b>12%</b></label><div class="track"><u style="width:24%"></u><em style="left:24%"></em></div></div>
+    <div class="sl"><label>Min evidence pairs <b>3</b></label><div class="track"><u style="width:30%"></u><em style="left:30%"></em></div></div>
+    <div class="sl"><label>Window</label><div class="seg" style="width:100%;display:flex;margin-top:4px"><span style="flex:1;text-align:center">7d</span><span style="flex:1;text-align:center">14d</span><span class="on" style="flex:1;text-align:center">30d</span><span style="flex:1;text-align:center">90d</span></div></div>
+    <div class="impact">
+     <div class="im"><label>Quarantined</label><div>21 <span style="font-size:12px;color:var(--h-pass)">+9</span></div></div>
+     <div class="im"><label>Re-runs saved</label><div>812</div></div>
+     <div class="im"><label>CI min saved</label><div>2,140</div></div>
+     <div class="im risk"><label>Risk: hidden fails</label><div>2</div></div>
+    </div>
+   </div>
+   <div class="flips"><h3><span>Would change</span><span class="n">9 in &middot; 1 out</span></h3>
+    <div class="fl"><span class="pill" style="background:var(--h-quarantined-soft);color:var(--h-quarantined)">+ in</span><span>checkout &rsaquo; applies coupon after currency switch</span><span class="n" style="color:var(--h-muted)">31%</span></div>
+    <div class="fl"><span class="pill" style="background:var(--h-quarantined-soft);color:var(--h-quarantined)">+ in</span><span>search &rsaquo; debounces rapid input</span><span class="n" style="color:var(--h-muted)">24%</span></div>
+    <div class="fl"><span class="pill" style="background:var(--h-quarantined-soft);color:var(--h-quarantined)">+ in</span><span>payments &rsaquo; webhook retry is idempotent</span><span class="n" style="color:var(--h-muted)">18%</span></div>
+    <div class="fl"><span class="pill" style="background:var(--h-broken-soft);color:var(--h-broken)">! risk</span><span>auth &rsaquo; refresh token rotates once</span><span class="n" style="color:var(--h-muted)">9 real</span></div>
+    <div class="fl"><span class="pill" style="background:var(--h-quarantined-soft);color:var(--h-quarantined)">+ in</span><span>orders &rsaquo; list paginates under load</span><span class="n" style="color:var(--h-muted)">16%</span></div>
+    <div class="fl"><span class="pill" style="background:var(--h-quarantined-soft);color:var(--h-quarantined)">+ in</span><span>api &rsaquo; POST /invoices returns 201</span><span class="n" style="color:var(--h-muted)">14%</span></div>
+    <div class="fl"><span class="pill" style="background:var(--h-quarantined-soft);color:var(--h-quarantined)">+ in</span><span>cart &rsaquo; merges guest cart on login</span><span class="n" style="color:var(--h-muted)">13%</span></div>
+    <div class="fl"><span class="pill" style="background:var(--h-skipped-soft);color:var(--h-muted)">&minus; out</span><span>ui &rsaquo; modal traps focus on open</span><span class="n" style="color:var(--h-muted)">expired</span></div>
+   </div>
+   <div class="foot"><span class="btn p">Apply policy</span><span class="btn">Reset</span></div>
+  </section>
+ </div>
+</main></div>
+<script>
+let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+const T=[["checkout","applies coupon after currency switch",.31,"f"],["search","debounces rapid input",.24,"f"],["payments","webhook retry is idempotent",.18,"f"],["orders","list paginates under load",.16,"f"],["auth","refresh token rotates once",0,"b"],["api","POST /invoices returns 201",.14,"f"],["cart","merges guest cart on login",.13,"f"],["ui","toast stacks without overlap",.12,"f"],["checkout","3DS challenge iframe loads",.11,"q"],["export","csv stream closes cleanly",.10,"f"],["notifications","email digest dedupes",.09,"f"],["billing","proration rounds half-up",.08,"q"],["ui","modal traps focus on open",.07,"q"],["search","indexes new document",.06,"f"],["api","rate limit resets on window",.05,"f"],["orders","cancel releases stock",.04,"f"],["auth","session survives tab restore",.04,"f"],["ui","tooltip hides on scroll",.03,"f"],["api","GET /reports paginates",.03,"f"],["cart","removes sold-out line item",.03,"f"],["billing","invoice pdf renders fonts",.02,"f"],["search","highlights matched terms",.02,"f"]];
+const N=40,H=document.getElementById("mx");
+T.forEach((t,i)=>{let c="";for(let k=0;k<N;k++){let x=r(),cl="";
+ if(t[3]=="b"){cl=k>=29?"b":""}
+ else if(t[3]=="q"){cl=x<t[2]*1.4?(x<t[2]?"q":"f"):(x>.97?"s":"q")}
+ else{cl=x<t[2]*.55?"r":x<t[2]*.8?"f":(x>.985?"s":"")}
+ c+='<i class="'+cl+'"></i>'}
+ const d=document.createElement("div");d.className="row"+(i==0?" hi":"");
+ d.innerHTML='<div class="nm"><small>'+t[0]+'</small>'+t[1]+'</div><div class="cells">'+c+'</div><div class="fr n">'+(t[3]=="b"?"broken":Math.round(t[2]*100)+"%")+'</div>';H.appendChild(d)});
+if(location.hash=="#dark")document.documentElement.className="dark";
+</script></body></html>

@@ -1,0 +1,43 @@
+<testsuites id="" name="" tests="5" failures="1" skipped="1" errors="0" time="14.215">
+<testsuite name="checkout/coupon.spec.ts" timestamp="2026-12-06T08:41:12.345Z" hostname="chromium" tests="3" failures="1" skipped="1" time="9.811" errors="0">
+<testcase name="applies coupon after cart refresh" classname="checkout/coupon.spec.ts" time="5.003">
+<failure message="coupon.spec.ts:88:5 applies coupon after cart refresh" type="FAILURE">
+<![CDATA[  [chromium] › checkout/coupon.spec.ts:88:5 › applies coupon after cart refresh ─────────────────
+
+    TimeoutError: locator.waitFor: Timeout 5000ms exceeded.
+    Call log:
+      - waiting for locator('[data-test=coupon-total]') to be visible
+
+      86 |   await page.getByRole('button', { name: 'Apply' }).click();
+      87 |   await page.reload();
+    > 88 |   await coupon.waitTotal();
+         |                ^
+      89 |   await expect(coupon.total).toHaveText('€42.00');
+
+        at CouponPage.waitTotal (/home/runner/work/acme/acme/tests/pages/coupon.ts:41:13)
+        at /home/runner/work/acme/acme/tests/checkout/coupon.spec.ts:88:5
+
+    attachment #1: trace (application/zip) ──────────────────────────────────────────────────────
+    test-results/checkout-coupon-applies-coupon-chromium/trace.zip
+]]>
+</failure>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|checkout-coupon-applies-coupon-chromium/trace.zip]]
+]]>
+</system-out>
+</testcase>
+<testcase name="shows discount banner for returning users" classname="checkout/coupon.spec.ts" time="2.401">
+</testcase>
+<testcase name="rejects expired coupon codes" classname="checkout/coupon.spec.ts" time="0">
+<skipped>
+</skipped>
+</testcase>
+</testsuite>
+<testsuite name="checkout/cart.spec.ts" timestamp="2026-12-06T08:41:12.351Z" hostname="chromium" tests="2" failures="0" skipped="0" time="4.404" errors="0">
+<testcase name="Cart › keeps items after session refresh" classname="checkout/cart.spec.ts" time="3.114">
+</testcase>
+<testcase name="Cart › merges guest cart on login" classname="checkout/cart.spec.ts" time="1.29">
+</testcase>
+</testsuite>
+</testsuites>

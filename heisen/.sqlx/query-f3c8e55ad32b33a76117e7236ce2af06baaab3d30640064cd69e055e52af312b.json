@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO runs (project_id, ci_run_id, sha, branch, started_at, updated_at, attempts, status,\n                             tests, failures, retries, duration_ms)\n           SELECT $1, c, s, b, st, up, a, stt, t, f, re, d\n           FROM UNNEST($2::text[], $3::text[], $4::text[], $5::timestamptz[], $6::timestamptz[], $7::smallint[],\n                       $8::text[], $9::int[], $10::int[], $11::int[], $12::bigint[])\n                WITH ORDINALITY AS u(c, s, b, st, up, a, stt, t, f, re, d, ord)\n           ORDER BY ord\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TimestamptzArray",
+        "TimestamptzArray",
+        "Int2Array",
+        "TextArray",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f3c8e55ad32b33a76117e7236ce2af06baaab3d30640064cd69e055e52af312b"
+}

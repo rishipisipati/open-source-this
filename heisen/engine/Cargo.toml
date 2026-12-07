@@ -1,0 +1,15 @@
+[package]
+name = "heisen-engine"
+description = "Pure flaky-test analysis rules for Heisen: classification, flip rate, evidence, policy simulation."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "engine"
+
+[dependencies]
+sha2 = "0.10"
+
+[lints]
+workspace = true

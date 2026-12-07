@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.run_id, r.attempt, r.outcome, r.duration_ms, ru.sha, ru.branch, ru.ci_run_id,\n                  coalesce(ra.received_at, ru.started_at) AS \"at!\"\n           FROM results r\n           JOIN runs ru ON ru.id = r.run_id\n           LEFT JOIN run_attempts ra ON ra.run_id = r.run_id AND ra.attempt = r.attempt\n           WHERE r.test_case_id = $1 AND ru.started_at > now() - make_interval(days => $2::int)\n           ORDER BY ru.started_at, r.run_id, r.attempt",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "attempt",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "outcome",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "duration_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "sha",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "branch",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "ci_run_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "at!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "8c146085fe2e8868a9322bf389b9d0a937166923e574f86d942048339b1bf43c"
+}

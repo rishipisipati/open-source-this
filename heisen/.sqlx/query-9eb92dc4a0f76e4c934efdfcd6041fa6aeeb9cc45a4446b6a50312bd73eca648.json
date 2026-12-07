@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE quarantines SET expires_at = $3, reason = coalesce($4, reason)\n           WHERE project_id = $1 AND id = ANY($2) AND released_at IS NULL\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int8Array",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9eb92dc4a0f76e4c934efdfcd6041fa6aeeb9cc45a4446b6a50312bd73eca648"
+}

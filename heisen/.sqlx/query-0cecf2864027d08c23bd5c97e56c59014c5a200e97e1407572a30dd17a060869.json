@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.min_flip_rate, p.min_evidence_pairs, p.window_days, p.expires_in_days,\n                  p.applied_at, p.applied_by, u.display_name AS \"applied_by_name?\"\n           FROM policies p LEFT JOIN users u ON u.id = p.applied_by\n           WHERE p.project_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "min_flip_rate",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 1,
+        "name": "min_evidence_pairs",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "window_days",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "expires_in_days",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 4,
+        "name": "applied_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "applied_by",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "applied_by_name?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "0cecf2864027d08c23bd5c97e56c59014c5a200e97e1407572a30dd17a060869"
+}

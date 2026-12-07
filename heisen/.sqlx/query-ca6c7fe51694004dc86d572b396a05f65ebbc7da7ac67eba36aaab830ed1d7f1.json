@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT suite AS \"value!\", count(*) AS \"count!\" FROM test_cases WHERE project_id = $1 GROUP BY suite ORDER BY suite",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "value!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "ca6c7fe51694004dc86d572b396a05f65ebbc7da7ac67eba36aaab830ed1d7f1"
+}

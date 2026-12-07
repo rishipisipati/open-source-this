@@ -1,0 +1,113 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT * FROM project_kpis WHERE project_id = $1 AND window_days = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "project_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "window_days",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "flaky_tests",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "broken_tests",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "reruns_caused",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "ci_ms_lost",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "prev_flaky_tests",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "prev_broken_tests",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "prev_reruns_caused",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "prev_ci_ms_lost",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "series_flaky",
+        "type_info": "Int4Array"
+      },
+      {
+        "ordinal": 11,
+        "name": "series_broken",
+        "type_info": "Int4Array"
+      },
+      {
+        "ordinal": 12,
+        "name": "series_reruns",
+        "type_info": "Int4Array"
+      },
+      {
+        "ordinal": 13,
+        "name": "series_ci_ms_lost",
+        "type_info": "Int8Array"
+      },
+      {
+        "ordinal": 14,
+        "name": "runs",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 15,
+        "name": "evidence_pairs",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "cc60d0c3194f6ec001a56689e9c16a83ecbf2aa8e35f64014c1d3db0e13d15af"
+}

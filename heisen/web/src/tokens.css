@@ -1,0 +1,149 @@
+/* Heisen design tokens. Tailwind 4.
+ * npm: @fontsource-variable/geist  @fontsource-variable/geist-mono
+ * In main.tsx import "@fontsource-variable/geist"; "@fontsource-variable/geist-mono";
+ * THEME STRATEGY: class-based. <html class="dark"> = dark, <html class="light"> = light,
+ * no class = follow prefers-color-scheme. A 6-line inline script in index.html sets the class
+ * from localStorage("heisen-theme") before paint. */
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- raw runtime variables (switch per theme) ---------- */
+:root {
+  color-scheme: light;
+  --h-bg: #f6f7f9;
+  --h-surface: #ffffff;
+  --h-surface-2: #eef0f4;
+  --h-surface-3: #e4e7ed;
+  --h-border: #d9dde5;
+  --h-border-strong: #bcc2ce;
+  --h-text: #14171f;
+  --h-muted: #566074;
+  --h-faint: #7b8598;
+  --h-accent: #4a4fd9;
+  --h-accent-hover: #3a3fc2;
+  --h-accent-soft: #e6e7fb;
+  --h-on-accent: #ffffff;
+  --h-focus: #4a4fd9;
+
+  /* status: Okabe-Ito derived; hue AND lightness differ, plus each has a glyph/pattern (see spec) */
+  --h-pass: #0b7f6f;       --h-pass-soft: #d5efe9;
+  --h-fail: #c8381f;       --h-fail-soft: #fbe0d9;
+  --h-flaky: #b87500;      --h-flaky-soft: #fbecc6;
+  --h-broken: #9c2f96;     --h-broken-soft: #f4dcf2;
+  --h-quarantined: #2574b8; --h-quarantined-soft: #d8e8f7;
+  --h-skipped: #8a93a5;    --h-skipped-soft: #e6e8ee;
+
+  --h-shadow-1: 0 1px 2px rgb(20 23 31 / .06);
+  --h-shadow-2: 0 4px 12px rgb(20 23 31 / .08), 0 1px 2px rgb(20 23 31 / .06);
+  --h-shadow-3: 0 16px 40px rgb(20 23 31 / .16), 0 2px 6px rgb(20 23 31 / .08);
+}
+.dark {
+  color-scheme: dark;
+  --h-bg: #0c0e14;
+  --h-surface: #131620;
+  --h-surface-2: #1a1e2b;
+  --h-surface-3: #232838;
+  --h-border: #262b3b;
+  --h-border-strong: #394058;
+  --h-text: #e8eaf2;
+  --h-muted: #98a1b8;
+  --h-faint: #6b748b;
+  --h-accent: #8b90ff;
+  --h-accent-hover: #a3a7ff;
+  --h-accent-soft: #232650;
+  --h-on-accent: #0c0e14;
+  --h-focus: #a3a7ff;
+
+  --h-pass: #3fcdb4;       --h-pass-soft: #12302b;
+  --h-fail: #ff7a5c;       --h-fail-soft: #3a1a14;
+  --h-flaky: #f2b83a;      --h-flaky-soft: #33270b;
+  --h-broken: #e27ddb;     --h-broken-soft: #351a33;
+  --h-quarantined: #62aeee; --h-quarantined-soft: #14283d;
+  --h-skipped: #6b748b;    --h-skipped-soft: #1c2030;
+
+  --h-shadow-1: 0 1px 2px rgb(0 0 0 / .4);
+  --h-shadow-2: 0 4px 14px rgb(0 0 0 / .45), 0 0 0 1px rgb(255 255 255 / .03);
+  --h-shadow-3: 0 18px 48px rgb(0 0 0 / .6), 0 0 0 1px rgb(255 255 255 / .05);
+}
+/* no class + OS dark => same as .dark */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light):not(.dark) {
+    color-scheme: dark;
+    --h-bg: #0c0e14; --h-surface: #131620; --h-surface-2: #1a1e2b; --h-surface-3: #232838;
+    --h-border: #262b3b; --h-border-strong: #394058; --h-text: #e8eaf2; --h-muted: #98a1b8; --h-faint: #6b748b;
+    --h-accent: #8b90ff; --h-accent-hover: #a3a7ff; --h-accent-soft: #232650; --h-on-accent: #0c0e14; --h-focus: #a3a7ff;
+    --h-pass: #3fcdb4; --h-pass-soft: #12302b; --h-fail: #ff7a5c; --h-fail-soft: #3a1a14;
+    --h-flaky: #f2b83a; --h-flaky-soft: #33270b; --h-broken: #e27ddb; --h-broken-soft: #351a33;
+    --h-quarantined: #62aeee; --h-quarantined-soft: #14283d; --h-skipped: #6b748b; --h-skipped-soft: #1c2030;
+    --h-shadow-1: 0 1px 2px rgb(0 0 0 / .4);
+    --h-shadow-2: 0 4px 14px rgb(0 0 0 / .45), 0 0 0 1px rgb(255 255 255 / .03);
+    --h-shadow-3: 0 18px 48px rgb(0 0 0 / .6), 0 0 0 1px rgb(255 255 255 / .05);
+  }
+}
+
+/* ---------- Tailwind theme: utilities like bg-surface, text-muted, border-border, text-flaky ---------- */
+@theme inline {
+  --color-bg: var(--h-bg);
+  --color-surface: var(--h-surface);
+  --color-surface-2: var(--h-surface-2);
+  --color-surface-3: var(--h-surface-3);
+  --color-border: var(--h-border);
+  --color-border-strong: var(--h-border-strong);
+  --color-text: var(--h-text);
+  --color-muted: var(--h-muted);
+  --color-faint: var(--h-faint);
+  --color-accent: var(--h-accent);
+  --color-accent-hover: var(--h-accent-hover);
+  --color-accent-soft: var(--h-accent-soft);
+  --color-on-accent: var(--h-on-accent);
+  --color-focus: var(--h-focus);
+  --color-pass: var(--h-pass);           --color-pass-soft: var(--h-pass-soft);
+  --color-fail: var(--h-fail);           --color-fail-soft: var(--h-fail-soft);
+  --color-flaky: var(--h-flaky);         --color-flaky-soft: var(--h-flaky-soft);
+  --color-broken: var(--h-broken);       --color-broken-soft: var(--h-broken-soft);
+  --color-quarantined: var(--h-quarantined); --color-quarantined-soft: var(--h-quarantined-soft);
+  --color-skipped: var(--h-skipped);     --color-skipped-soft: var(--h-skipped-soft);
+
+  --shadow-1: var(--h-shadow-1);
+  --shadow-2: var(--h-shadow-2);
+  --shadow-3: var(--h-shadow-3);
+}
+
+@theme {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* type scale: dense devtool, 13px body */
+  --text-2xs: 0.6875rem;  --text-2xs--line-height: 1rem;      /* 11 labels/caps */
+  --text-xs: 0.75rem;     --text-xs--line-height: 1.125rem;   /* 12 meta, table secondary */
+  --text-sm: 0.8125rem;   --text-sm--line-height: 1.25rem;    /* 13 BODY / table */
+  --text-base: 0.9375rem; --text-base--line-height: 1.5rem;   /* 15 inputs on phone, prose */
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.5rem;     /* 18 section titles */
+  --text-xl: 1.375rem;    --text-xl--line-height: 1.75rem;    /* 22 page titles */
+  --text-3xl: 2rem;       --text-3xl--line-height: 2.25rem;   /* 32 KPI numbers */
+
+  /* spacing: 4px base (Tailwind default --spacing) */
+  --spacing: 0.25rem;
+  --row-h: 2.25rem;       /* table row 36px; 44px (--row-h-touch) under 640px */
+  --row-h-touch: 2.75rem;
+
+  --radius-xs: 3px;  --radius-sm: 5px;  --radius-md: 7px;  --radius-lg: 10px;  --radius-pill: 999px;
+
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --breakpoint-sm: 40rem;   /* 640 */
+  --breakpoint-lg: 64rem;   /* 1024: sidebar appears */
+}
+
+@layer base {
+  html { background: var(--h-bg); color: var(--h-text); font-family: var(--font-sans); font-size: 16px;
+         font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; }
+  body { font-size: var(--text-sm); line-height: 1.25rem; background: var(--h-bg); }
+  .num, td.num, [data-num] { font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+  :focus-visible { outline: 2px solid var(--h-focus); outline-offset: 2px; border-radius: var(--radius-xs); }
+  ::selection { background: var(--h-accent-soft); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+}
+
+/* matrix cell patterns: status is never colour alone */
+@utility cell-flaky-retry { background-image: linear-gradient(135deg, var(--h-fail) 50%, var(--h-pass) 50%); }
+@utility cell-quarantined { background-image: repeating-linear-gradient(45deg, var(--h-quarantined) 0 2px, transparent 2px 4px); }

@@ -1,0 +1,91 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT q.id, q.test_case_id, tc.suite, tc.name, q.owner, q.reason, q.source,\n                  q.created_by, u.display_name AS \"created_by_name?\", q.created_at, q.expires_at, now() AS \"now!\"\n           FROM quarantines q\n           JOIN test_cases tc ON tc.id = q.test_case_id\n           LEFT JOIN users u ON u.id = q.created_by\n           WHERE q.project_id = $1 AND q.released_at IS NULL\n             AND ($2::text IS NULL\n                  OR ($2 = 'active' AND q.expires_at > now())\n                  OR ($2 = 'expiring' AND q.expires_at > now() AND q.expires_at <= now() + interval '3 days')\n                  OR ($2 = 'expired' AND q.expires_at <= now()))\n             AND ($3::bigint IS NULL OR q.test_case_id = $3)\n             AND ($4::bigint[] IS NULL OR q.id = ANY($4))\n           ORDER BY (q.owner IS NULL) DESC, q.expires_at, q.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "test_case_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "suite",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "owner",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "source",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_by",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "created_by_name?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "now!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Text",
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "09a93637ef07486c055fd8e514d1830c96e2254b660737aa574e7339612b8537"
+}

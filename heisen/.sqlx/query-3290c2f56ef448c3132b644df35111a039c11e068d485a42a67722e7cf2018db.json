@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.sha, r.started_at,\n                  array_agg(a.attempt ORDER BY a.attempt) AS \"attempts!\",\n                  array_agg(a.duration_ms ORDER BY a.attempt) AS \"durations!\"\n           FROM runs r JOIN run_attempts a ON a.run_id = r.id\n           WHERE r.project_id = $1 AND r.started_at > $2\n           GROUP BY r.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "sha",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "attempts!",
+        "type_info": "Int2Array"
+      },
+      {
+        "ordinal": 4,
+        "name": "durations!",
+        "type_info": "Int8Array"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "3290c2f56ef448c3132b644df35111a039c11e068d485a42a67722e7cf2018db"
+}
