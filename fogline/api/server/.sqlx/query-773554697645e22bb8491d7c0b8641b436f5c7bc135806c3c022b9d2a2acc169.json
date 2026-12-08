@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t, array_to_string(slots, ',', '') AS \"slots!\", array_to_string(stash, ',', '') AS \"stash!\", teleport, neutral\n           FROM inventory_states WHERE match_id = $1 ORDER BY t",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "t",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "slots!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "stash!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "teleport",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "neutral",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "773554697645e22bb8491d7c0b8641b436f5c7bc135806c3c022b9d2a2acc169"
+}

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO match_items (match_id, hero_id, item, t, cost)\n               SELECT $1, $2, u.item, u.t, u.cost FROM UNNEST($3::text[], $4::int4[], $5::int4[]) AS u(item, t, cost)\n               ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int2",
+        "TextArray",
+        "Int4Array",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "452f34730b9879eda6eab5b7e1c288a947e679cb7742dd84562ed4606274dd08"
+}

@@ -1,0 +1,2299 @@
+openapi: 3.1.0
+info:
+  title: Fogline API
+  version: 0.1.0
+  summary: Local Dota 2 game analyzer API.
+  description: |
+    Served by the `api` crate on `127.0.0.1:7340` by default. Every route except
+    `/api/health`, `/api/auth/login` and `/api/gsi` needs the `fogline_session`
+    cookie. Mutating requests must send `Content-Type: application/json` (CSRF guard).
+    Errors use `application/problem+json`.
+
+    Conventions:
+    - Game times (`t`, `*_t`, `*_s`) are integer seconds of the in-game clock
+      (`map.clock_time`, 0 at the horn, negative before it).
+    - Gold, net worth and costs are integers. Rates (LH/min) are numbers rounded to 1 decimal.
+    - `id` of a match is Fogline's own integer id. `dota_match_id` is a string because
+      Dota match ids can exceed 2^53.
+    - Wall-clock timestamps are RFC 3339 UTC.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://127.0.0.1:7340
+    description: Default local bind
+security:
+  - cookieAuth: []
+tags:
+  - name: system
+    description: Health check.
+  - name: auth
+    description: Sign-in with a server-side session cookie.
+  - name: gsi
+    description: Receiver for Dota 2 Game State Integration packets.
+  - name: live
+    description: Current match state and its event stream.
+  - name: matches
+    description: Recorded matches, timeline series, snapshots and moments.
+  - name: trends
+    description: Your trends and medians across matches.
+  - name: setup
+    description: GSI config, token, connection status and moment thresholds.
+  - name: simulator
+    description: Seeded match simulator that feeds the GSI ingest path.
+
+paths:
+  /api/health:
+    get:
+      tags:
+        - system
+      operationId: getHealth
+      summary: Liveness, DB reachability and demo flag
+      description: Public. The sign-in screen reads `demo` to show the demo credentials hint.
+      security: []
+      responses:
+        "200":
+          description: Server and database are up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example:
+                status: ok
+                version: 0.1.0
+                db: ok
+                demo: true
+        "503":
+          description: Database unreachable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example:
+                status: degraded
+                version: 0.1.0
+                db: down
+                demo: false
+
+  /api/auth/login:
+    post:
+      tags:
+        - auth
+      operationId: login
+      summary: Sign in and receive the session cookie
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            example:
+              email: demo@fogline.local
+              password: fogline-demo
+      responses:
+        "200":
+          description: Signed in. Sets `fogline_session` (HttpOnly, SameSite=Lax, Path=/, 30 days sliding).
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              example: fogline_session=Q2hhQ2hhMjA...; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+              example:
+                user:
+                  id: 1
+                  email: demo@fogline.local
+                live_match_id: null
+        "401":
+          $ref: "#/components/responses/BadCredentials"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/auth/logout:
+    post:
+      tags:
+        - auth
+      operationId: logout
+      summary: End the session and clear the cookie
+      responses:
+        "204":
+          description: Session deleted. Idempotent; also 204 without a valid session.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/auth/me:
+    get:
+      tags:
+        - auth
+      operationId: getMe
+      summary: Current user, plus the live match id for the post-login redirect
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+              example:
+                user:
+                  id: 1
+                  email: demo@fogline.local
+                live_match_id: 31
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/gsi:
+    post:
+      tags:
+        - gsi
+      operationId: postGsi
+      summary: Dota 2 Game State Integration receiver
+      description: |
+        Called by the Dota 2 client (or the built-in simulator) about every 0.5 s.
+        No cookie: the token is read from `auth.token` inside the body and compared
+        in constant time against the stored hash.
+
+        The handler is lenient. Unknown fields are ignored, and any section or field
+        may be missing (hero select, menus, spectating). It verifies the token, hands
+        the raw bytes to a bounded ingest queue and returns `200` with an empty body
+        without waiting for the database. If the queue is full the packet is dropped
+        and counted in `/api/setup/connection`; the next packet carries the full state.
+        Body limit: 512 KiB.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GsiPayload"
+            example:
+              provider:
+                name: Dota 2
+                appid: 570
+                version: 47
+                timestamp: 1764795130
+              map:
+                matchid: "8031244107"
+                game_time: 1180
+                clock_time: 1090
+                daytime: true
+                game_state: DOTA_GAMERULES_STATE_GAME_IN_PROGRESS
+                win_team: none
+                radiant_score: 21
+                dire_score: 25
+              player:
+                steamid: "76561198012345678"
+                name: player-one
+                team_name: radiant
+                kills: 5
+                deaths: 3
+                assists: 6
+                last_hits: 171
+                denies: 9
+                gold: 2310
+                gold_reliable: 640
+                gold_unreliable: 1670
+                gpm: 487
+                xpm: 602
+              hero:
+                id: 11
+                name: npc_dota_hero_nevermore
+                level: 17
+                alive: true
+                respawn_seconds: 0
+                buyback_cost: 1514
+                buyback_cooldown: 0
+              items:
+                slot0:
+                  name: item_power_treads
+                slot1:
+                  name: item_blink
+                slot2:
+                  name: empty
+                teleport0:
+                  name: item_tpscroll
+              auth:
+                token: 3QpV1lV8mWcJ0fXo2b7yZQkq9u4tRrsA
+      responses:
+        "200":
+          description: Accepted (queued or intentionally ignored, e.g. a packet for a finished match). Empty body.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: Missing or wrong `auth.token`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://fogline.local/problems/bad-gsi-token
+                title: GSI token missing or wrong
+                status: 401
+                detail: Download the config from Setup again after rotating the token.
+        "413":
+          description: Body larger than 512 KiB.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://fogline.local/problems/too-large
+                title: Payload too large
+                status: 413
+
+  /api/live:
+    get:
+      tags:
+        - live
+      operationId: getLive
+      summary: Full state of the current (or just-ended) match
+      description: |
+        Served from memory. The Live screen loads this once, then applies
+        `/api/live/stream` events. After any `resync` event or reconnect, refetch this.
+        `status` is `idle` when no match has been seen since the server started or
+        the last match ended more than 30 minutes ago.
+      responses:
+        "200":
+          description: Live state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveState"
+              example:
+                status: live
+                connection:
+                  state: receiving
+                  last_packet_at: "2026-12-07T21:22:10.412Z"
+                  last_packet_age_ms: 400
+                  source: game
+                  packets_total: 2210
+                  packets_dropped: 0
+                match:
+                  id: 31
+                  dota_match_id: "8031244107"
+                  hero:
+                    id: 11
+                    name: npc_dota_hero_nevermore
+                    display_name: Shadow Fiend
+                  team: radiant
+                  started_at: "2026-12-07T21:02:03Z"
+                  simulated: false
+                latest:
+                  t: 1090
+                  exact: true
+                  level: 17
+                  alive: true
+                  respawn_seconds: 0
+                  kills: 5
+                  deaths: 3
+                  assists: 6
+                  last_hits: 171
+                  denies: 9
+                  net_worth: 11240
+                  gold: 2310
+                  gold_reliable: 640
+                  gold_unreliable: 1670
+                  gpm: 487
+                  xpm: 602
+                  buyback:
+                    available: true
+                    cost: 1514
+                    cooldown_s: 0
+                  inventory:
+                    slots:
+                      - name: item_power_treads
+                        display_name: Power Treads
+                      - name: item_blink
+                        display_name: Blink Dagger
+                      - null
+                      - null
+                      - null
+                      - null
+                    backpack:
+                      - null
+                      - null
+                      - null
+                    teleport:
+                      name: item_tpscroll
+                      display_name: Town Portal Scroll
+                    neutral: null
+                series:
+                  start_t: 0
+                  step_s: 1
+                  net_worth:
+                    - 600
+                    - 604
+                    - 607
+                  lh_per_min:
+                    - 0
+                    - 0
+                    - 0
+                items:
+                  - t: 1063
+                    name: item_blink
+                    display_name: Blink Dagger
+                    cost: 2250
+                    median_t: 983
+                    delta_s: 80
+                moments:
+                  - id: null
+                    kind: unspent_gold
+                    severity: warn
+                    title: Unspent gold
+                    rule: Gold above 2,000 while alive for more than 60s
+                    start_t: 1028
+                    end_t: 1090
+                    open: true
+                    actual:
+                      value: 2340
+                      unit: gold
+                    threshold:
+                      value: 2000
+                      unit: gold
+                    evidence:
+                      duration_s: 62
+                      peak_gold: 2340
+                    samples: []
+                benchmark:
+                  hero_id: 11
+                  games: 9
+                  required: 3
+                  band:
+                    nw_p25:
+                      - 600
+                      - 1010
+                    nw_median:
+                      - 600
+                      - 1080
+                    nw_p75:
+                      - 600
+                      - 1150
+                  lh_per_min_median: 5.1
+                  lh10_median: 52
+                ended: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/live/stream:
+    get:
+      tags:
+        - live
+      operationId: streamLive
+      summary: Server-sent events for the Live screen and the nav dot
+      description: |
+        `text/event-stream`. Event names and their `data` JSON:
+        - `tick`: `LiveTick`, at most once per game second (20/s at simulator 20x).
+        - `item`: `ItemEvent`, on a first purchase.
+        - `moment`: `Moment` with `open: true` while its span grows, `open: false` once closed.
+        - `match`: `MatchEvent`, on start and end.
+        - `connection`: `Connection`, every 2 s.
+        - `resync`: `{}`. The client fell behind (broadcast lag) or the match changed;
+          refetch `GET /api/live`.
+        A `: keep-alive` comment is sent every 15 s. No `Last-Event-ID` replay: on
+        reconnect the client refetches `GET /api/live`.
+      responses:
+        "200":
+          description: Event stream.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: The `data` line of each event is JSON matching one of `contentSchema` (tick, item, moment, match, connection).
+                contentMediaType: application/json
+                contentSchema:
+                  oneOf:
+                    - $ref: "#/components/schemas/LiveTick"
+                    - $ref: "#/components/schemas/ItemEvent"
+                    - $ref: "#/components/schemas/Moment"
+                    - $ref: "#/components/schemas/MatchEvent"
+                    - $ref: "#/components/schemas/Connection"
+              example: |
+                event: tick
+                data: {"t":1091,"level":17,"alive":true,"respawn_seconds":0,"kills":5,"deaths":3,"assists":6,"last_hits":172,"denies":9,"net_worth":11290,"gold":2360,"gpm":488,"xpm":603,"lh_per_min":4.5,"buyback_available":true}
+
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/matches:
+    get:
+      tags:
+        - matches
+      operationId: listMatches
+      summary: Recorded matches with filters and sorting
+      description: Excludes the live match. Reads only the `matches` table (aggregates stored at match end).
+      parameters:
+        - name: hero_id
+          in: query
+          schema:
+            type: integer
+        - name: result
+          in: query
+          schema:
+            type: string
+            enum: [win, loss]
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [date, hero, result, duration, kda, lh10, moments]
+            default: date
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: A page of matches. `total` counts all matches matching the filters.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchList"
+              example:
+                total: 30
+                limit: 100
+                offset: 0
+                items:
+                  - id: 30
+                    dota_match_id: sim-20261121-11
+                    started_at: "2026-11-21T21:04:00Z"
+                    hero:
+                      id: 11
+                      name: npc_dota_hero_nevermore
+                      display_name: Shadow Fiend
+                    team: radiant
+                    result: loss
+                    status: complete
+                    duration_s: 2472
+                    kills: 9
+                    deaths: 7
+                    assists: 11
+                    lh10: 41
+                    moments_count: 5
+                    simulated: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/matches/{id}:
+    parameters:
+      - $ref: "#/components/parameters/MatchId"
+    get:
+      tags:
+        - matches
+      operationId: getMatch
+      summary: Match header and stat tiles for review
+      description: |
+        `benchmark` compares against your other complete matches on this hero
+        (this match excluded) and is computed at request time.
+      responses:
+        "200":
+          description: Match detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchDetail"
+              example:
+                id: 30
+                dota_match_id: sim-20261121-11
+                started_at: "2026-11-21T21:04:00Z"
+                hero:
+                  id: 11
+                  name: npc_dota_hero_nevermore
+                  display_name: Shadow Fiend
+                team: radiant
+                result: loss
+                status: complete
+                ended_reason: post_game
+                duration_s: 2472
+                kills: 9
+                deaths: 7
+                assists: 11
+                last_hits: 298
+                denies: 14
+                lh10: 41
+                gpm: 487
+                xpm: 590
+                net_worth_end: 19870
+                nw_at_20: 12050
+                gold_lost_deaths: 3860
+                buybacks: 1
+                moments_count: 5
+                simulated: true
+                benchmark:
+                  games: 9
+                  required: 3
+                  kills_median: 8
+                  deaths_median: 5
+                  assists_median: 10
+                  lh10_median: 52
+                  gpm_median: 561
+                  nw_at_20_p25: 12300
+                  nw_at_20_median: 13700
+                  nw_at_20_p75: 15400
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags:
+        - matches
+      operationId: deleteMatch
+      summary: Delete a match with its ticks, moments and derived rows
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/matches/{id}/series:
+    parameters:
+      - $ref: "#/components/parameters/MatchId"
+    get:
+      tags:
+        - matches
+      operationId: getMatchSeries
+      summary: Timeline data for all five lanes
+      description: |
+        Columnar arrays aligned to `start_t + i * step_s`, from 0 to `duration_s`.
+        Missing seconds are forward-filled; stretches longer than 5 s are listed in `gaps`.
+        `lh_per_min` is a trailing 120 s rate (last hits in the window x 0.5; before 2:00
+        it is last hits / elapsed minutes). `res=minute` returns the value at each
+        whole minute. Moments come from `/moments`.
+      parameters:
+        - name: res
+          in: query
+          schema:
+            type: string
+            enum: [second, minute]
+            default: second
+      responses:
+        "200":
+          description: Series.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchSeries"
+              example:
+                match_id: 30
+                res: second
+                start_t: 0
+                step_s: 1
+                duration_s: 2472
+                net_worth:
+                  - 600
+                  - 603
+                  - 606
+                lh_per_min:
+                  - 0
+                  - 0
+                  - 0
+                last_hits:
+                  - 0
+                  - 0
+                  - 0
+                gold:
+                  - 600
+                  - 603
+                  - 606
+                level:
+                  - 1
+                  - 1
+                  - 1
+                gaps: []
+                deaths:
+                  - t: 488
+                    gold_lost: 312
+                    respawn_t: 511
+                    buyback_t: null
+                items:
+                  - t: 1063
+                    name: item_blink
+                    display_name: Blink Dagger
+                    cost: 2250
+                    median_t: 983
+                    delta_s: 80
+                benchmark:
+                  hero_id: 11
+                  games: 9
+                  required: 3
+                  band:
+                    nw_p25:
+                      - 600
+                      - 1010
+                    nw_median:
+                      - 600
+                      - 1080
+                    nw_p75:
+                      - 600
+                      - 1150
+                  lh_per_min_median: 5.1
+                  lh10_median: 52
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/matches/{id}/snapshot:
+    parameters:
+      - $ref: "#/components/parameters/MatchId"
+    get:
+      tags:
+        - matches
+      operationId: getMatchSnapshot
+      summary: Exact state at one game second (scrubber)
+      description: |
+        `t` is clamped to the recorded range. If no tick exists at `t`, the latest
+        earlier tick is returned with `exact: false`. Two primary-key lookups
+        (ticks and the inventory change log).
+      parameters:
+        - name: t
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: -600
+            maximum: 14400
+      responses:
+        "200":
+          description: Snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Snapshot"
+              example:
+                t: 1090
+                exact: true
+                level: 17
+                alive: true
+                respawn_seconds: 0
+                kills: 5
+                deaths: 3
+                assists: 6
+                last_hits: 171
+                denies: 9
+                net_worth: 11240
+                gold: 2310
+                gold_reliable: 640
+                gold_unreliable: 1670
+                gpm: 487
+                xpm: 602
+                buyback:
+                  available: true
+                  cost: 1514
+                  cooldown_s: 0
+                inventory:
+                  slots:
+                    - name: item_power_treads
+                      display_name: Power Treads
+                    - name: item_magic_wand
+                      display_name: Magic Wand
+                    - name: item_blink
+                      display_name: Blink Dagger
+                    - name: item_maelstrom
+                      display_name: Maelstrom
+                    - null
+                    - null
+                  backpack:
+                    - null
+                    - null
+                    - null
+                  teleport:
+                    name: item_tpscroll
+                    display_name: Town Portal Scroll
+                  neutral:
+                    name: item_trusty_shovel
+                    display_name: Trusty Shovel
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/matches/{id}/moments:
+    parameters:
+      - $ref: "#/components/parameters/MatchId"
+    get:
+      tags:
+        - matches
+      operationId: getMatchMoments
+      summary: Moments for this match, ordered by start time
+      description: Frozen at match end with the thresholds and benchmarks in effect then. Empty list for a live match.
+      responses:
+        "200":
+          description: Moments.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Moment"
+              example:
+                - id: 141
+                  kind: farm_stall
+                  severity: warn
+                  title: Farm stall
+                  rule: LH/min over 3 min below 50% of your rolling rate
+                  start_t: 760
+                  end_t: 940
+                  open: false
+                  actual:
+                    value: 2.0
+                    unit: LH/min
+                  threshold:
+                    value: 3.1
+                    unit: LH/min
+                  evidence:
+                    window_s: 180
+                    window_lh: 6
+                    rolling_lh_per_min: 6.2
+                    pct: 50
+                    dead_s: 0
+                  samples:
+                    - t: 760
+                      value: 2.0
+                    - t: 790
+                      value: 1.8
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/heroes:
+    get:
+      tags:
+        - matches
+      operationId: listHeroes
+      summary: Heroes you have recorded, for the Matches and Trends hero selects
+      responses:
+        "200":
+          description: Heroes with at least one recorded match, most played first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HeroCount"
+              example:
+                - id: 11
+                  name: npc_dota_hero_nevermore
+                  display_name: Shadow Fiend
+                  games: 9
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/trends:
+    get:
+      tags:
+        - trends
+      operationId: getTrends
+      summary: Per-match points, medians and item timings for the Trends charts
+      description: |
+        Uses complete matches only, newest `last` first-to-last in time order.
+        `enough` is false when fewer than 3 matches qualify; `games_on_hero`
+        lets the UI say "You have 1 on Axe."
+      parameters:
+        - name: hero_id
+          in: query
+          description: Omit for all heroes.
+          schema:
+            type: integer
+        - name: last
+          in: query
+          schema:
+            type: integer
+            enum: [10, 20, 30]
+            default: 20
+      responses:
+        "200":
+          description: Trends.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trends"
+              example:
+                hero_id: 11
+                last: 10
+                games: 9
+                required: 3
+                enough: true
+                points:
+                  - match_id: 22
+                    started_at: "2026-11-02T19:40:00Z"
+                    lh10: 38
+                    gpm: 512
+                    deaths: 6
+                medians:
+                  lh10: 52
+                  gpm: 561
+                  deaths: 5
+                items:
+                  - name: item_black_king_bar
+                    display_name: Black King Bar
+                    games: 7
+                    median_t: 1180
+                    last5:
+                      - match_id: 30
+                        t: 1370
+                    trend_s: 45
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/benchmarks:
+    get:
+      tags:
+        - trends
+      operationId: getBenchmarks
+      summary: Your medians per hero and overall
+      description: Computed from stored per-match aggregates of complete matches. Rows under 3 games have `enough` false and null medians.
+      responses:
+        "200":
+          description: Benchmark table.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BenchmarkTable"
+              example:
+                required: 3
+                overall:
+                  hero: null
+                  games: 30
+                  enough: true
+                  lh10_median: 44
+                  gpm_median: 489
+                  deaths_median: 6
+                  deaths_by_phase:
+                    laning: 1
+                    mid: 2
+                    late: 3
+                heroes:
+                  - hero:
+                      id: 2
+                      name: npc_dota_hero_axe
+                      display_name: Axe
+                    games: 2
+                    enough: false
+                    lh10_median: null
+                    gpm_median: null
+                    deaths_median: null
+                    deaths_by_phase: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/setup/gsi-config:
+    get:
+      tags:
+        - setup
+      operationId: getGsiConfig
+      summary: The `.cfg` text with this install's token and port
+      description: |
+        The token is re-derived on the server (HMAC of a server secret and a stored
+        nonce); only its hash is in the database. The UI masks `token` inside
+        `cfg_text` until "Reveal" and builds the download from `cfg_text`.
+      responses:
+        "200":
+          description: Config.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GsiConfig"
+              example:
+                filename: gamestate_integration_fogline.cfg
+                uri: http://127.0.0.1:7340/api/gsi
+                port: 7340
+                token: 3QpV1lV8mWcJ0fXo2b7yZQkq9u4tRrsA
+                rotated_at: "2026-11-01T10:00:00Z"
+                launch_option: -gamestateintegration
+                cfg_text: |
+                  "Fogline"
+                  {
+                    "uri"       "http://127.0.0.1:7340/api/gsi"
+                    "timeout"   "5.0"
+                    "buffer"    "0.1"
+                    "throttle"  "0.5"
+                    "heartbeat" "30.0"
+                    "data"
+                    {
+                      "provider"  "1"
+                      "map"       "1"
+                      "player"    "1"
+                      "hero"      "1"
+                      "abilities" "1"
+                      "items"     "1"
+                      "buildings" "1"
+                      "draft"     "1"
+                    }
+                    "auth"
+                    {
+                      "token" "3QpV1lV8mWcJ0fXo2b7yZQkq9u4tRrsA"
+                    }
+                  }
+                paths:
+                  - os: windows
+                    path: C:\Program Files (x86)\Steam\steamapps\common\dota 2 beta\game\dota\cfg\gamestate_integration\
+                  - os: macos
+                    path: ~/Library/Application Support/Steam/steamapps/common/dota 2 beta/game/dota/cfg/gamestate_integration/
+                  - os: linux
+                    path: ~/.local/share/Steam/steamapps/common/dota 2 beta/game/dota/cfg/gamestate_integration/
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/setup/gsi-token/rotate:
+    post:
+      tags:
+        - setup
+      operationId: rotateGsiToken
+      summary: Replace the GSI token; the old one stops working immediately
+      responses:
+        "200":
+          description: New config with the new token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GsiConfig"
+              example:
+                filename: gamestate_integration_fogline.cfg
+                uri: http://127.0.0.1:7340/api/gsi
+                port: 7340
+                token: k7Hc0QeLw2v9NnRz5aYb1xTgUoP3sJdM
+                rotated_at: "2026-12-07T21:30:00Z"
+                launch_option: -gamestateintegration
+                cfg_text: "\"Fogline\"\n{\n  \"uri\" \"http://127.0.0.1:7340/api/gsi\"\n}\n"
+                paths: []
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/setup/connection:
+    get:
+      tags:
+        - setup
+      operationId: getConnection
+      summary: Last GSI packet and connection state
+      description: |
+        In-memory, reset on server restart. `state` rules: `receiving` when the last
+        packet is at most 5 s old (35 s outside a match, to cover the 30 s heartbeat);
+        `stale` up to 120 s; `not_connected` after that or when nothing arrived yet.
+        Setup polls this every 2 s; the nav dot polls every 5 s outside Live.
+      responses:
+        "200":
+          description: Connection.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connection"
+              example:
+                state: stale
+                last_packet_at: "2026-12-07T21:22:10.412Z"
+                last_packet_age_ms: 12000
+                source: game
+                packets_total: 2210
+                packets_dropped: 0
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/setup/thresholds:
+    get:
+      tags:
+        - setup
+      operationId: getThresholds
+      summary: Moment thresholds, with defaults and allowed ranges
+      responses:
+        "200":
+          description: Current values, defaults and per-field limits.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThresholdsView"
+              example:
+                values:
+                  unspent_gold_amount: 2000
+                  unspent_gold_seconds: 60
+                  farm_stall_pct: 50
+                  farm_stall_window_s: 180
+                  late_game_from_s: 1800
+                  tp_missing_seconds: 90
+                  death_streak_count: 3
+                  death_streak_window_s: 300
+                  item_timing_delta_s: 120
+                  lh10_delta: 8
+                defaults:
+                  unspent_gold_amount: 2000
+                  unspent_gold_seconds: 60
+                  farm_stall_pct: 50
+                  farm_stall_window_s: 180
+                  late_game_from_s: 1800
+                  tp_missing_seconds: 90
+                  death_streak_count: 3
+                  death_streak_window_s: 300
+                  item_timing_delta_s: 120
+                  lh10_delta: 8
+                limits:
+                  unspent_gold_amount:
+                    min: 500
+                    max: 6000
+                  lh10_delta:
+                    min: 1
+                    max: 50
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    put:
+      tags:
+        - setup
+      operationId: putThresholds
+      summary: Save all thresholds ("Reset to defaults" PUTs `defaults`)
+      description: Applies to live detection right away and to matches that end afterwards. Past matches keep their moments.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Thresholds"
+            example:
+              unspent_gold_amount: 2500
+              unspent_gold_seconds: 60
+              farm_stall_pct: 50
+              farm_stall_window_s: 180
+              late_game_from_s: 1800
+              tp_missing_seconds: 90
+              death_streak_count: 3
+              death_streak_window_s: 300
+              item_timing_delta_s: 120
+              lh10_delta: 8
+      responses:
+        "200":
+          description: Saved; returns the stored values.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thresholds"
+              example:
+                unspent_gold_amount: 2500
+                unspent_gold_seconds: 60
+                farm_stall_pct: 50
+                farm_stall_window_s: 180
+                late_game_from_s: 1800
+                tp_missing_seconds: 90
+                death_streak_count: 3
+                death_streak_window_s: 300
+                item_timing_delta_s: 120
+                lh10_delta: 8
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/simulator:
+    get:
+      tags:
+        - simulator
+      operationId: getSimulator
+      summary: Simulator status
+      responses:
+        "200":
+          description: Status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulatorStatus"
+              example:
+                running: true
+                speed: 10
+                seed: 424242
+                hero_id: 11
+                match_id: 32
+                t: 872
+                duration_s: 2690
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    patch:
+      tags:
+        - simulator
+      operationId: setSimulatorSpeed
+      summary: Change speed while running
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [speed]
+              properties:
+                speed:
+                  $ref: "#/components/schemas/Speed"
+            example:
+              speed: 20
+      responses:
+        "200":
+          description: Updated status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulatorStatus"
+              example:
+                running: true
+                speed: 20
+                seed: 424242
+                hero_id: 11
+                match_id: 32
+                t: 873
+                duration_s: 2690
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/simulator/start:
+    post:
+      tags:
+        - simulator
+      operationId: startSimulator
+      summary: Start streaming a simulated match into the GSI ingest path
+      description: |
+        409 if the simulator is already running or a real game sent a packet in the
+        last 120 s. Without `seed` the server picks one and returns it, so a run can
+        be repeated exactly.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SimulatorStart"
+            example:
+              speed: 10
+              seed: 424242
+              hero_id: 11
+      responses:
+        "200":
+          description: Started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulatorStatus"
+              example:
+                running: true
+                speed: 10
+                seed: 424242
+                hero_id: 11
+                match_id: null
+                t: -90
+                duration_s: 2690
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/simulator/stop:
+    post:
+      tags:
+        - simulator
+      operationId: stopSimulator
+      summary: Stop the simulator
+      description: The partial match is finalized like a crashed game (`ended_reason` timeout, result unknown), or discarded if under 2 minutes of game time. Idempotent.
+      responses:
+        "200":
+          description: Stopped.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulatorStatus"
+              example:
+                running: false
+                speed: 10
+                seed: 424242
+                hero_id: 11
+                match_id: 32
+                t: 912
+                duration_s: 2690
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: fogline_session
+      description: Opaque random token; the server stores only its SHA-256.
+
+  parameters:
+    MatchId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 100
+    Offset:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+
+  responses:
+    Forbidden:
+      description: Cross-site request rejected (foreign `Origin` or non-JSON `Content-Type` on a mutating request).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://fogline.local/problems/forbidden
+            title: Cross-site request rejected
+            status: 403
+    BadRequest:
+      description: Body is not valid JSON.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://fogline.local/problems/bad-json
+            title: Body is not valid JSON
+            status: 400
+            detail: expected value at line 1 column 1
+    Unauthorized:
+      description: No valid session.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://fogline.local/problems/unauthorized
+            title: Sign in required
+            status: 401
+    BadCredentials:
+      description: Email and password don't match.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://fogline.local/problems/bad-credentials
+            title: That email and password don't match.
+            status: 401
+    NotFound:
+      description: No such match.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://fogline.local/problems/not-found
+            title: Match not found
+            status: 404
+            detail: Match 77 does not exist. It may have been deleted.
+    Conflict:
+      description: The action conflicts with the current state.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://fogline.local/problems/conflict
+            title: A match is in progress
+            status: 409
+            detail: A real Dota match sent packets 4 s ago. Stop it before running the simulator.
+    ValidationError:
+      description: One or more fields are out of range.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://fogline.local/problems/validation
+            title: Some values are out of range
+            status: 422
+            errors:
+              - field: unspent_gold_amount
+                message: Enter a number from 500 to 6,000.
+    RateLimited:
+      description: Too many failed sign-ins (5 per 30 s per client IP).
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          example: 30
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://fogline.local/problems/rate-limited
+            title: Too many attempts. Try again in 30 seconds.
+            status: 429
+            retry_after_s: 30
+
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+        retry_after_s:
+          type: integer
+
+    Health:
+      type: object
+      required: [status, version, db, demo]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        version:
+          type: string
+        db:
+          type: string
+          enum: [ok, down]
+        demo:
+          type: boolean
+          description: True when the seeded demo user exists; the sign-in screen shows its credentials.
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+
+    Me:
+      type: object
+      required: [user, live_match_id]
+      properties:
+        user:
+          type: object
+          required: [id, email]
+          properties:
+            id:
+              type: integer
+            email:
+              type: string
+        live_match_id:
+          type: [integer, "null"]
+          description: Set while a match is live; the UI redirects to Live after sign-in.
+
+    GsiPayload:
+      type: object
+      description: |
+        Raw Dota GSI JSON. Only `auth.token` is required. Everything else is optional
+        and `additionalProperties` is allowed everywhere (`previously`, `added`,
+        `abilities`, `buildings`, `draft`, ...).
+      additionalProperties: true
+      required: [auth]
+      properties:
+        provider:
+          type: object
+          additionalProperties: true
+        map:
+          type: object
+          additionalProperties: true
+          properties:
+            matchid:
+              type: string
+            game_time:
+              type: integer
+            clock_time:
+              type: integer
+            game_state:
+              type: string
+              examples:
+                - DOTA_GAMERULES_STATE_GAME_IN_PROGRESS
+            win_team:
+              type: string
+        player:
+          type: object
+          additionalProperties: true
+        hero:
+          type: object
+          additionalProperties: true
+        items:
+          type: object
+          additionalProperties: true
+        auth:
+          type: object
+          additionalProperties: true
+          required: [token]
+          properties:
+            token:
+              type: string
+
+    HeroRef:
+      type: object
+      required: [id, name, display_name]
+      properties:
+        id:
+          type: integer
+          description: dotaconstants hero id.
+        name:
+          type: string
+          description: "`npc_dota_hero_*`"
+        display_name:
+          type: string
+
+    HeroCount:
+      allOf:
+        - $ref: "#/components/schemas/HeroRef"
+        - type: object
+          required: [games]
+          properties:
+            games:
+              type: integer
+
+    ItemRef:
+      type: [object, "null"]
+      required: [name, display_name]
+      properties:
+        name:
+          type: string
+          description: "`item_*`. Unknown names (new patch) are passed through with a generated display name."
+        display_name:
+          type: string
+
+    Team:
+      type: [string, "null"]
+      enum: [radiant, dire, null]
+
+    Result:
+      type: string
+      enum: [win, loss, unknown]
+
+    MatchStatus:
+      type: string
+      enum: [live, complete, incomplete]
+      description: "`incomplete`: finalized by timeout (crash, disconnect, simulator stopped)."
+
+    MatchSummary:
+      type: object
+      required: [id, dota_match_id, started_at, hero, team, result, status, duration_s, kills, deaths, assists, lh10, moments_count, simulated]
+      properties:
+        id:
+          type: integer
+          format: int64
+        dota_match_id:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        hero:
+          $ref: "#/components/schemas/HeroRef"
+        team:
+          $ref: "#/components/schemas/Team"
+        result:
+          $ref: "#/components/schemas/Result"
+        status:
+          $ref: "#/components/schemas/MatchStatus"
+        duration_s:
+          type: integer
+        kills:
+          type: integer
+        deaths:
+          type: integer
+        assists:
+          type: integer
+        lh10:
+          type: [integer, "null"]
+          description: Null when the match ended before 10:00.
+        moments_count:
+          type: integer
+        simulated:
+          type: boolean
+
+    MatchList:
+      type: object
+      required: [total, limit, offset, items]
+      properties:
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MatchSummary"
+
+    MatchDetail:
+      allOf:
+        - $ref: "#/components/schemas/MatchSummary"
+        - type: object
+          required: [ended_reason, last_hits, denies, gpm, xpm, net_worth_end, nw_at_20, gold_lost_deaths, buybacks, benchmark]
+          properties:
+            ended_reason:
+              type: [string, "null"]
+              enum: [post_game, timeout, superseded, null]
+            last_hits:
+              type: integer
+            denies:
+              type: integer
+            gpm:
+              type: integer
+            xpm:
+              type: integer
+            net_worth_end:
+              type: integer
+            nw_at_20:
+              type: [integer, "null"]
+            gold_lost_deaths:
+              type: integer
+              description: Sum of `gold_lost` over deaths (see Death).
+            buybacks:
+              type: integer
+            benchmark:
+              $ref: "#/components/schemas/MatchBenchmark"
+
+    MatchBenchmark:
+      type: object
+      description: Medians of your other complete matches on this hero. Median fields are null when `games < required`.
+      required: [games, required]
+      properties:
+        games:
+          type: integer
+        required:
+          type: integer
+        kills_median:
+          type: [number, "null"]
+        deaths_median:
+          type: [number, "null"]
+        assists_median:
+          type: [number, "null"]
+        lh10_median:
+          type: [number, "null"]
+        gpm_median:
+          type: [number, "null"]
+        nw_at_20_p25:
+          type: [integer, "null"]
+        nw_at_20_median:
+          type: [integer, "null"]
+        nw_at_20_p75:
+          type: [integer, "null"]
+
+    CurveBenchmark:
+      type: object
+      description: |
+        Your band on this hero. `band` arrays are indexed by game minute (0..n);
+        a minute is null when fewer than 3 past matches lasted that long.
+        `band` is null when `games < required`.
+      required: [hero_id, games, required, band, lh_per_min_median, lh10_median]
+      properties:
+        hero_id:
+          type: integer
+        games:
+          type: integer
+        required:
+          type: integer
+        band:
+          type: [object, "null"]
+          required: [nw_p25, nw_median, nw_p75]
+          properties:
+            nw_p25:
+              $ref: "#/components/schemas/NullableIntArray"
+            nw_median:
+              $ref: "#/components/schemas/NullableIntArray"
+            nw_p75:
+              $ref: "#/components/schemas/NullableIntArray"
+        lh_per_min_median:
+          type: [number, "null"]
+          description: Median over past matches of (last hits at end / minutes played).
+        lh10_median:
+          type: [number, "null"]
+
+    NullableIntArray:
+      type: array
+      items:
+        type: [integer, "null"]
+
+    IntArray:
+      type: array
+      items:
+        type: integer
+
+    NumArray:
+      type: array
+      items:
+        type: number
+
+    Death:
+      type: object
+      required: [t, gold_lost, respawn_t, buyback_t]
+      properties:
+        t:
+          type: integer
+        gold_lost:
+          type: integer
+          description: max(0, gold_unreliable at the last alive tick minus gold_unreliable at the first dead tick).
+        respawn_t:
+          type: [integer, "null"]
+        buyback_t:
+          type: [integer, "null"]
+          description: Set when buyback_cooldown went from 0 to positive while dead.
+
+    ItemEvent:
+      type: object
+      description: First time an item appears anywhere in inventory, backpack, stash, TP or neutral slot.
+      required: [t, name, display_name, cost, median_t, delta_s]
+      properties:
+        t:
+          type: integer
+        name:
+          type: string
+        display_name:
+          type: string
+        cost:
+          type: integer
+        median_t:
+          type: [integer, "null"]
+          description: Your median first-purchase time for this item on this hero; null under 3 games.
+        delta_s:
+          type: [integer, "null"]
+          description: t minus median_t (positive is late).
+
+    MatchSeries:
+      type: object
+      required: [match_id, res, start_t, step_s, duration_s, net_worth, lh_per_min, last_hits, gold, level, gaps, deaths, items, benchmark]
+      properties:
+        match_id:
+          type: integer
+          format: int64
+        res:
+          type: string
+          enum: [second, minute]
+        start_t:
+          type: integer
+        step_s:
+          type: integer
+          enum: [1, 60]
+        duration_s:
+          type: integer
+        net_worth:
+          $ref: "#/components/schemas/IntArray"
+        lh_per_min:
+          $ref: "#/components/schemas/NumArray"
+        last_hits:
+          $ref: "#/components/schemas/IntArray"
+        gold:
+          $ref: "#/components/schemas/IntArray"
+        level:
+          $ref: "#/components/schemas/IntArray"
+        gaps:
+          type: array
+          items:
+            type: object
+            required: [from_t, to_t]
+            properties:
+              from_t:
+                type: integer
+              to_t:
+                type: integer
+        deaths:
+          type: array
+          items:
+            $ref: "#/components/schemas/Death"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemEvent"
+        benchmark:
+          $ref: "#/components/schemas/CurveBenchmark"
+
+    Inventory:
+      type: object
+      required: [slots, backpack, teleport, neutral]
+      properties:
+        slots:
+          type: array
+          minItems: 6
+          maxItems: 6
+          items:
+            $ref: "#/components/schemas/ItemRef"
+        backpack:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/ItemRef"
+        teleport:
+          $ref: "#/components/schemas/ItemRef"
+        neutral:
+          $ref: "#/components/schemas/ItemRef"
+
+    Snapshot:
+      type: object
+      required: [t, exact, level, alive, respawn_seconds, kills, deaths, assists, last_hits, denies, net_worth, gold, gold_reliable, gold_unreliable, gpm, xpm, buyback, inventory]
+      properties:
+        t:
+          type: integer
+          description: Second of the returned tick.
+        exact:
+          type: boolean
+        level:
+          type: integer
+        alive:
+          type: boolean
+        respawn_seconds:
+          type: integer
+        kills:
+          type: integer
+        deaths:
+          type: integer
+        assists:
+          type: integer
+        last_hits:
+          type: integer
+        denies:
+          type: integer
+        net_worth:
+          type: integer
+          description: gold + sum of item costs in slots, backpack, stash, TP and neutral (neutral items count 0).
+        gold:
+          type: integer
+        gold_reliable:
+          type: integer
+        gold_unreliable:
+          type: integer
+        gpm:
+          type: integer
+        xpm:
+          type: integer
+        buyback:
+          type: object
+          required: [available, cost, cooldown_s]
+          properties:
+            available:
+              type: boolean
+              description: cooldown_s == 0 and gold >= cost.
+            cost:
+              type: integer
+            cooldown_s:
+              type: integer
+        inventory:
+          $ref: "#/components/schemas/Inventory"
+
+    MomentKind:
+      type: string
+      enum: [unspent_gold, farm_stall, death_no_buyback, no_tp, death_streak, item_timing, lh10]
+
+    Measure:
+      type: object
+      required: [value, unit]
+      properties:
+        value:
+          type: number
+        unit:
+          type: string
+          examples:
+            - gold
+            - LH/min
+            - s
+            - LH
+            - deaths
+
+    Moment:
+      type: object
+      description: See handoff/arch/moments.md for each kind's `evidence` keys.
+      required: [id, kind, severity, title, rule, start_t, end_t, open, actual, threshold, evidence, samples]
+      properties:
+        id:
+          type: [integer, "null"]
+          description: Null while live (not yet stored).
+        kind:
+          $ref: "#/components/schemas/MomentKind"
+        severity:
+          type: string
+          enum: [warn, bad, info]
+        title:
+          type: string
+          examples:
+            - Black King Bar late
+        rule:
+          type: string
+          description: The rule in words with the threshold filled in.
+        start_t:
+          type: integer
+        end_t:
+          type: integer
+        open:
+          type: boolean
+          description: True while live and the span is still growing.
+        actual:
+          $ref: "#/components/schemas/Measure"
+        threshold:
+          $ref: "#/components/schemas/Measure"
+        evidence:
+          type: object
+          additionalProperties: true
+        samples:
+          type: array
+          description: The underlying value every 30 s across the span (unit as `actual`).
+          items:
+            type: object
+            required: [t, value]
+            properties:
+              t:
+                type: integer
+              value:
+                type: number
+
+    Connection:
+      type: object
+      required: [state, last_packet_at, last_packet_age_ms, source, packets_total, packets_dropped]
+      properties:
+        state:
+          type: string
+          enum: [receiving, stale, not_connected]
+        last_packet_at:
+          type: [string, "null"]
+          format: date-time
+        last_packet_age_ms:
+          type: [integer, "null"]
+        source:
+          type: [string, "null"]
+          enum: [game, simulator, null]
+        packets_total:
+          type: integer
+        packets_dropped:
+          type: integer
+
+    LiveTick:
+      type: object
+      description: SSE `tick` data. A compact Snapshot without inventory, plus the series point.
+      required: [t, level, alive, respawn_seconds, kills, deaths, assists, last_hits, denies, net_worth, gold, gpm, xpm, lh_per_min, buyback_available]
+      properties:
+        t:
+          type: integer
+        level:
+          type: integer
+        alive:
+          type: boolean
+        respawn_seconds:
+          type: integer
+        kills:
+          type: integer
+        deaths:
+          type: integer
+        assists:
+          type: integer
+        last_hits:
+          type: integer
+        denies:
+          type: integer
+        net_worth:
+          type: integer
+        gold:
+          type: integer
+        gpm:
+          type: integer
+        xpm:
+          type: integer
+        lh_per_min:
+          type: number
+        buyback_available:
+          type: boolean
+
+    MatchEvent:
+      type: object
+      description: SSE `match` data.
+      required: [kind, match_id]
+      properties:
+        kind:
+          type: string
+          enum: [started, ended]
+        match_id:
+          type: integer
+          format: int64
+        result:
+          $ref: "#/components/schemas/Result"
+        duration_s:
+          type: integer
+        ended_reason:
+          type: string
+
+    LiveState:
+      type: object
+      required: [status, connection, match, latest, series, items, moments, benchmark, ended]
+      properties:
+        status:
+          type: string
+          enum: [idle, live, ended]
+        connection:
+          $ref: "#/components/schemas/Connection"
+        match:
+          type: [object, "null"]
+          required: [id, dota_match_id, hero, team, started_at, simulated]
+          properties:
+            id:
+              type: integer
+              format: int64
+            dota_match_id:
+              type: string
+            hero:
+              $ref: "#/components/schemas/HeroRef"
+            team:
+              $ref: "#/components/schemas/Team"
+            started_at:
+              type: string
+              format: date-time
+            simulated:
+              type: boolean
+        latest:
+          oneOf:
+            - $ref: "#/components/schemas/Snapshot"
+            - type: "null"
+        series:
+          type: [object, "null"]
+          required: [start_t, step_s, net_worth, lh_per_min]
+          properties:
+            start_t:
+              type: integer
+            step_s:
+              type: integer
+            net_worth:
+              $ref: "#/components/schemas/IntArray"
+            lh_per_min:
+              $ref: "#/components/schemas/NumArray"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemEvent"
+        moments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Moment"
+        benchmark:
+          oneOf:
+            - $ref: "#/components/schemas/CurveBenchmark"
+            - type: "null"
+        ended:
+          type: [object, "null"]
+          required: [result, duration_s]
+          properties:
+            result:
+              $ref: "#/components/schemas/Result"
+            duration_s:
+              type: integer
+
+    Trends:
+      type: object
+      required: [hero_id, last, games, required, enough, points, medians, items]
+      properties:
+        hero_id:
+          type: [integer, "null"]
+        last:
+          type: integer
+        games:
+          type: integer
+          description: Complete matches on this hero (or overall), before applying `last`.
+        required:
+          type: integer
+        enough:
+          type: boolean
+        points:
+          type: array
+          description: Oldest to newest, at most `last`.
+          items:
+            type: object
+            required: [match_id, started_at, lh10, gpm, deaths]
+            properties:
+              match_id:
+                type: integer
+                format: int64
+              started_at:
+                type: string
+                format: date-time
+              lh10:
+                type: [integer, "null"]
+              gpm:
+                type: integer
+              deaths:
+                type: integer
+        medians:
+          type: object
+          required: [lh10, gpm, deaths]
+          properties:
+            lh10:
+              type: [number, "null"]
+            gpm:
+              type: [number, "null"]
+            deaths:
+              type: [number, "null"]
+        items:
+          type: array
+          description: Top 6 items by games bought in range (cost >= 1,000, consumables excluded).
+          maxItems: 6
+          items:
+            type: object
+            required: [name, display_name, games, median_t, last5, trend_s]
+            properties:
+              name:
+                type: string
+              display_name:
+                type: string
+              games:
+                type: integer
+              median_t:
+                type: integer
+              last5:
+                type: array
+                maxItems: 5
+                items:
+                  type: object
+                  required: [match_id, t]
+                  properties:
+                    match_id:
+                      type: integer
+                      format: int64
+                    t:
+                      type: integer
+              trend_s:
+                type: [integer, "null"]
+                description: median(last5) minus median of all in range. Negative is earlier (better). Null under 3 games.
+
+    BenchmarkRow:
+      type: object
+      required: [hero, games, enough, lh10_median, gpm_median, deaths_median, deaths_by_phase]
+      properties:
+        hero:
+          oneOf:
+            - $ref: "#/components/schemas/HeroRef"
+            - type: "null"
+        games:
+          type: integer
+        enough:
+          type: boolean
+        lh10_median:
+          type: [number, "null"]
+        gpm_median:
+          type: [number, "null"]
+        deaths_median:
+          type: [number, "null"]
+        deaths_by_phase:
+          type: [object, "null"]
+          description: "Median deaths per phase: laning 0:00-9:59, mid 10:00-24:59, late 25:00+."
+          required: [laning, mid, late]
+          properties:
+            laning:
+              type: number
+            mid:
+              type: number
+            late:
+              type: number
+
+    BenchmarkTable:
+      type: object
+      required: [required, overall, heroes]
+      properties:
+        required:
+          type: integer
+        overall:
+          $ref: "#/components/schemas/BenchmarkRow"
+        heroes:
+          type: array
+          items:
+            $ref: "#/components/schemas/BenchmarkRow"
+
+    GsiConfig:
+      type: object
+      required: [filename, uri, port, token, rotated_at, launch_option, cfg_text, paths]
+      properties:
+        filename:
+          type: string
+        uri:
+          type: string
+        port:
+          type: integer
+        token:
+          type: string
+        rotated_at:
+          type: string
+          format: date-time
+        launch_option:
+          type: string
+        cfg_text:
+          type: string
+        paths:
+          type: array
+          items:
+            type: object
+            required: [os, path]
+            properties:
+              os:
+                type: string
+                enum: [windows, macos, linux]
+              path:
+                type: string
+
+    Thresholds:
+      type: object
+      additionalProperties: false
+      required: [unspent_gold_amount, unspent_gold_seconds, farm_stall_pct, farm_stall_window_s, late_game_from_s, tp_missing_seconds, death_streak_count, death_streak_window_s, item_timing_delta_s, lh10_delta]
+      properties:
+        unspent_gold_amount:
+          type: integer
+          minimum: 500
+          maximum: 6000
+        unspent_gold_seconds:
+          type: integer
+          minimum: 10
+          maximum: 600
+        farm_stall_pct:
+          type: integer
+          minimum: 10
+          maximum: 90
+        farm_stall_window_s:
+          type: integer
+          minimum: 60
+          maximum: 600
+        late_game_from_s:
+          type: integer
+          minimum: 600
+          maximum: 3600
+        tp_missing_seconds:
+          type: integer
+          minimum: 30
+          maximum: 600
+        death_streak_count:
+          type: integer
+          minimum: 2
+          maximum: 10
+        death_streak_window_s:
+          type: integer
+          minimum: 60
+          maximum: 900
+        item_timing_delta_s:
+          type: integer
+          minimum: 30
+          maximum: 600
+        lh10_delta:
+          type: integer
+          minimum: 1
+          maximum: 50
+
+    ThresholdsView:
+      type: object
+      required: [values, defaults, limits]
+      properties:
+        values:
+          $ref: "#/components/schemas/Thresholds"
+        defaults:
+          $ref: "#/components/schemas/Thresholds"
+        limits:
+          type: object
+          description: Same keys as Thresholds.
+          additionalProperties:
+            type: object
+            required: [min, max]
+            properties:
+              min:
+                type: integer
+              max:
+                type: integer
+
+    Speed:
+      type: integer
+      enum: [1, 2, 5, 10, 20]
+
+    SimulatorStart:
+      type: object
+      required: [speed]
+      properties:
+        speed:
+          $ref: "#/components/schemas/Speed"
+        seed:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+        hero_id:
+          type: integer
+          description: One of the simulator's heroes (2, 5, 8, 11, 26, 44); random from the seed if omitted.
+
+    SimulatorStatus:
+      type: object
+      required: [running, speed, seed, hero_id, match_id, t, duration_s]
+      properties:
+        running:
+          type: boolean
+        speed:
+          $ref: "#/components/schemas/Speed"
+        seed:
+          type: [integer, "null"]
+          format: int64
+        hero_id:
+          type: [integer, "null"]
+        match_id:
+          type: [integer, "null"]
+          format: int64
+          description: Null until the first in-game packet creates the match.
+        t:
+          type: [integer, "null"]
+          description: Current simulated clock time.
+        duration_s:
+          type: [integer, "null"]
+          description: Planned length of the simulated game.

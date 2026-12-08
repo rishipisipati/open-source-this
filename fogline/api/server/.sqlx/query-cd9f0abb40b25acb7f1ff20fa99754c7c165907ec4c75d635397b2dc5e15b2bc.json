@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO match_curves (match_id, nw_per_min, lh_per_min) VALUES ($1, $2, $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4Array",
+        "Int2Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cd9f0abb40b25acb7f1ff20fa99754c7c165907ec4c75d635397b2dc5e15b2bc"
+}

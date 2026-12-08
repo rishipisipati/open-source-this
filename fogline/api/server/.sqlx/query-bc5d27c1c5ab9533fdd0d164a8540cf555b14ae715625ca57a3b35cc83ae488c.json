@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO match_deaths (match_id, t, gold_lost, respawn_t, buyback_t)\n               SELECT $1, u.t, u.g, NULLIF(u.r, -2147483648), NULLIF(u.b, -2147483648)\n               FROM UNNEST($2::int4[], $3::int4[], $4::int4[], $5::int4[]) AS u(t, g, r, b)\n               ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bc5d27c1c5ab9533fdd0d164a8540cf555b14ae715625ca57a3b35cc83ae488c"
+}

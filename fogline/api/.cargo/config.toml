@@ -1,0 +1,8 @@
+# Build against the committed query metadata in server/.sqlx by default (no database needed).
+# To regenerate after changing a query: see server/README section in handoff/status/backend.md
+# (SQLX_OFFLINE=false DATABASE_URL=... SQLX_OFFLINE_DIR=$PWD/server/.sqlx cargo check).
+# Values here never override variables already set in the environment.
+[env]
+SQLX_OFFLINE = "true"
+# Integration tests (#[sqlx::test]) create throwaway databases here; override as needed.
+DATABASE_URL = "postgres://fogline:fogline@127.0.0.1:5433/fogline"

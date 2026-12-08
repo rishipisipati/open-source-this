@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO ability_states (match_id, t, abilities)\n           SELECT $1, u.t, u.a::jsonb FROM UNNEST($2::int4[], $3::text[]) AS u(t, a)\n           ON CONFLICT (match_id, t) DO UPDATE SET abilities = EXCLUDED.abilities",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4Array",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "423e4151d277e764acc2ffb78e9b0039081441993c1e4055a64efb4705438f73"
+}

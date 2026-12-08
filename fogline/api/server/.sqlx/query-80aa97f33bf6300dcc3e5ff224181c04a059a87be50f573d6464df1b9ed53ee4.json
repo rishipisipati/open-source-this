@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM matches WHERE id = $1 AND status <> 'live'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "80aa97f33bf6300dcc3e5ff224181c04a059a87be50f573d6464df1b9ed53ee4"
+}

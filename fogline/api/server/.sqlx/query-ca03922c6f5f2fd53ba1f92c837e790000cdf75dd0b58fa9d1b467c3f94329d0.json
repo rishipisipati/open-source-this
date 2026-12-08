@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE matches SET status = 'live', ended_at = NULL, ended_reason = NULL, result = 'unknown', last_packet_at = $2 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ca03922c6f5f2fd53ba1f92c837e790000cdf75dd0b58fa9d1b467c3f94329d0"
+}

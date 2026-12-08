@@ -1,0 +1,270 @@
+/*
+ * Fogline design tokens (Tailwind 4).
+ *
+ * Fonts (install, then import once in main.ts):
+ *   npm i @fontsource-variable/inter @fontsource-variable/jetbrains-mono
+ *   import '@fontsource-variable/inter';            // family "Inter Variable"
+ *   import '@fontsource-variable/jetbrains-mono';   // family "JetBrains Mono Variable"
+ *
+ * Usage: @import "tailwindcss"; @import "./tokens.css";
+ * Theme: dark by default. Light when <html data-theme="light">, or when the OS
+ * prefers light and data-theme is not "dark". Utilities such as bg-surface,
+ * text-muted, border-line, text-team-a, bg-warn-bg read the live variables.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* surfaces: blue-grey "fog", darkest at the page */
+  --bg: #0d1117;
+  --surface: #141a22;
+  --surface-2: #1b232d;
+  --surface-3: #242e3a;
+  --line: #28323e;
+  --line-strong: #3a4756;
+
+  /* text */
+  --fg: #e6ebf1;
+  --muted: #9aa7b6;
+  --faint: #6f7d8d;
+  --on-accent: #08121f;
+
+  /* accent: ice blue, used for focus, scrubber, primary action */
+  --accent: #7fb2ff;
+  --accent-hover: #9cc3ff;
+  --accent-soft: rgba(127, 178, 255, 0.14);
+  --focus: #9cc3ff;
+
+  /* teams: neutral hues, not Dota's red/green. "You" is team A. */
+  --team-a: #3cc2bd;
+  --team-a-soft: rgba(60, 194, 189, 0.16);
+  --team-b: #b79af5;
+  --team-b-soft: rgba(183, 154, 245, 0.16);
+
+  /* moments and status */
+  --good: #55c28f;
+  --good-bg: rgba(85, 194, 143, 0.14);
+  --warn: #e3b04b;
+  --warn-bg: rgba(227, 176, 75, 0.15);
+  --bad: #ec7482;
+  --bad-bg: rgba(236, 116, 130, 0.15);
+  --info: #7fb2ff;
+  --info-bg: rgba(127, 178, 255, 0.14);
+
+  /* chart palette: ordered, distinguishable with colour-vision deficiency */
+  --chart-1: #7fb2ff; /* you / primary series */
+  --chart-2: #e3b04b;
+  --chart-3: #3cc2bd;
+  --chart-4: #b79af5;
+  --chart-5: #ec8fb0;
+  --chart-6: #9fb86a;
+  --chart-band: rgba(127, 178, 255, 0.16);  /* benchmark band fill */
+  --chart-band-line: rgba(127, 178, 255, 0.55);
+  --chart-grid: rgba(154, 167, 182, 0.14);
+  --chart-axis: #7d8a99;
+
+  --shadow-color: 0 0 0;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 6px 20px rgb(0 0 0 / 0.45);
+  --shadow-3: 0 16px 48px rgb(0 0 0 / 0.55);
+  --scrim: rgba(5, 8, 12, 0.6);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --surface-2: #eef1f5;
+  --surface-3: #e3e8ee;
+  --line: #d9dfe7;
+  --line-strong: #b9c3cf;
+  --fg: #141b24;
+  --muted: #526071;
+  --faint: #7a8796;
+  --on-accent: #ffffff;
+  --accent: #1f5fd1;
+  --accent-hover: #174cae;
+  --accent-soft: rgba(31, 95, 209, 0.1);
+  --focus: #1f5fd1;
+  --team-a: #0f8f8b;
+  --team-a-soft: rgba(15, 143, 139, 0.12);
+  --team-b: #7b55d6;
+  --team-b-soft: rgba(123, 85, 214, 0.12);
+  --good: #1c8a58;
+  --good-bg: rgba(28, 138, 88, 0.11);
+  --warn: #9a6a00;
+  --warn-bg: rgba(200, 140, 0, 0.14);
+  --bad: #c2334a;
+  --bad-bg: rgba(194, 51, 74, 0.1);
+  --info: #1f5fd1;
+  --info-bg: rgba(31, 95, 209, 0.1);
+  --chart-1: #1f5fd1;
+  --chart-2: #b57d00;
+  --chart-3: #0f8f8b;
+  --chart-4: #7b55d6;
+  --chart-5: #c2417a;
+  --chart-6: #5f7d1e;
+  --chart-band: rgba(31, 95, 209, 0.11);
+  --chart-band-line: rgba(31, 95, 209, 0.5);
+  --chart-grid: rgba(82, 96, 113, 0.16);
+  --chart-axis: #66737f;
+  --shadow-1: 0 1px 2px rgb(20 30 45 / 0.08);
+  --shadow-2: 0 6px 20px rgb(20 30 45 / 0.12);
+  --shadow-3: 0 16px 48px rgb(20 30 45 / 0.18);
+  --scrim: rgba(20, 27, 36, 0.4);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f3f5f8;
+    --surface: #ffffff;
+    --surface-2: #eef1f5;
+    --surface-3: #e3e8ee;
+    --line: #d9dfe7;
+    --line-strong: #b9c3cf;
+    --fg: #141b24;
+    --muted: #526071;
+    --faint: #7a8796;
+    --on-accent: #ffffff;
+    --accent: #1f5fd1;
+    --accent-hover: #174cae;
+    --accent-soft: rgba(31, 95, 209, 0.1);
+    --focus: #1f5fd1;
+    --team-a: #0f8f8b;
+    --team-a-soft: rgba(15, 143, 139, 0.12);
+    --team-b: #7b55d6;
+    --team-b-soft: rgba(123, 85, 214, 0.12);
+    --good: #1c8a58;
+    --good-bg: rgba(28, 138, 88, 0.11);
+    --warn: #9a6a00;
+    --warn-bg: rgba(200, 140, 0, 0.14);
+    --bad: #c2334a;
+    --bad-bg: rgba(194, 51, 74, 0.1);
+    --info: #1f5fd1;
+    --info-bg: rgba(31, 95, 209, 0.1);
+    --chart-1: #1f5fd1;
+    --chart-2: #b57d00;
+    --chart-3: #0f8f8b;
+    --chart-4: #7b55d6;
+    --chart-5: #c2417a;
+    --chart-6: #5f7d1e;
+    --chart-band: rgba(31, 95, 209, 0.11);
+    --chart-band-line: rgba(31, 95, 209, 0.5);
+    --chart-grid: rgba(82, 96, 113, 0.16);
+    --chart-axis: #66737f;
+    --shadow-1: 0 1px 2px rgb(20 30 45 / 0.08);
+    --shadow-2: 0 6px 20px rgb(20 30 45 / 0.12);
+    --shadow-3: 0 16px 48px rgb(20 30 45 / 0.18);
+    --scrim: rgba(20, 27, 36, 0.4);
+  }
+}
+
+/* Tailwind utilities. "inline" makes them reference the live variables above. */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-on-accent: var(--on-accent);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-focus: var(--focus);
+  --color-team-a: var(--team-a);
+  --color-team-a-soft: var(--team-a-soft);
+  --color-team-b: var(--team-b);
+  --color-team-b-soft: var(--team-b-soft);
+  --color-good: var(--good);
+  --color-good-bg: var(--good-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-bad: var(--bad);
+  --color-bad-bg: var(--bad-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-band: var(--chart-band);
+  --color-scrim: var(--scrim);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --shadow-1: var(--shadow-1);
+  --shadow-2: var(--shadow-2);
+  --shadow-3: var(--shadow-3);
+}
+
+/* Static tokens (do not change with theme). */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* type scale: size / line-height */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.125rem;
+  --text-3xl: 2.375rem; /* stat tiles */
+  --text-3xl--line-height: 2.5rem;
+  --text-4xl: 3.25rem; /* Live hero numbers */
+  --text-4xl--line-height: 3.25rem;
+
+  /* 4px grid */
+  --spacing: 0.25rem;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-full: 9999px;
+
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 56rem;
+  --breakpoint-lg: 72rem;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    font-feature-settings: "cv11", "ss03";
+    -webkit-font-smoothing: antialiased;
+  }
+  body { background: var(--bg); color: var(--fg); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+  ::selection { background: var(--accent-soft); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+@layer components {
+  /* Every number that lines up gets .num (tabular figures, slashed zero). */
+  .num, table, .stat, .tnum {
+    font-variant-numeric: tabular-nums slashed-zero;
+    font-feature-settings: "tnum", "zero";
+  }
+  .num-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums slashed-zero; }
+  .label { font-size: var(--text-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+}

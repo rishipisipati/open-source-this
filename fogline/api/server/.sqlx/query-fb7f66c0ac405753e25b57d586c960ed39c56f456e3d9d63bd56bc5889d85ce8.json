@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO inventory_states (match_id, t, slots, stash, teleport, neutral)\n           SELECT $1, u.t, string_to_array(u.slots, ',', ''), string_to_array(u.stash, ',', ''),\n                  NULLIF(u.tp, ''), NULLIF(u.nt, '')\n           FROM UNNEST($2::int4[], $3::text[], $4::text[], $5::text[], $6::text[]) AS u(t, slots, stash, tp, nt)\n           ON CONFLICT (match_id, t) DO UPDATE SET slots = EXCLUDED.slots, stash = EXCLUDED.stash,\n               teleport = EXCLUDED.teleport, neutral = EXCLUDED.neutral",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fb7f66c0ac405753e25b57d586c960ed39c56f456e3d9d63bd56bc5889d85ce8"
+}

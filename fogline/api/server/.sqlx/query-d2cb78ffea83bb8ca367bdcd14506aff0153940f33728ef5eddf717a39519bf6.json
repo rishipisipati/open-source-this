@@ -1,0 +1,197 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t, game_time, gold, gold_reliable, gold_unreliable, gold_from_hero_kills, gold_from_creep_kills,\n                  gold_from_income, gold_from_shared, net_worth, buyback_cost, health, max_health, mana, max_mana,\n                  kills, deaths, assists, last_hits, denies, kill_streak, gpm, xpm, level, respawn_seconds,\n                  buyback_cooldown, radiant_score, dire_score, alive, daytime\n           FROM ticks WHERE match_id = $1 AND t <= $2 ORDER BY t DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "t",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "game_time",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "gold",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "gold_reliable",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "gold_unreliable",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "gold_from_hero_kills",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "gold_from_creep_kills",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "gold_from_income",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "gold_from_shared",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "net_worth",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "buyback_cost",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "health",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "max_health",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 13,
+        "name": "mana",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 14,
+        "name": "max_mana",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 15,
+        "name": "kills",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 16,
+        "name": "deaths",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 17,
+        "name": "assists",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 18,
+        "name": "last_hits",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 19,
+        "name": "denies",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 20,
+        "name": "kill_streak",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 21,
+        "name": "gpm",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 22,
+        "name": "xpm",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 23,
+        "name": "level",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 24,
+        "name": "respawn_seconds",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 25,
+        "name": "buyback_cooldown",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 26,
+        "name": "radiant_score",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 27,
+        "name": "dire_score",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 28,
+        "name": "alive",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 29,
+        "name": "daytime",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d2cb78ffea83bb8ca367bdcd14506aff0153940f33728ef5eddf717a39519bf6"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM gsi_raw WHERE match_id NOT IN (SELECT id FROM matches ORDER BY started_at DESC LIMIT $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2fa04597270f130ffc24b33704ae42a44ae5e40ff488f4ac0c8fd9ce51eceb89"
+}

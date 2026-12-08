@@ -1,0 +1,160 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, dota_match_id, started_at, hero_id, hero_name, team::text AS team, result::text AS \"result!\",\n                  status::text AS \"status!\", ended_reason, duration_s, kills, deaths, assists, last_hits, denies, lh10,\n                  gpm, xpm, net_worth_end, nw_at_20, gold_lost_deaths, buybacks, moments_count, simulated\n           FROM matches WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "dota_match_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "hero_id",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 4,
+        "name": "hero_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "result!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "ended_reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "duration_s",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "kills",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 11,
+        "name": "deaths",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 12,
+        "name": "assists",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 13,
+        "name": "last_hits",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 14,
+        "name": "denies",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 15,
+        "name": "lh10",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 16,
+        "name": "gpm",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 17,
+        "name": "xpm",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 18,
+        "name": "net_worth_end",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 19,
+        "name": "nw_at_20",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 20,
+        "name": "gold_lost_deaths",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 21,
+        "name": "buybacks",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 22,
+        "name": "moments_count",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 23,
+        "name": "simulated",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "b75c94be12056baa63da3d8ecd662d5e6d7d9be68c6b25f43e1994a345d3318a"
+}

@@ -51,6 +51,7 @@ Each project comes out of one automated run.
 | [**Plumbline**](plumbline/) | Certification exam development | Build an exam form and watch blueprint coverage, reliability and pass rate update as you go. Then deliver it in a timed browser player and analyze every item afterwards. |
 | [**Locus**](locus/) | Online graphing calculators | Every root, intersection and regression tells you how it was found. Embeds can lock features for exams, and the engine enforces that instead of just hiding buttons. |
 | [**Heisen**](heisen/) | Flaky-test detection for CI | A test is only called flaky when it passed and failed on the same commit, and you can see both runs. Quarantines have an owner and expire (after 14 days by default). |
+| [**Fogline**](fogline/) | Dota 2 match analysis and live-game companions | Runs on your own machine and records your games through Dota's official game state feed. A review timeline you can scrub second by second, where every flagged moment shows its numbers, and trends that compare you with your own past games instead of a global average. |
 
 Every project starts the same way:
 

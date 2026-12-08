@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO moments (match_id, kind, severity, title, rule, start_t, end_t, actual, threshold, evidence, samples)\n               SELECT $1, u.k, u.s, u.ti, u.ru, u.st, u.en, u.a::jsonb, u.th::jsonb, u.ev::jsonb, u.sa::jsonb\n               FROM UNNEST($2::text[], $3::text[], $4::text[], $5::text[], $6::int4[], $7::int4[],\n                           $8::text[], $9::text[], $10::text[], $11::text[]) AS u(k, s, ti, ru, st, en, a, th, ev, sa)\n               ON CONFLICT (match_id, kind, start_t) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int4Array",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3439f7861048ba305efb5060dfa1a2bee941946fc0940db35fb073e0353e5073"
+}

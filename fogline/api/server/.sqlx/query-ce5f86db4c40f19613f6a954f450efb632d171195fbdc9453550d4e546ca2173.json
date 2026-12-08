@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, dota_match_id, hero_id, hero_name, team::text AS team, simulated, started_at, last_packet_at\n               FROM matches WHERE status = 'live'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "dota_match_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "hero_id",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "hero_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "simulated",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "last_packet_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "ce5f86db4c40f19613f6a954f450efb632d171195fbdc9453550d4e546ca2173"
+}

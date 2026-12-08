@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO ticks (match_id, t, game_time, gold, gold_reliable, gold_unreliable, gold_from_hero_kills,\n               gold_from_creep_kills, gold_from_income, gold_from_shared, net_worth, buyback_cost, health, max_health,\n               mana, max_mana, kills, deaths, assists, last_hits, denies, kill_streak, gpm, xpm, level,\n               respawn_seconds, buyback_cooldown, radiant_score, dire_score, alive, daytime)\n           SELECT $1, * FROM UNNEST($2::int4[], $3::int4[], $4::int4[], $5::int4[], $6::int4[], $7::int4[], $8::int4[],\n               $9::int4[], $10::int4[], $11::int4[], $12::int4[], $13::int4[], $14::int4[], $15::int4[], $16::int4[],\n               $17::int2[], $18::int2[], $19::int2[], $20::int2[], $21::int2[], $22::int2[], $23::int2[], $24::int2[],\n               $25::int2[], $26::int2[], $27::int2[], $28::int2[], $29::int2[], $30::bool[], $31::bool[])\n           ON CONFLICT (match_id, t) DO UPDATE SET\n               game_time = EXCLUDED.game_time, gold = EXCLUDED.gold, gold_reliable = EXCLUDED.gold_reliable,\n               gold_unreliable = EXCLUDED.gold_unreliable, gold_from_hero_kills = EXCLUDED.gold_from_hero_kills,\n               gold_from_creep_kills = EXCLUDED.gold_from_creep_kills, gold_from_income = EXCLUDED.gold_from_income,\n               gold_from_shared = EXCLUDED.gold_from_shared, net_worth = EXCLUDED.net_worth,\n               buyback_cost = EXCLUDED.buyback_cost, health = EXCLUDED.health, max_health = EXCLUDED.max_health,\n               mana = EXCLUDED.mana, max_mana = EXCLUDED.max_mana, kills = EXCLUDED.kills, deaths = EXCLUDED.deaths,\n               assists = EXCLUDED.assists, last_hits = EXCLUDED.last_hits, denies = EXCLUDED.denies,\n               kill_streak = EXCLUDED.kill_streak, gpm = EXCLUDED.gpm, xpm = EXCLUDED.xpm, level = EXCLUDED.level,\n               respawn_seconds = EXCLUDED.respawn_seconds, buyback_cooldown = EXCLUDED.buyback_cooldown,\n               radiant_score = EXCLUDED.radiant_score, dire_score = EXCLUDED.dire_score, alive = EXCLUDED.alive,\n               daytime = EXCLUDED.daytime",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int2Array",
+        "Int2Array",
+        "Int2Array",
+        "Int2Array",
+        "Int2Array",
+        "Int2Array",
+        "Int2Array",
+        "Int2Array",
+        "Int2Array",
+        "Int2Array",
+        "Int2Array",
+        "Int2Array",
+        "Int2Array",
+        "BoolArray",
+        "BoolArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "046e01ba09a3ba4969e933651cb2c1d5662846f7d788030523095d35591317f7"
+}

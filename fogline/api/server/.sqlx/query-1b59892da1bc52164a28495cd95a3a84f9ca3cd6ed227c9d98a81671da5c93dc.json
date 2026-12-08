@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT min(t) AS lo, max(t) AS hi FROM ticks WHERE match_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "lo",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "hi",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "1b59892da1bc52164a28495cd95a3a84f9ca3cd6ed227c9d98a81671da5c93dc"
+}

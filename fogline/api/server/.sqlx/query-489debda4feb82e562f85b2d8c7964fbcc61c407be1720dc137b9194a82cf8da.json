@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE app_settings SET gsi_token_nonce = $1, gsi_token_hash = $2, gsi_token_rotated_at = now(), updated_at = now() WHERE id = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "489debda4feb82e562f85b2d8c7964fbcc61c407be1720dc137b9194a82cf8da"
+}

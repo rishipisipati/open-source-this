@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO gsi_raw (match_id, t, received_at, payload)\n           SELECT $1, u.t, u.r, u.p::jsonb FROM UNNEST($2::int4[], $3::timestamptz[], $4::text[]) AS u(t, r, p)\n           ON CONFLICT (match_id, t) DO UPDATE SET received_at = EXCLUDED.received_at, payload = EXCLUDED.payload",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4Array",
+        "TimestamptzArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ae3ef7668a48fdf5900a23af279844b36494fc5d1960df25f86ee1b7a9ec91b4"
+}

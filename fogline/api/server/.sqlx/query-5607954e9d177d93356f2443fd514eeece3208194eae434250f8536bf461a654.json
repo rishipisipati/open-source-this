@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.item, i.t FROM match_items i JOIN matches m ON m.id = i.match_id\n           WHERE i.hero_id = $1 AND m.status = 'complete' AND ($2::int8 IS NULL OR i.match_id <> $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "item",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "t",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int2",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "5607954e9d177d93356f2443fd514eeece3208194eae434250f8536bf461a654"
+}

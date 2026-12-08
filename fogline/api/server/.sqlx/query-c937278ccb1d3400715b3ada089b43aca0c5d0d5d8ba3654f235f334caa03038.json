@@ -1,0 +1,107 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, dota_match_id, started_at, hero_id, hero_name, team::text AS team, result::text AS \"result!\",\n                  status::text AS \"status!\", duration_s, kills, deaths, assists, lh10, moments_count, simulated\n           FROM matches\n           WHERE status <> 'live' AND ($1::int4 IS NULL OR hero_id = $1) AND ($2::text IS NULL OR result::text = $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "dota_match_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "hero_id",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 4,
+        "name": "hero_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "team",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "result!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "duration_s",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "kills",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 10,
+        "name": "deaths",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 11,
+        "name": "assists",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 12,
+        "name": "lh10",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 13,
+        "name": "moments_count",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 14,
+        "name": "simulated",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "c937278ccb1d3400715b3ada089b43aca0c5d0d5d8ba3654f235f334caa03038"
+}

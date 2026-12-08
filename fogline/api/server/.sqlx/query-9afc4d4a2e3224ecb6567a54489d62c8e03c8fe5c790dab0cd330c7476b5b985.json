@@ -1,0 +1,107 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, hero_id, hero_name, started_at, duration_s, kills, deaths, assists, last_hits, lh10, gpm,\n                  nw_at_20, deaths_laning, deaths_mid, deaths_late\n           FROM matches\n           WHERE status = 'complete' AND ($1::int4 IS NULL OR hero_id = $1) AND ($2::int8 IS NULL OR id <> $2)\n           ORDER BY started_at DESC, id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "hero_id",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "hero_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "duration_s",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "kills",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 6,
+        "name": "deaths",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 7,
+        "name": "assists",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 8,
+        "name": "last_hits",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 9,
+        "name": "lh10",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 10,
+        "name": "gpm",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 11,
+        "name": "nw_at_20",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "deaths_laning",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 13,
+        "name": "deaths_mid",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 14,
+        "name": "deaths_late",
+        "type_info": "Int2"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "9afc4d4a2e3224ecb6567a54489d62c8e03c8fe5c790dab0cd330c7476b5b985"
+}

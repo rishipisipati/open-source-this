@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE app_settings SET gsi_token_hash = $1 WHERE id = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aae313a7920ec9a550e752d6e2f40cb4a3ecb64f61bf90267c04501e23d85040"
+}

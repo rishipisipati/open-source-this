@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO app_settings (id, gsi_token_nonce, gsi_token_hash) VALUES (1, $1, $2) ON CONFLICT (id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2b1b1753ad1d18c2f94877d78f6365202e5eb21a175af14c1906daab92e8346e"
+}
