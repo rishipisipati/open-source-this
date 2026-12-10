@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.class_id, s.seed, s.ticks, s.running, s.started_at,\n                  (SELECT count(*) FROM sim_students st WHERE st.class_id = s.class_id) AS \"students!\"\n           FROM class_simulators s WHERE s.class_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "class_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "seed",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "ticks",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "running",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "students!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "2d6c7146860d01057f19596abb4c661ba927d993b922104dad46502e4ef1f5a3"
+}

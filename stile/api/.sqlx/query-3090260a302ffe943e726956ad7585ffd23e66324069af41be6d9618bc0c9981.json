@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO enrollments (class_id, student_id) SELECT * FROM UNNEST($1::int8[], $2::int8[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3090260a302ffe943e726956ad7585ffd23e66324069af41be6d9618bc0c9981"
+}

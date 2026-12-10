@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sim_students s SET hidden = v.hidden::jsonb\n         FROM UNNEST($1::int8[], $2::text[]) AS v (user_id, hidden) WHERE s.user_id = v.user_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "98e8da4fb1f7e8e716e19a8526b6d461502ba0490f2f1ce63121e469bb65429b"
+}

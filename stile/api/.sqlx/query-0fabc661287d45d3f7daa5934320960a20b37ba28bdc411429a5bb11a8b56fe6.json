@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO class_simulators (class_id, seed, ticks) SELECT * FROM UNNEST($1::int8[], $2::int8[], $3::int8[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8Array",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0fabc661287d45d3f7daa5934320960a20b37ba28bdc411429a5bb11a8b56fe6"
+}

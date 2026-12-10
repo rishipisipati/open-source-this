@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE class_simulators SET ticks = $2, updated_at = now() WHERE class_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "beebbba89d15623bee44a1b92515f4a1a26ea4f3a2df78655406622f21ee999b"
+}

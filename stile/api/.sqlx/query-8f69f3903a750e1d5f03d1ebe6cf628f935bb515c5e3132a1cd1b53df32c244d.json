@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE templates SET workspace_id = $2, pattern = $3, params = $4, derived = $5, solution_min = $6,\n             solution_max = $7, skill_ids = $8, updated_at = now()\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Text",
+        "Jsonb",
+        "Text",
+        "Int4",
+        "Int4",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8f69f3903a750e1d5f03d1ebe6cf628f935bb515c5e3132a1cd1b53df32c244d"
+}

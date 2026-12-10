@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO mastery (user_id, skill_id, p_l, n_obs, updated_at) VALUES ($1, $2, $3, 1, $4)\n         ON CONFLICT (user_id, skill_id) DO UPDATE SET p_l = EXCLUDED.p_l, n_obs = mastery.n_obs + 1,\n             updated_at = EXCLUDED.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Float8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c35e57b3180cc1fd20b147bb2eb21c9e750ed09ce782fdd9332e57f8837ccaab"
+}

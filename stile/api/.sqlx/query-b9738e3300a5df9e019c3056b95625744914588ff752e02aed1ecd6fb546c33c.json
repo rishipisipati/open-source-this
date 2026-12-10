@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT template_id AS \"template_id!\", EXTRACT(EPOCH FROM max(started_at))::int8 AS \"seen!\"\n           FROM problems WHERE user_id = $1 AND workspace_id = $2 AND template_id IS NOT NULL\n           GROUP BY template_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "template_id!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "seen!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "b9738e3300a5df9e019c3056b95625744914588ff752e02aed1ecd6fb546c33c"
+}

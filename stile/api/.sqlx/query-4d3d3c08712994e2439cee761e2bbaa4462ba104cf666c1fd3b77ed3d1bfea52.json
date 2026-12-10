@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE class_simulators SET running = $2, started_at = CASE WHEN $2 THEN now() ELSE NULL END, updated_at = now()\n         WHERE class_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4d3d3c08712994e2439cee761e2bbaa4462ba104cf666c1fd3b77ed3d1bfea52"
+}

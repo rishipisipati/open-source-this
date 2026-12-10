@@ -1,0 +1,125 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT * FROM problems WHERE id = $1 AND user_id = $2 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "workspace_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "template_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "seed",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "equation_text",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "equation_display",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "solution_num",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "solution_den",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "selection_reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "solved_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 12,
+        "name": "current_line",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "next_line_no",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 14,
+        "name": "steps_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 15,
+        "name": "errors_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 16,
+        "name": "bottom_out",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 17,
+        "name": "last_event_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d3a3e496fec7680cb1added9cc30625fa457b7b116fcf085d6da810f910f9f58"
+}

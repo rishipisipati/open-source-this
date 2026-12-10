@@ -1,0 +1,169 @@
+<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><title>Stile solver</title><style>
+:root {
+  color-scheme: light;
+  --u-bg: #f3f1ea;
+  --u-surface: #fffdf8;
+  --u-surface-2: #ebe8df;
+  --u-surface-3: #ddd9cd;
+  --u-line: #d6d2c4;
+  --u-line-strong: #a59f8e;
+  --u-ink: #1d1c19;
+  --u-ink-2: #4a4841;
+  --u-ink-3: #5c5a51;
+  --u-ink-inverse: #fffdf8;
+  --u-accent: #1b6670;
+  --u-accent-hover: #134e57;
+  --u-accent-soft: #d9eaeb;
+  --u-accent-ink: #114850;
+  --u-ok: #25704a;
+  --u-ok-soft: #dcefe3;
+  --u-warn: #8a5700;
+  --u-warn-soft: #f7ebcf;
+  --u-danger: #b02f29;
+  --u-danger-soft: #f8dfdb;
+  --u-info-soft: #e1e9ea;
+  --u-chart-1: #1b6670;
+  --u-chart-2: #b4541a;
+  --u-chart-3: #6b5b95;
+  --u-chart-4: #8a7a2b;
+  --u-focus: #1b6670;
+  --u-grid: #e4e0d4;
+  --u-shadow-rgb: 29 28 25;
+  --u-ghost: rgb(27 102 112 / 0.12);
+  --u-mastery-0: #efe6d2;
+  --u-mastery-1: #d2e1d6;
+  --u-mastery-2: #9ccbc5;
+  --u-mastery-3: #4f9aa0;
+  --u-mastery-4: #1b6670;
+  --u-mastery-0-fg: #1d1c19;
+  --u-mastery-1-fg: #1d1c19;
+  --u-mastery-2-fg: #1d1c19;
+  --u-mastery-3-fg: #1d1c19;
+  --u-mastery-4-fg: #fffdf8;
+}
+
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --u-bg: #111615;
+  --u-surface: #171d1b;
+  --u-surface-2: #1e2523;
+  --u-surface-3: #29322f;
+  --u-line: #2d3633;
+  --u-line-strong: #4a5853;
+  --u-ink: #e8ece9;
+  --u-ink-2: #b5beb9;
+  --u-ink-3: #929d97;
+  --u-ink-inverse: #111615;
+  --u-accent: #62b6bf;
+  --u-accent-hover: #8bcdd4;
+  --u-accent-soft: #193a3e;
+  --u-accent-ink: #aadfe4;
+  --u-ok: #5ec48d;
+  --u-ok-soft: #15301f;
+  --u-warn: #e6a847;
+  --u-warn-soft: #3a2b0e;
+  --u-danger: #f08177;
+  --u-danger-soft: #3d1b18;
+  --u-info-soft: #1a2b2e;
+  --u-chart-1: #62b6bf;
+  --u-chart-2: #f0955a;
+  --u-chart-3: #b3a2e0;
+  --u-chart-4: #d3c466;
+  --u-focus: #8bcdd4;
+  --u-grid: #1f2725;
+  --u-shadow-rgb: 0 0 0;
+  --u-ghost: rgb(98 182 191 / 0.16);
+  --u-mastery-0: #2b2a24;
+  --u-mastery-1: #243d3d;
+  --u-mastery-2: #2b5a5f;
+  --u-mastery-3: #3a7f87;
+  --u-mastery-4: #8fd3d9;
+  --u-mastery-0-fg: #e8ece9;
+  --u-mastery-1-fg: #e8ece9;
+  --u-mastery-2-fg: #f1f6f4;
+  --u-mastery-3-fg: #ffffff;
+  --u-mastery-4-fg: #0e1413;
+}
+
+
+*{box-sizing:border-box;margin:0}
+body{background:var(--u-bg);color:var(--u-ink);font:400 14px/20px "Source Sans 3 Variable","Source Sans 3","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.num{font-family:"JetBrains Mono Variable","JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums slashed-zero;letter-spacing:-0.01em}
+header{height:56px;background:var(--u-surface);border-bottom:1px solid var(--u-line);display:flex;align-items:center;gap:32px;padding:0 24px}
+.logo{font-weight:600;font-size:18px;color:var(--u-accent-ink)}
+nav{display:flex;height:100%;gap:4px}
+nav a{text-decoration:none;display:flex;align-items:center;padding:0 12px;color:var(--u-ink-2);font-weight:500;border-bottom:2px solid transparent;margin-top:2px}
+nav a.on{color:var(--u-ink);border-color:var(--u-accent)}
+.sp{flex:1}
+.user{color:var(--u-ink-2)}
+.tt{border:1px solid var(--u-line-strong);border-radius:6px;padding:4px 12px;color:var(--u-ink-2);font-weight:500}
+main{display:grid;grid-template-columns:720px 320px;gap:32px;justify-content:center;padding:32px 24px}
+.card{background:var(--u-surface);border:1px solid var(--u-line);border-radius:8px}
+.prob{padding:24px}
+.ws{color:var(--u-ink-3);font-size:14px}
+.problem{font-size:28px;line-height:40px;margin-top:4px;color:var(--u-ink)}
+ol{list-style:none;padding:0;margin-top:16px}
+.row{display:flex;align-items:center;min-height:48px;padding:0 24px;border-bottom:1px solid var(--u-line)}
+.row:last-child{border-bottom:0}
+.eq{font-size:22px;line-height:32px;flex:1}
+.v{font-weight:500;display:flex;gap:8px;align-items:center}
+.ok{color:var(--u-ok)}.bad{color:var(--u-danger)}
+.rej{background:var(--u-danger-soft)}
+.jit{background:var(--u-danger-soft);padding:0 24px 16px 40px;border-bottom:1px solid var(--u-line)}
+.jit p{color:var(--u-ink);font-size:14px}
+.jit .why{padding-top:0;color:var(--u-ink-2);font-size:13px;margin-top:4px}
+.given .eq{color:var(--u-ink-2)}
+.given .v{color:var(--u-ink-3);font-weight:400}
+.inputwrap{margin-top:16px}.inputrow{padding:16px 24px;display:flex;gap:8px;align-items:center}
+.field{flex:1;height:56px;border:1px solid var(--u-accent);outline:2px solid var(--u-focus);outline-offset:2px;border-radius:6px;background:var(--u-surface);display:flex;align-items:center;padding:0 16px;font-size:22px}
+.caret{width:2px;height:26px;background:var(--u-accent);margin-left:1px}
+.btn{height:40px;padding:0 16px;border-radius:6px;font:500 14px "Source Sans 3 Variable","Source Sans 3",system-ui,sans-serif;border:1px solid var(--u-line-strong);background:var(--u-surface-2);color:var(--u-ink);display:flex;align-items:center;gap:8px}
+.btn.p{background:var(--u-accent);border-color:var(--u-accent);color:var(--u-ink-inverse)}
+kbd{font:500 12px "JetBrains Mono Variable","JetBrains Mono",monospace;border:1px solid var(--u-line-strong);border-radius:4px;padding:0 4px;background:var(--u-surface);color:var(--u-ink-2)}
+.prev{padding:0 24px 12px;color:var(--u-ink-2);display:flex;gap:8px;align-items:center;height:32px;margin-top:-4px}
+.prev span:first-child{color:var(--u-ink-3);font-size:12px}
+.hint{margin-top:16px;padding:16px 24px;background:var(--u-surface-2)}
+.hint .lv{font-size:12px;color:var(--u-ink-3);font-weight:500}
+.hint p{margin-top:4px;font-size:16px;line-height:24px}
+.hint .acts{margin-top:12px;display:flex;gap:8px}
+aside h2{font-size:16px;font-weight:600;line-height:24px;margin-bottom:12px}
+.rail{padding:16px 16px 8px}
+.sk{display:block;padding:8px 0}
+.sk .t{display:flex;justify-content:space-between;align-items:baseline}
+.sk .t span:first-child{color:var(--u-ink)}
+.track{position:relative;height:8px;border-radius:4px;background:var(--u-surface-3);margin-top:4px}
+.fill{height:8px;border-radius:4px;background:var(--u-accent)}
+.tick{position:absolute;top:-2px;bottom:-2px;left:95%;width:2px;background:var(--u-line-strong)}
+.delta{color:var(--u-ok);font-weight:500;margin-right:8px}
+.note{color:var(--u-ink-2);font-size:13px;padding:8px 0 8px}
+.wsline{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+a.lnk{color:var(--u-accent-ink);text-decoration:underline;text-underline-offset:2px}
+</style></head><body>
+<header><span class="logo">Stile</span><nav aria-label="Main"><a href="#">Workspaces</a><a href="#" class="on" aria-current="page">Solver</a></nav><span class="sp"></span><span class="tt">Theme</span><span class="user">Sam Rivera</span></header>
+<main>
+<section>
+ <div class="wsline"><span class="ws">Distributive property</span><a class="lnk" href="#">All workspaces</a></div>
+ <div class="card prob"><div class="ws">Solve for x</div><div class="problem num">3(x − 2) = 2x + 7</div></div>
+ <ol class="card" aria-label="Your steps">
+  <li class="row given"><span class="eq num">3(x − 2) = 2x + 7</span><span class="v">Given</span></li>
+  <li class="row"><span class="eq num">3x − 6 = 2x + 7</span><span class="v ok">✓ Distribute</span></li>
+  <li class="row"><span class="eq num">3x − 6 − 2x = 7</span><span class="v ok">✓ Move a variable term</span></li>
+  <li class="row rej"><span class="eq num">x − 6 = 7 − 2</span><span class="v bad">✗ Not accepted</span></li>
+  <li class="jit"><p>You subtracted 2 from the right side only. Whatever you do to one side, do to the other.</p><p class="why num">Line above is true only at x = 13; yours is true only at x = 11.</p></li>
+ </ol>
+ <div class="card inputwrap"><div class="inputrow"><div class="field num">x = 7 + 6<span class="caret"></span></div><button class="btn p">Submit step <kbd>Enter</kbd></button><button class="btn">Show hint <kbd>?</kbd></button></div>
+ <div class="prev"><span>Preview</span><span class="num">x = 7 + 6</span></div></div>
+ <div class="card hint" role="region" aria-label="Hints"><div class="lv">Hint 1 of 3</div><p>Goal: get x alone on one side.</p><div class="acts"><button class="btn">Show the action</button></div></div>
+</section>
+<aside>
+ <div class="card rail"><h2>Skills</h2>
+  <a class="sk"><div class="t"><span>Distribute</span><span class="num"><span class="delta">+4</span>71%</span></div><div class="track"><div class="fill" style="width:71%"></div><div class="tick"></div></div></a>
+  <a class="sk"><div class="t"><span>Combine like terms</span><span class="num">58%</span></div><div class="track"><div class="fill" style="width:58%"></div><div class="tick"></div></div></a>
+  <a class="sk"><div class="t"><span>Move a variable term</span><span class="num"><span class="delta">+3</span>46%</span></div><div class="track"><div class="fill" style="width:46%"></div><div class="tick"></div></div></a>
+  <a class="sk"><div class="t"><span>Add or subtract a constant</span><span class="num">96%</span></div><div class="track"><div class="fill" style="width:96%;background:var(--u-ok)"></div><div class="tick"></div></div></a>
+  <a class="sk"><div class="t"><span>Divide by the coefficient</span><span class="num">83%</span></div><div class="track"><div class="fill" style="width:83%"></div><div class="tick"></div></div></a>
+  <p class="note">Mastered when every skill reaches 95%.</p>
+ </div>
+</aside>
+</main></body></html>

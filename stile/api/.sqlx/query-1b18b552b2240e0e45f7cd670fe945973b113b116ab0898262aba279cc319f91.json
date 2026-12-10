@@ -1,0 +1,107 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id AS student_id, u.name AS student_name, u.is_simulated AS simulated,\n                  p.id AS \"problem_id!\", w.id AS workspace_id, w.code AS workspace_code, w.name AS workspace_name,\n                  w.position AS workspace_position, p.equation_text AS \"equation_text!\",\n                  p.equation_display AS \"equation_display!\", (p.solved_at IS NOT NULL) AS \"solved!\",\n                  p.steps_count AS \"steps_count!\", p.errors_count AS \"errors_count!\", p.bottom_out AS \"bottom_out!\",\n                  p.last_event_at AS \"last_event_at!\"\n           FROM enrollments e\n           JOIN users u ON u.id = e.student_id\n           JOIN LATERAL (SELECT * FROM problems p WHERE p.user_id = u.id ORDER BY p.last_event_at DESC LIMIT 1) p ON true\n           JOIN workspaces w ON w.id = p.workspace_id\n           WHERE e.class_id = $1 AND p.last_event_at >= $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "student_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "student_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "simulated",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "problem_id!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "workspace_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "workspace_code",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "workspace_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "workspace_position",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "equation_text!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "equation_display!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "solved!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 11,
+        "name": "steps_count!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "errors_count!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 13,
+        "name": "bottom_out!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 14,
+        "name": "last_event_at!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "1b18b552b2240e0e45f7cd670fe945973b113b116ab0898262aba279cc319f91"
+}

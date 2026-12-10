@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE problems SET current_line = $2, next_line_no = $3, steps_count = steps_count + $4,\n             errors_count = errors_count + $5, bottom_out = bottom_out OR $6, solved_at = COALESCE(solved_at, $7),\n             last_event_at = $8\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Bool",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "655300d1551b49b56c1bbc2bfb3b2e7a8b1d0c45a8e595f30f1876750950a310"
+}

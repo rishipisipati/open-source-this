@@ -1,0 +1,86 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, code, name, p_l0, p_t, p_g, p_s, default_p_l0, default_p_t, default_p_g, default_p_s, updated_at\n         FROM skills ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "code",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "p_l0",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 4,
+        "name": "p_t",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 5,
+        "name": "p_g",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 6,
+        "name": "p_s",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "default_p_l0",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 8,
+        "name": "default_p_t",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 9,
+        "name": "default_p_g",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 10,
+        "name": "default_p_s",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 11,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a2d4f4b0e0a3a4dcaec1124dbd90240d6a1a9d9d3667fa91dbcacd63e87f68b3"
+}

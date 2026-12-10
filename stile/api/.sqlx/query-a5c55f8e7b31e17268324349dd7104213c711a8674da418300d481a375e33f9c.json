@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO users (email, name, password_hash, role, is_simulated)\n         SELECT e, n, $3, 'student', true FROM UNNEST($1::text[], $2::text[]) AS t (e, n) RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a5c55f8e7b31e17268324349dd7104213c711a8674da418300d481a375e33f9c"
+}

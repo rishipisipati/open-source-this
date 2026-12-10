@@ -1,0 +1,2194 @@
+# Stile API contract (source of truth). Auth paths, security scheme, Problem schema and shared
+# responses come from the starter template and are unchanged except `User.role`.
+openapi: 3.1.0
+info:
+  title: Stile API
+  version: 0.2.0
+  description: |
+    Conventions:
+    - JSON everywhere. Timestamps are RFC3339 UTC. Ids are positive int64.
+    - Errors are `application/problem+json` (RFC 9457) with an optional `errors` map
+      (field -> messages) on 422. Problem `type` URIs start with `https://stile.dev/problems/`.
+    - Every non-GET request must carry an `Origin` header matching the app origin (CSRF).
+    - Roles: every user has `role` = `student` or `teacher`. Student-only operations answer 403
+      to teachers and teacher-only operations answer 403 to students (type `.../forbidden`).
+      A teacher asking for a class they do not own, or a student not enrolled in that class, gets 404.
+    - Math: the server owns every computed value. The client sends equations as plain text and renders
+      the server's `display` strings (minus is U+2212 "−"). Numbers are exact rationals, see `Rational`.
+      Arithmetic overflow in the engine answers 422 with type `.../overflow`.
+    - Probabilities (BKT) are JSON numbers in [0, 1]; they are not rationals.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8080
+    description: Local docker compose
+security:
+  - session: []
+tags:
+  - name: auth
+    description: Sign-in and session.
+  - name: meta
+    description: Public server facts for the sign-in screen.
+  - name: solver
+    description: Student workspaces, problems, steps, hints, parse preview.
+  - name: mastery
+    description: Knowledge tracing traces, heatmap, BKT parameters.
+  - name: classes
+    description: Teacher class live view, step logs, simulator.
+  - name: templates
+    description: Problem template authoring and preview.
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password; sets the session cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: admin@stile.dev
+              password: correct-horse-battery
+      responses:
+        '200':
+          description: Signed in. Sets the HttpOnly session cookie (SameSite=Lax, Secure outside localhost).
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@stile.dev
+                name: Demo Teacher
+                role: teacher
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Delete the server-side session and clear the cookie.
+      responses:
+        '204':
+          description: Signed out.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current user (used on app load to decide sign-in vs app, and which nav to show).
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 2
+                email: student@stile.dev
+                name: Demo Student
+                role: student
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/meta:
+    get:
+      tags: [meta]
+      operationId: getMeta
+      summary: Public server facts; the sign-in screen shows demo logins only when `demo` is true.
+      security: []
+      responses:
+        '200':
+          description: Server facts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meta'
+              example:
+                demo: true
+                version: 0.2.0
+
+  /api/parse:
+    post:
+      tags: [solver]
+      operationId: parseEquation
+      summary: Live preview of a typed line (debounced ~150 ms by the client). Any role.
+      description: |
+        Stateless, no database access besides the session. Parses with the same parser as step submit
+        and returns the pretty-printed echo of what was typed (spacing, "−", the user's own literals kept:
+        decimals stay decimals, fractions stay fractions). It never returns a solution or a normalized
+        form, so it cannot leak the answer. A line that does not parse is still a 200 with `ok: false`
+        and a 1-based character position: the preview is a question, not a failed command.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParseRequest'
+            example:
+              text: 3(x-2)=2x+7
+      responses:
+        '200':
+          description: Parse result (ok or error with position).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParseResult'
+              example:
+                ok: true
+                display: 3(x − 2) = 2x + 7
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/workspaces:
+    get:
+      tags: [solver]
+      operationId: listWorkspaces
+      summary: Student home. The four workspaces in order with my mastery per skill, status, and my open problem.
+      description: Student only. `current` is my most recently active unsolved problem (the Continue card), or null.
+      responses:
+        '200':
+          description: Workspaces with my mastery.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceList'
+              example:
+                current:
+                  problem_id: 812
+                  workspace_id: 3
+                  workspace_name: Distributive property
+                  equation:
+                    text: 3(x-2)=2x+7
+                    display: 3(x − 2) = 2x + 7
+                workspaces:
+                  - id: 3
+                    code: distributive
+                    name: Distributive property
+                    position: 3
+                    status: in_progress
+                    skills:
+                      - skill:
+                          id: 4
+                          code: distribute
+                          name: Distribute
+                        p_l: 0.41
+                        n_obs: 6
+                        mastered: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/workspaces/{workspaceId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      tags: [solver]
+      operationId: getWorkspace
+      summary: Solver load. Workspace, my skill bars, and my open problem in it (or the last solved one), with its transcript and hints.
+      description: |
+        Student only. `problem` is null when I have never started a problem here ("Start first problem").
+        If my latest problem here is solved, it is returned with `solved: true` and `next_reason`
+        so a reload lands on the solved panel.
+      responses:
+        '200':
+          description: Workspace detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceDetail'
+              example:
+                workspace:
+                  id: 3
+                  code: distributive
+                  name: Distributive property
+                  position: 3
+                status: in_progress
+                skills:
+                  - skill:
+                      id: 4
+                      code: distribute
+                      name: Distribute
+                    p_l: 0.41
+                    n_obs: 6
+                    mastered: false
+                problem:
+                  id: 812
+                  workspace_id: 3
+                  equation:
+                    text: 3(x-2)=2x+7
+                    display: 3(x − 2) = 2x + 7
+                  lines:
+                    - id: 9001
+                      line_no: 1
+                      input: 3x-6=2x+7
+                      display: 3x − 6 = 2x + 7
+                      verdict: accepted
+                      step_kind: distribute
+                      step_name: Distribute
+                      skill:
+                        id: 4
+                        code: distribute
+                        name: Distribute
+                      created_at: '2026-12-10T09:14:03Z'
+                  hints: []
+                  next_line_no: 2
+                  solved: false
+                  selection_reason: Distribute is at 0.38.
+                  next_reason: null
+                  started_at: '2026-12-10T09:13:40Z'
+                  solved_at: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/workspaces/{workspaceId}/problems:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      tags: [solver]
+      operationId: nextProblem
+      summary: Start the first or next problem in a workspace, chosen by problem selection.
+      description: |
+        Student only. No body. Selection: among the workspace's templates, pick the one whose skills
+        have the largest unmastered weight sum(1 - P(L)); tie-break the template I saw least recently;
+        generate an instance with a fresh seed. `selection_reason` is one line, e.g. "Distribute is at 0.41."
+        Idempotent while a problem is open: if I already have an unsolved problem in this workspace it is
+        returned with 200 and nothing is created. 409 `no-templates` when the workspace has no templates.
+      responses:
+        '200':
+          description: My already open problem in this workspace (nothing created).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemState'
+              example:
+                id: 812
+                workspace_id: 3
+                equation:
+                  text: 3(x-2)=2x+7
+                  display: 3(x − 2) = 2x + 7
+                lines: []
+                hints: []
+                next_line_no: 1
+                solved: false
+                selection_reason: Distribute is at 0.41.
+                next_reason: null
+                started_at: '2026-12-10T09:13:40Z'
+                solved_at: null
+        '201':
+          description: A new problem was generated and assigned to me.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemState'
+              example:
+                id: 813
+                workspace_id: 3
+                equation:
+                  text: -2(x+4)=10
+                  display: −2(x + 4) = 10
+                lines: []
+                hints: []
+                next_line_no: 1
+                solved: false
+                selection_reason: Distribute is at 0.41.
+                next_reason: null
+                started_at: '2026-12-10T09:20:11Z'
+                solved_at: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/problems/{problemId}/steps:
+    parameters:
+      - $ref: '#/components/parameters/ProblemId'
+    post:
+      tags: [solver]
+      operationId: submitStep
+      summary: Check the next line. Returns the verdict, mastery before/after, and the solved flag.
+      description: |
+        Student only, own problem (else 404). `line_no` must equal the problem's `next_line_no`
+        (else 409 `stale-line`, which also absorbs double submits). A rejected line is a 200 with
+        `verdict: rejected`; it does not advance `next_line_no`. 422 when the text does not parse
+        (errors.text holds the message with the character position) or a number overflows i64
+        (type `.../overflow`, detail "That number is too large to check."). 409 `already-solved` after solving.
+        BKT: only the first event on a line is an observation (correct for the credited skill, incorrect
+        for the ideal step's expected skill); `mastery` lists the skills that changed (empty if none).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StepSubmit'
+            example:
+              line_no: 2
+              text: 3x-6=2x+7
+      responses:
+        '200':
+          description: Verdict for the submitted line.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StepResult'
+              example:
+                step:
+                  id: 9002
+                  line_no: 2
+                  input: 3x-2=2x+7
+                  display: 3x − 2 = 2x + 7
+                  verdict: rejected
+                  reason: partial_distribution
+                  message: Multiply 3 by both terms inside the parentheses, the 2 as well as the x.
+                  explain:
+                    before:
+                      kind: one
+                      value:
+                        num: 13
+                        den: 1
+                        display: '13'
+                      display: x = 13
+                    after:
+                      kind: one
+                      value:
+                        num: 9
+                        den: 1
+                        display: '9'
+                      display: x = 9
+                    text: Line above is true only at x = 13; yours is true only at x = 9.
+                  created_at: '2026-12-10T09:14:03Z'
+                mastery:
+                  - skill:
+                      id: 4
+                      code: distribute
+                      name: Distribute
+                    before: 0.41
+                    after: 0.33
+                    mastered: false
+                solved: false
+                next_line_no: 2
+                next_reason: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/problems/{problemId}/hints:
+    parameters:
+      - $ref: '#/components/parameters/ProblemId'
+    post:
+      tags: [solver]
+      operationId: requestHint
+      summary: Reveal hint level 1 (goal), 2 (action) or 3 (exact next line) for the current line.
+      description: |
+        Student only, own unsolved problem. Hints are per line and reset after an accepted step.
+        `level` must be at most (levels already shown on this line) + 1, else 409 `hint-order`.
+        Asking again for a level already shown returns it with no new event. Every new level is logged
+        as a hint event; if it is the first event on the line it is an incorrect observation for the
+        expected skill (`counted: true`, `mastery` lists the change). Level 3 marks the problem
+        bottom-out, which sets the struggling flag on Class live.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HintRequest'
+            example:
+              level: 3
+      responses:
+        '200':
+          description: The hint text for that level.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HintResult'
+              example:
+                level: 3
+                of: 3
+                text: 'Next line: x − 6 = 7'
+                line:
+                  text: x-6=7
+                  display: x − 6 = 7
+                counted: false
+                mastery: []
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/skills/{skillId}/trace:
+    parameters:
+      - $ref: '#/components/parameters/SkillId'
+      - name: student_id
+        in: query
+        required: false
+        description: Teacher must pass a student enrolled in one of their classes (else 422 / 404). Students omit it or pass their own id (else 403).
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      tags: [mastery]
+      operationId: getSkillTrace
+      summary: Glass-box explain trace for one student and skill, replayed from the step log with current parameters.
+      description: |
+        Any role (see `student_id`). Folds the student's observations for this skill in log order:
+        prior = P(L) before, P(L|obs) by Bayes with P(G)/P(S), posterior = P(L|obs) + (1 - P(L|obs))·P(T).
+        Returns the newest 100 observations (`total` gives the full count); `arithmetic` is server text.
+      responses:
+        '200':
+          description: The trace.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillTrace'
+              example:
+                skill:
+                  id: 4
+                  code: distribute
+                  name: Distribute
+                student:
+                  id: 2
+                  name: Demo Student
+                params:
+                  p_l0: 0.2
+                  p_t: 0.15
+                  p_g: 0.2
+                  p_s: 0.1
+                p_l: 0.6
+                mastered: false
+                threshold: 0.95
+                total: 1
+                observations:
+                  - n: 1
+                    at: '2026-12-10T09:14:03Z'
+                    source: step
+                    step_id: 9001
+                    line: 3x − 6 = 2x + 7
+                    correct: true
+                    prior: 0.2
+                    posterior: 0.6
+                    arithmetic: P(L|correct) = 0.2·(1 − 0.1) / (0.2·(1 − 0.1) + 0.8·0.2) = 0.53; 0.53 + 0.47·0.15 = 0.60
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/skills/{skillId}/params:
+    parameters:
+      - $ref: '#/components/parameters/SkillId'
+    put:
+      tags: [mastery]
+      operationId: updateSkillParams
+      summary: Save BKT parameters for a skill and recompute mastery for that skill by replaying the step log.
+      description: |
+        Teacher only. Parameters are school-wide (one deployment = one school). In one transaction:
+        lock the skill row, store the parameters, then for every student fold their logged observations
+        for this skill (ordered by event id) and overwrite their `mastery` row. Synchronous: one skill is
+        at most a few thousand observations per class at this scale. The client then refetches the heatmap.
+        "Reset to defaults" sends the skill's `defaults`. 422 when a value is outside [0, 1] or p_g + p_s >= 1.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BktParams'
+            example:
+              p_l0: 0.25
+              p_t: 0.15
+              p_g: 0.2
+              p_s: 0.1
+      responses:
+        '200':
+          description: Saved and recomputed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParamsUpdateResult'
+              example:
+                skill:
+                  id: 4
+                  code: distribute
+                  name: Distribute
+                  params:
+                    p_l0: 0.25
+                    p_t: 0.15
+                    p_g: 0.2
+                    p_s: 0.1
+                  defaults:
+                    p_l0: 0.2
+                    p_t: 0.15
+                    p_g: 0.2
+                    p_s: 0.1
+                  updated_at: '2026-12-10T10:02:00Z'
+                recompute:
+                  students: 49
+                  observations: 2304
+                  duration_ms: 38
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/classes:
+    get:
+      tags: [classes]
+      operationId: listClasses
+      summary: My classes (teacher class select on Class live and Skills report).
+      description: Teacher only. Ordered by name.
+      responses:
+        '200':
+          description: Classes I teach.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClassSummary'
+              example:
+                - id: 1
+                  name: Period 2
+                  student_count: 25
+                - id: 2
+                  name: Period 5
+                  student_count: 24
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/classes/{classId}/live:
+    parameters:
+      - $ref: '#/components/parameters/ClassId'
+    get:
+      tags: [classes]
+      operationId: getClassLive
+      summary: Class live cards, polled every ~3 s. Flags are computed server-side at read time.
+      description: |
+        Teacher only, own class. One card per enrolled student whose latest problem had an event within
+        the last `active_window_seconds` (1800). Card counters are for that problem.
+        `struggling`: errors >= 3 on the problem, or a level-3 hint used on it. `idle`: problem unsolved and
+        no event for >= `idle_after_seconds` (120). Struggling wins when both hold; `idle_seconds` is always set.
+        Sorted flagged first, then by name. Filtering is client-side using `counts`.
+      responses:
+        '200':
+          description: Live snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassLive'
+              example:
+                class:
+                  id: 1
+                  name: Period 2
+                  student_count: 25
+                generated_at: '2026-12-10T09:30:00Z'
+                active_window_seconds: 1800
+                idle_after_seconds: 120
+                counts:
+                  all: 1
+                  struggling: 1
+                  idle: 0
+                cards:
+                  - student:
+                      id: 31
+                      name: Dana Whitfield
+                    simulated: true
+                    workspace:
+                      id: 3
+                      code: distributive
+                      name: Distributive property
+                      position: 3
+                    problem_id: 790
+                    equation:
+                      text: 3(x-2)=2x+7
+                      display: 3(x − 2) = 2x + 7
+                    solved: false
+                    steps: 6
+                    errors: 3
+                    flag: struggling
+                    idle_seconds: 14
+                    last_event_at: '2026-12-10T09:29:46Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/classes/{classId}/students/{studentId}/steps:
+    parameters:
+      - $ref: '#/components/parameters/ClassId'
+      - $ref: '#/components/parameters/StudentId'
+      - name: limit
+        in: query
+        required: false
+        description: Max events, newest first.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+    get:
+      tags: [classes]
+      operationId: getStudentSteps
+      summary: A student's recent step and hint events, newest first (Class live drawer).
+      description: Teacher only, own class, student enrolled in it (else 404).
+      responses:
+        '200':
+          description: Recent events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentStepLog'
+              example:
+                student:
+                  id: 31
+                  name: Dana Whitfield
+                items:
+                  - id: 7712
+                    at: '2026-12-10T09:29:46Z'
+                    problem_id: 790
+                    kind: step
+                    line_no: 2
+                    display: 3x − 2 = 2x + 7
+                    verdict: rejected
+                    reason: partial_distribution
+                    message: Multiply 3 by both terms inside the parentheses, the 2 as well as the x.
+                    explain_text: Line above is true only at x = 13; yours is true only at x = 9.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/classes/{classId}/mastery:
+    parameters:
+      - $ref: '#/components/parameters/ClassId'
+    get:
+      tags: [mastery]
+      operationId: getClassMastery
+      summary: Class x skill heatmap (current P(L) from the mastery table) plus every skill's BKT parameters.
+      description: |
+        Teacher only, own class. Rows are enrolled students by name; cells follow `skills` order.
+        `p_l` is null when the student has no observation for the skill (rendered "–").
+        `class_average` averages non-null cells. Always reflects the latest parameter save.
+      responses:
+        '200':
+          description: Heatmap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassMastery'
+              example:
+                class:
+                  id: 1
+                  name: Period 2
+                  student_count: 25
+                threshold: 0.95
+                skills:
+                  - id: 4
+                    code: distribute
+                    name: Distribute
+                    params:
+                      p_l0: 0.2
+                      p_t: 0.15
+                      p_g: 0.2
+                      p_s: 0.1
+                    defaults:
+                      p_l0: 0.2
+                      p_t: 0.15
+                      p_g: 0.2
+                      p_s: 0.1
+                    updated_at: '2026-12-01T08:00:00Z'
+                students:
+                  - student:
+                      id: 31
+                      name: Dana Whitfield
+                    simulated: true
+                    cells:
+                      - skill_id: 4
+                        p_l: 0.41
+                        mastered: false
+                class_average:
+                  - skill_id: 4
+                    p_l: 0.63
+                    mastered: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/classes/{classId}/simulator:
+    parameters:
+      - $ref: '#/components/parameters/ClassId'
+    get:
+      tags: [classes]
+      operationId: getSimulator
+      summary: Simulator status for a class (Class live header button and empty state).
+      description: Teacher only, own class.
+      responses:
+        '200':
+          description: Status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimulatorStatus'
+              example:
+                class_id: 1
+                running: false
+                seed: 20261210
+                ticks: 1840
+                tick_ms: 2000
+                simulated_students: 24
+                started_at: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [classes]
+      operationId: setSimulator
+      summary: Start or stop the simulator for a class (idempotent desired state).
+      description: |
+        Teacher only, own class. `running: true` spawns one tokio task for the class (no-op if running);
+        it continues the deterministic tick sequence from `ticks`. `running: false` signals the task and
+        returns after it has stopped. 409 `no-simulated-students` if the class has none.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulatorUpdate'
+            example:
+              running: true
+      responses:
+        '200':
+          description: New status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimulatorStatus'
+              example:
+                class_id: 1
+                running: true
+                seed: 20261210
+                ticks: 1840
+                tick_ms: 2000
+                simulated_students: 24
+                started_at: '2026-12-10T09:31:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/templates:
+    get:
+      tags: [templates]
+      operationId: listTemplates
+      summary: All templates grouped by workspace (tabs), each workspace with its skills.
+      description: Teacher only. About a dozen templates in total, so no paging.
+      responses:
+        '200':
+          description: Templates by workspace.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateList'
+              example:
+                workspaces:
+                  - id: 3
+                    code: distributive
+                    name: Distributive property
+                    position: 3
+                    templates:
+                      - id: 7
+                        workspace_id: 3
+                        pattern: '{a}(x + {b}) = {c}'
+                        params:
+                          - name: a
+                            min: -9
+                            max: 9
+                            nonzero: true
+                          - name: b
+                            min: -9
+                            max: 9
+                            nonzero: true
+                          - name: c
+                            min: -200
+                            max: 200
+                            nonzero: false
+                        derived: c
+                        solution:
+                          min: -10
+                          max: 10
+                        skills:
+                          - id: 4
+                            code: distribute
+                            name: Distribute
+                        problem_count: 143
+                        updated_at: '2026-12-01T08:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [templates]
+      operationId: createTemplate
+      summary: Create a template (validated by generating instances; 422 with the preview error otherwise).
+      description: Teacher only. `skills` is derived server-side from the ideal paths of generated instances.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateInput'
+            example:
+              workspace_id: 2
+              pattern: '{a}x + {b} = {c}'
+              params:
+                - name: a
+                  min: 2
+                  max: 9
+                  nonzero: true
+                - name: b
+                  min: -20
+                  max: 20
+                  nonzero: true
+                - name: c
+                  min: -100
+                  max: 100
+                  nonzero: false
+              derived: c
+              solution:
+                min: -10
+                max: 10
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Template'
+              example:
+                id: 13
+                workspace_id: 2
+                pattern: '{a}x + {b} = {c}'
+                params:
+                  - name: a
+                    min: 2
+                    max: 9
+                    nonzero: true
+                  - name: b
+                    min: -20
+                    max: 20
+                    nonzero: true
+                  - name: c
+                    min: -100
+                    max: 100
+                    nonzero: false
+                derived: c
+                solution:
+                  min: -10
+                  max: 10
+                skills:
+                  - id: 1
+                    code: add_sub_constant
+                    name: Add or subtract a constant
+                problem_count: 0
+                updated_at: '2026-12-10T10:05:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/templates/{templateId}:
+    parameters:
+      - $ref: '#/components/parameters/TemplateId'
+    put:
+      tags: [templates]
+      operationId: updateTemplate
+      summary: Replace a template. Problems already generated keep their own equation text.
+      description: Teacher only. Same validation as create.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateInput'
+            example:
+              workspace_id: 3
+              pattern: '{a}(x + {b}) = {c}'
+              params:
+                - name: a
+                  min: 2
+                  max: 9
+                  nonzero: true
+                - name: b
+                  min: -9
+                  max: 9
+                  nonzero: true
+                - name: c
+                  min: -200
+                  max: 200
+                  nonzero: false
+              derived: c
+              solution:
+                min: -10
+                max: 10
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Template'
+              example:
+                id: 7
+                workspace_id: 3
+                pattern: '{a}(x + {b}) = {c}'
+                params:
+                  - name: a
+                    min: 2
+                    max: 9
+                    nonzero: true
+                  - name: b
+                    min: -9
+                    max: 9
+                    nonzero: true
+                  - name: c
+                    min: -200
+                    max: 200
+                    nonzero: false
+                derived: c
+                solution:
+                  min: -10
+                  max: 10
+                skills:
+                  - id: 4
+                    code: distribute
+                    name: Distribute
+                problem_count: 143
+                updated_at: '2026-12-10T10:06:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [templates]
+      operationId: deleteTemplate
+      summary: Delete a template. Generated problems and their step log stay (template link set to null).
+      description: Teacher only.
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/templates/preview:
+    post:
+      tags: [templates]
+      operationId: previewTemplate
+      summary: Generate 5 instances of a draft template with their ideal solution paths (debounced ~300 ms).
+      description: |
+        Teacher only. Stateless. Same validator and generator as save. A draft that does not validate is
+        a 200 with `ok: false` and `error` (field, message, optional 1-based position) so typing never
+        produces error responses. `seed` (default 1) keeps the 5 instances stable while the teacher types.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewRequest'
+            example:
+              workspace_id: 3
+              pattern: '{a}(x + {b}) = {c}'
+              params:
+                - name: a
+                  min: 2
+                  max: 9
+                  nonzero: true
+                - name: b
+                  min: -9
+                  max: 9
+                  nonzero: true
+                - name: c
+                  min: -200
+                  max: 200
+                  nonzero: false
+              derived: c
+              solution:
+                min: -10
+                max: 10
+              seed: 1
+      responses:
+        '200':
+          description: Preview (ok with 5 instances, or an error).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreviewResult'
+              example:
+                ok: true
+                skills:
+                  - id: 4
+                    code: distribute
+                    name: Distribute
+                instances:
+                  - equation:
+                      text: 3(x-2)=12
+                      display: 3(x − 2) = 12
+                    solution:
+                      num: 6
+                      den: 1
+                      display: '6'
+                    path:
+                      - display: 3x − 6 = 12
+                        step_kind: distribute
+                        skill:
+                          id: 4
+                          code: distribute
+                          name: Distribute
+                      - display: 3x = 18
+                        step_kind: add_constant
+                        skill:
+                          id: 1
+                          code: add_sub_constant
+                          name: Add or subtract a constant
+                      - display: x = 6
+                        step_kind: divide_both
+                        skill:
+                          id: 2
+                          code: divide_coefficient
+                          name: Divide by the coefficient
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: stile_session
+      description: Opaque server-side session token; HttpOnly, SameSite=Lax, sliding 12 h expiry (7 days absolute).
+
+  parameters:
+    WorkspaceId:
+      name: workspaceId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    ProblemId:
+      name: problemId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    SkillId:
+      name: skillId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    ClassId:
+      name: classId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    StudentId:
+      name: studentId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    TemplateId:
+      name: templateId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, bad query string).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: No valid session, or bad credentials on login.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/unauthorized
+            title: Not signed in
+            status: 401
+            detail: Email or password is incorrect.
+    Forbidden:
+      description: Not allowed (wrong role for the operation, or the CSRF Origin rejection).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://stile.dev/problems/forbidden
+            title: Forbidden
+            status: 403
+            detail: This page is for teachers.
+    NotFound:
+      description: Resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/not-found
+            title: Not found
+            status: 404
+            detail: Thing 9999 does not exist.
+    Conflict:
+      description: State conflict (stale version, duplicate, invalid transition).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: Request is well-formed JSON but fails validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/validation
+            title: Validation failed
+            status: 422
+            detail: One or more fields are invalid.
+            errors:
+              email:
+                - Enter a valid email address.
+    TooManyRequests:
+      description: Too many sign-in attempts.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/rate-limited
+            title: Too many attempts
+            status: 429
+            detail: Try again in 60 seconds.
+
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC3339 UTC.
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: object
+          description: Field path -> human-readable messages (422 only).
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+    User:
+      type: object
+      required: [id, email, name, role]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+    Role:
+      type: string
+      enum: [student, teacher]
+      description: Sign-in redirects students to Workspaces and teachers to Class live.
+
+    Meta:
+      type: object
+      required: [demo, version]
+      properties:
+        demo:
+          type: boolean
+          description: True when the server seeded demo data (SEED_DEMO); the sign-in screen then shows the demo logins.
+        version:
+          type: string
+
+    # ---------- math values ----------
+    Rational:
+      type: object
+      description: |
+        Exact rational in lowest terms: i64 numerator, i64 denominator > 0, sign on `num`.
+        `display` is the server rendering: "5" when den = 1, "−3/4" otherwise (U+2212 minus).
+        This is the only number format for math values anywhere in the API.
+      required: [num, den, display]
+      properties:
+        num:
+          type: integer
+          format: int64
+        den:
+          type: integer
+          format: int64
+          minimum: 1
+        display:
+          type: string
+    Equation:
+      type: object
+      description: |
+        `text` is ASCII input syntax (what a user could type, e.g. "3(x-2)=2x+7"); `display` is the
+        server rendering with spaces around operators and "=", U+2212 minus, implicit multiplication kept.
+      required: [text, display]
+      properties:
+        text:
+          type: string
+        display:
+          type: string
+    SolutionSet:
+      type: object
+      description: Solution set of a linear equation. `value` only when kind is `one`.
+      required: [kind, display]
+      properties:
+        kind:
+          type: string
+          enum: [one, all, none]
+        value:
+          $ref: '#/components/schemas/Rational'
+        display:
+          type: string
+          description: '"x = 3", "every x", or "no x".'
+    Explain:
+      type: object
+      description: Why a line was rejected, in solution-set terms. `text` is the full sentence to show.
+      required: [before, after, text]
+      properties:
+        before:
+          $ref: '#/components/schemas/SolutionSet'
+        after:
+          $ref: '#/components/schemas/SolutionSet'
+        text:
+          type: string
+    ParseRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          maxLength: 200
+    ParseError:
+      type: object
+      required: [message, position]
+      properties:
+        message:
+          type: string
+          description: Full sentence, e.g. "Not linear at character 7. Remove the x·x or division by x."
+        position:
+          type: integer
+          minimum: 1
+          description: 1-based character index into the input.
+    ParseResult:
+      type: object
+      description: Exactly one of `display` (ok) or `error` (not ok) is present. Empty input is ok false at position 1.
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+        display:
+          type: string
+        error:
+          $ref: '#/components/schemas/ParseError'
+
+    # ---------- skills and mastery ----------
+    SkillCode:
+      type: string
+      description: The 8 fixed knowledge components (seeded; not editable).
+      enum:
+        - add_sub_constant
+        - divide_coefficient
+        - divide_negative
+        - distribute
+        - combine_like_terms
+        - move_variable_term
+        - simplify_constants
+        - state_solution
+    SkillRef:
+      type: object
+      required: [id, code, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        code:
+          $ref: '#/components/schemas/SkillCode'
+        name:
+          type: string
+    BktParams:
+      type: object
+      description: Each in [0, 1]; p_g + p_s < 1. Mastered when P(L) >= 0.95.
+      required: [p_l0, p_t, p_g, p_s]
+      properties:
+        p_l0:
+          type: number
+          minimum: 0
+          maximum: 1
+        p_t:
+          type: number
+          minimum: 0
+          maximum: 1
+        p_g:
+          type: number
+          minimum: 0
+          maximum: 1
+        p_s:
+          type: number
+          minimum: 0
+          maximum: 1
+    SkillDetail:
+      type: object
+      required: [id, code, name, params, defaults, updated_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        code:
+          $ref: '#/components/schemas/SkillCode'
+        name:
+          type: string
+        params:
+          $ref: '#/components/schemas/BktParams'
+        defaults:
+          $ref: '#/components/schemas/BktParams'
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+    SkillMastery:
+      type: object
+      description: My P(L) for a skill (P(L0) when `n_obs` is 0).
+      required: [skill, p_l, n_obs, mastered]
+      properties:
+        skill:
+          $ref: '#/components/schemas/SkillRef'
+        p_l:
+          type: number
+          minimum: 0
+          maximum: 1
+        n_obs:
+          type: integer
+          minimum: 0
+        mastered:
+          type: boolean
+    MasteryChange:
+      type: object
+      required: [skill, before, after, mastered]
+      properties:
+        skill:
+          $ref: '#/components/schemas/SkillRef'
+        before:
+          type: number
+        after:
+          type: number
+        mastered:
+          type: boolean
+          description: After the change.
+    TraceObservation:
+      type: object
+      required: [n, at, source, line, correct, prior, posterior, arithmetic]
+      properties:
+        n:
+          type: integer
+          minimum: 1
+          description: 1-based index of the observation in the student's history for this skill.
+        at:
+          $ref: '#/components/schemas/Timestamp'
+        source:
+          type: string
+          enum: [step, hint]
+        step_id:
+          $ref: '#/components/schemas/Id'
+        line:
+          type: string
+          description: Display of the submitted line, or "Hint 1 of 3" for hint observations.
+        correct:
+          type: boolean
+        prior:
+          type: number
+        posterior:
+          type: number
+          description: P(L) after evidence and learning transition.
+        arithmetic:
+          type: string
+    SkillTrace:
+      type: object
+      required: [skill, student, params, p_l, mastered, threshold, total, observations]
+      properties:
+        skill:
+          $ref: '#/components/schemas/SkillRef'
+        student:
+          $ref: '#/components/schemas/StudentRef'
+        params:
+          $ref: '#/components/schemas/BktParams'
+        p_l:
+          type: number
+        mastered:
+          type: boolean
+        threshold:
+          type: number
+        total:
+          type: integer
+          minimum: 0
+        observations:
+          type: array
+          description: Oldest first, at most the newest 100.
+          items:
+            $ref: '#/components/schemas/TraceObservation'
+    ParamsUpdateResult:
+      type: object
+      required: [skill, recompute]
+      properties:
+        skill:
+          $ref: '#/components/schemas/SkillDetail'
+        recompute:
+          type: object
+          required: [students, observations, duration_ms]
+          properties:
+            students:
+              type: integer
+            observations:
+              type: integer
+            duration_ms:
+              type: integer
+
+    # ---------- workspaces and solver ----------
+    WorkspaceRef:
+      type: object
+      required: [id, code, name, position]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        code:
+          type: string
+          enum: [one_step, two_step, distributive, both_sides]
+        name:
+          type: string
+        position:
+          type: integer
+          minimum: 1
+          maximum: 4
+    WorkspaceStatus:
+      type: string
+      description: mastered = every skill P(L) >= 0.95; in_progress = any problem started; else not_started.
+      enum: [not_started, in_progress, mastered]
+    WorkspaceSummary:
+      allOf:
+        - $ref: '#/components/schemas/WorkspaceRef'
+        - type: object
+          required: [status, skills]
+          properties:
+            status:
+              $ref: '#/components/schemas/WorkspaceStatus'
+            skills:
+              type: array
+              items:
+                $ref: '#/components/schemas/SkillMastery'
+    CurrentProblemRef:
+      type: object
+      required: [problem_id, workspace_id, workspace_name, equation]
+      properties:
+        problem_id:
+          $ref: '#/components/schemas/Id'
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        workspace_name:
+          type: string
+        equation:
+          $ref: '#/components/schemas/Equation'
+    WorkspaceList:
+      type: object
+      required: [current, workspaces]
+      properties:
+        current:
+          oneOf:
+            - $ref: '#/components/schemas/CurrentProblemRef'
+            - type: 'null'
+        workspaces:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkspaceSummary'
+    StepKind:
+      type: string
+      description: |
+        Classification of an accepted line and the skill it credits:
+        add_constant -> add_sub_constant; add_x_term -> move_variable_term;
+        divide_both / multiply_both -> divide_coefficient (divide_negative when the factor is negative);
+        distribute -> distribute; combine_like_terms -> combine_like_terms (x terms or constants merged on a side);
+        simplify -> simplify_constants (reduce a fraction or constant expression);
+        multi -> equivalent line doing several moves at once, credits the ideal step's expected skill;
+        solved -> state_solution (line is "x = c" or "c = x").
+      enum:
+        - add_constant
+        - add_x_term
+        - multiply_both
+        - divide_both
+        - distribute
+        - combine_like_terms
+        - simplify
+        - multi
+        - solved
+    RejectReason:
+      type: string
+      description: |
+        Misconception id of a rejected line (rule order as listed), or a fallback:
+        not_equivalent (no rule matched; explain shows both solution sets) and no_progress (same equation
+        as the line above; not an observation and not counted as an error).
+      enum:
+        - sign_flip_one_side
+        - one_side_only
+        - divided_one_term
+        - partial_distribution
+        - combined_unlike_terms
+        - multiplied_instead_of_divided
+        - dropped_negative_coefficient
+        - not_equivalent
+        - no_progress
+    StepView:
+      type: object
+      description: One submitted line. Accepted lines carry step_kind/step_name/skill; rejected lines carry reason/message/explain.
+      required: [id, line_no, input, display, verdict, created_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        line_no:
+          type: integer
+          minimum: 1
+          description: Line 0 is the given problem; a rejected line shares the number of the line it tried to be.
+        input:
+          type: string
+          description: Exactly what was typed (ArrowUp recall).
+        display:
+          type: string
+        verdict:
+          type: string
+          enum: [accepted, rejected]
+        step_kind:
+          $ref: '#/components/schemas/StepKind'
+        step_name:
+          type: string
+          description: Human step name, e.g. "Distribute", "Solved".
+        skill:
+          $ref: '#/components/schemas/SkillRef'
+        reason:
+          $ref: '#/components/schemas/RejectReason'
+        message:
+          type: string
+          description: Just-in-time message for the misconception (one or two sentences).
+        explain:
+          $ref: '#/components/schemas/Explain'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    Hint:
+      type: object
+      required: [level, text]
+      properties:
+        level:
+          type: integer
+          minimum: 1
+          maximum: 3
+        text:
+          type: string
+    ProblemState:
+      type: object
+      required: [id, workspace_id, equation, lines, hints, next_line_no, solved, selection_reason, next_reason, started_at, solved_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        equation:
+          $ref: '#/components/schemas/Equation'
+        lines:
+          type: array
+          description: Every submitted line in order, accepted and rejected (rejected ones render as muted history).
+          items:
+            $ref: '#/components/schemas/StepView'
+        hints:
+          type: array
+          description: Hint levels already shown for the current line.
+          items:
+            $ref: '#/components/schemas/Hint'
+        next_line_no:
+          type: integer
+          minimum: 1
+        solved:
+          type: boolean
+        selection_reason:
+          type: string
+          description: Why this problem was picked.
+        next_reason:
+          type:
+            - string
+            - 'null'
+          description: 'When solved, the selection reason for the next problem, e.g. "Distribute is at 0.41." (the client prefixes "Next: "), else null.'
+        started_at:
+          $ref: '#/components/schemas/Timestamp'
+        solved_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    WorkspaceDetail:
+      type: object
+      required: [workspace, status, skills, problem]
+      properties:
+        workspace:
+          $ref: '#/components/schemas/WorkspaceRef'
+        status:
+          $ref: '#/components/schemas/WorkspaceStatus'
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkillMastery'
+        problem:
+          oneOf:
+            - $ref: '#/components/schemas/ProblemState'
+            - type: 'null'
+    StepSubmit:
+      type: object
+      required: [line_no, text]
+      properties:
+        line_no:
+          type: integer
+          minimum: 1
+          description: Must equal the problem's next_line_no.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 200
+    StepResult:
+      type: object
+      required: [step, mastery, solved, next_line_no, next_reason]
+      properties:
+        step:
+          $ref: '#/components/schemas/StepView'
+        mastery:
+          type: array
+          items:
+            $ref: '#/components/schemas/MasteryChange'
+        solved:
+          type: boolean
+        next_line_no:
+          type: integer
+          minimum: 1
+        next_reason:
+          type:
+            - string
+            - 'null'
+          description: Set when this step solved the problem.
+    HintRequest:
+      type: object
+      required: [level]
+      properties:
+        level:
+          type: integer
+          minimum: 1
+          maximum: 3
+    HintResult:
+      type: object
+      required: [level, of, text, counted, mastery]
+      properties:
+        level:
+          type: integer
+          minimum: 1
+          maximum: 3
+        of:
+          type: integer
+          const: 3
+        text:
+          type: string
+        line:
+          $ref: '#/components/schemas/Equation'
+        counted:
+          type: boolean
+          description: True when this hint was the first event on the line and counted as an incorrect observation.
+        mastery:
+          type: array
+          items:
+            $ref: '#/components/schemas/MasteryChange'
+
+    # ---------- classes ----------
+    StudentRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+    ClassSummary:
+      type: object
+      required: [id, name, student_count]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        student_count:
+          type: integer
+          minimum: 0
+    LiveFlag:
+      type: string
+      enum: [none, struggling, idle]
+    LiveCard:
+      type: object
+      required: [student, simulated, workspace, problem_id, equation, solved, steps, errors, flag, idle_seconds, last_event_at]
+      properties:
+        student:
+          $ref: '#/components/schemas/StudentRef'
+        simulated:
+          type: boolean
+        workspace:
+          $ref: '#/components/schemas/WorkspaceRef'
+        problem_id:
+          $ref: '#/components/schemas/Id'
+        equation:
+          $ref: '#/components/schemas/Equation'
+        solved:
+          type: boolean
+        steps:
+          type: integer
+          minimum: 0
+          description: Accepted lines on the current problem.
+        errors:
+          type: integer
+          minimum: 0
+          description: Rejected lines on the current problem (no_progress excluded).
+        flag:
+          $ref: '#/components/schemas/LiveFlag'
+        idle_seconds:
+          type: integer
+          minimum: 0
+        last_event_at:
+          $ref: '#/components/schemas/Timestamp'
+    ClassLive:
+      type: object
+      required: [class, generated_at, active_window_seconds, idle_after_seconds, counts, cards]
+      properties:
+        class:
+          $ref: '#/components/schemas/ClassSummary'
+        generated_at:
+          $ref: '#/components/schemas/Timestamp'
+        active_window_seconds:
+          type: integer
+        idle_after_seconds:
+          type: integer
+        counts:
+          type: object
+          required: [all, struggling, idle]
+          properties:
+            all:
+              type: integer
+            struggling:
+              type: integer
+            idle:
+              type: integer
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/LiveCard'
+    StepLogEntry:
+      type: object
+      description: A step (verdict set) or a hint (hint_level set). `display` is the line, or the hint text for hints.
+      required: [id, at, problem_id, kind, line_no, display]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        at:
+          $ref: '#/components/schemas/Timestamp'
+        problem_id:
+          $ref: '#/components/schemas/Id'
+        kind:
+          type: string
+          enum: [step, hint]
+        line_no:
+          type: integer
+          minimum: 1
+        display:
+          type: string
+        verdict:
+          type: string
+          enum: [accepted, rejected]
+        step_name:
+          type: string
+        reason:
+          $ref: '#/components/schemas/RejectReason'
+        message:
+          type: string
+        explain_text:
+          type: string
+        hint_level:
+          type: integer
+          minimum: 1
+          maximum: 3
+    StudentStepLog:
+      type: object
+      required: [student, items]
+      properties:
+        student:
+          $ref: '#/components/schemas/StudentRef'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StepLogEntry'
+    MasteryCell:
+      type: object
+      required: [skill_id, p_l, mastered]
+      properties:
+        skill_id:
+          $ref: '#/components/schemas/Id'
+        p_l:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 1
+        mastered:
+          type: boolean
+    ClassMastery:
+      type: object
+      required: [class, threshold, skills, students, class_average]
+      properties:
+        class:
+          $ref: '#/components/schemas/ClassSummary'
+        threshold:
+          type: number
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkillDetail'
+        students:
+          type: array
+          items:
+            type: object
+            required: [student, simulated, cells]
+            properties:
+              student:
+                $ref: '#/components/schemas/StudentRef'
+              simulated:
+                type: boolean
+              cells:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MasteryCell'
+        class_average:
+          type: array
+          items:
+            $ref: '#/components/schemas/MasteryCell'
+    SimulatorStatus:
+      type: object
+      required: [class_id, running, seed, ticks, tick_ms, simulated_students, started_at]
+      properties:
+        class_id:
+          $ref: '#/components/schemas/Id'
+        running:
+          type: boolean
+        seed:
+          type: integer
+          format: int64
+        ticks:
+          type: integer
+          minimum: 0
+          description: Ticks executed so far (seed history included); the next tick continues the sequence.
+        tick_ms:
+          type: integer
+        simulated_students:
+          type: integer
+        started_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    SimulatorUpdate:
+      type: object
+      required: [running]
+      properties:
+        running:
+          type: boolean
+
+    # ---------- templates ----------
+    IntRange:
+      type: object
+      required: [min, max]
+      description: Inclusive integer range, min <= max, both within [-1000, 1000].
+      properties:
+        min:
+          type: integer
+          minimum: -1000
+          maximum: 1000
+        max:
+          type: integer
+          minimum: -1000
+          maximum: 1000
+    TemplateParam:
+      type: object
+      required: [name, min, max, nonzero]
+      properties:
+        name:
+          type: string
+          pattern: '^[a-w]$'
+        min:
+          type: integer
+          minimum: -1000
+          maximum: 1000
+        max:
+          type: integer
+          minimum: -1000
+          maximum: 1000
+        nonzero:
+          type: boolean
+          description: Zero is excluded from the draw (and rejected for the derived value).
+    TemplateInput:
+      type: object
+      description: |
+        Template DSL (validated by the engine; errors name the field and a 1-based pattern position).
+        1. `pattern`: an equation in the solver grammar (x, integers, + - * /, parentheses, implicit
+           multiplication, exactly one "=") in which integer literals may be replaced by placeholders
+           `{n}` where n is one letter a..w. Placeholders may appear where a number can: as a term
+           (`+ {b}`), a coefficient (`{a}x`, `{a}(x + {b})`) or a divisor of a whole side (`x/{a}`).
+           Each placeholder appears at most once; at most 6 placeholders; it must be linear in x.
+        2. `params`: exactly one entry per placeholder in the pattern (including the derived one), with
+           an inclusive integer range [min, max] within [-1000, 1000] and a `nonzero` flag.
+        3. `solution`: inclusive integer range for the solution x (min <= max).
+        4. `derived`: the one placeholder computed, not drawn. Generation of one instance: draw an integer
+           solution s uniformly from `solution`; draw every other placeholder uniformly from its range
+           (redraw zeros when nonzero); substitute them and x = s; the pattern is then linear in the derived
+           placeholder d (alpha·d + beta = gamma·d + delta) and d = (delta - beta) / (alpha - gamma).
+           The draw is kept only if alpha != gamma, d is an integer, d is within its range (and nonzero if
+           flagged), and the resulting equation in x has exactly one solution. Up to 200 draws per instance;
+           fewer than 5 kept instances is an error ("Ranges too narrow: 2 of 5 problems generated.").
+        5. Rendering folds signs and units: `x + {b}` with b = -3 shows "x − 3"; coefficient 1 shows "x",
+           -1 shows "−x"; `+ 0` terms are dropped only when the placeholder is not nonzero-flagged.
+      required: [workspace_id, pattern, params, derived, solution]
+      properties:
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        pattern:
+          type: string
+          minLength: 3
+          maxLength: 120
+        params:
+          type: array
+          minItems: 1
+          maxItems: 6
+          items:
+            $ref: '#/components/schemas/TemplateParam'
+        derived:
+          type: string
+          pattern: '^[a-w]$'
+        solution:
+          $ref: '#/components/schemas/IntRange'
+    Template:
+      allOf:
+        - $ref: '#/components/schemas/TemplateInput'
+        - type: object
+          required: [id, skills, problem_count, updated_at]
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            skills:
+              type: array
+              description: Skills exercised by the ideal paths (derived at save; drives problem selection).
+              items:
+                $ref: '#/components/schemas/SkillRef'
+            problem_count:
+              type: integer
+              minimum: 0
+            updated_at:
+              $ref: '#/components/schemas/Timestamp'
+    TemplateList:
+      type: object
+      required: [workspaces]
+      properties:
+        workspaces:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/WorkspaceRef'
+              - type: object
+                required: [templates]
+                properties:
+                  templates:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Template'
+    PreviewRequest:
+      allOf:
+        - $ref: '#/components/schemas/TemplateInput'
+        - type: object
+          properties:
+            seed:
+              type: integer
+              format: int64
+              minimum: 0
+              default: 1
+    PreviewError:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+          description: pattern, params, derived or solution.
+        message:
+          type: string
+          description: 'e.g. "Pattern error at character 9: {d} has no range."'
+        position:
+          type: integer
+          minimum: 1
+    IdealStep:
+      type: object
+      required: [display, step_kind, skill]
+      properties:
+        display:
+          type: string
+        step_kind:
+          $ref: '#/components/schemas/StepKind'
+        skill:
+          $ref: '#/components/schemas/SkillRef'
+    PreviewInstance:
+      type: object
+      required: [equation, solution, path]
+      properties:
+        equation:
+          $ref: '#/components/schemas/Equation'
+        solution:
+          $ref: '#/components/schemas/Rational'
+        path:
+          type: array
+          description: Ideal solution path from the engine strategy, ending with the "x = c" line.
+          items:
+            $ref: '#/components/schemas/IdealStep'
+    PreviewResult:
+      type: object
+      description: ok true -> 5 instances and skills; ok false -> error and no instances.
+      required: [ok, instances, skills]
+      properties:
+        ok:
+          type: boolean
+        error:
+          $ref: '#/components/schemas/PreviewError'
+        instances:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/PreviewInstance'
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkillRef'

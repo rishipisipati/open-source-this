@@ -1,0 +1,106 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, problem_id, kind, line_no, input, display, verdict, step_kind, skill_id, reason, message, explain,\n                hint_level, hint_text, created_at\n         FROM step_events WHERE problem_id = $1 ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "problem_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "line_no",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "input",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "display",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "verdict",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "step_kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "skill_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "message",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "explain",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 12,
+        "name": "hint_level",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 13,
+        "name": "hint_text",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "09daaaae4c6715b019c21351954af1f0bc657b2970a8ae428392166447f5e36c"
+}

@@ -1,0 +1,74 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.workspace_id, t.pattern, t.params, t.derived, t.solution_min, t.solution_max, t.skill_ids,\n                  count(p.id) AS \"problem_count!\", t.updated_at\n           FROM templates t LEFT JOIN problems p ON p.template_id = t.id\n           GROUP BY t.id ORDER BY t.workspace_id, t.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "workspace_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "pattern",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "params",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 4,
+        "name": "derived",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "solution_min",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "solution_max",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "skill_ids",
+        "type_info": "Int8Array"
+      },
+      {
+        "ordinal": 8,
+        "name": "problem_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "6f765f2ab7a60d98f1f1ca0a5486d6c7688a34fb8c9e284153a1d4abc2c132ec"
+}

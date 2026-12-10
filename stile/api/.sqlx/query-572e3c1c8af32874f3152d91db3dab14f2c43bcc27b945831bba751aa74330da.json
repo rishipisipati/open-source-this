@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p_l0, p_t, p_g, p_s FROM skills WHERE id = $1 FOR SHARE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "p_l0",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 1,
+        "name": "p_t",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 2,
+        "name": "p_g",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 3,
+        "name": "p_s",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "572e3c1c8af32874f3152d91db3dab14f2c43bcc27b945831bba751aa74330da"
+}

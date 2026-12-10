@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO step_events (id, problem_id, user_id, kind, line_no, input, display, verdict, step_kind, skill_id,\n                 reason, message, explain, hint_level, hint_text, obs_skill_id, obs_correct, created_at)\n             OVERRIDING SYSTEM VALUE\n             SELECT id, pid, uid, kind, line_no, NULLIF(input, ''), NULLIF(display, ''), NULLIF(verdict, ''),\n                    NULLIF(step_kind, ''), NULLIF(skill_id, 0), NULLIF(reason, ''), NULLIF(message, ''),\n                    NULLIF(explain, '')::jsonb, NULLIF(hint_level, 0), NULLIF(hint_text, ''), NULLIF(obs_skill_id, 0),\n                    CASE obs_correct WHEN 1 THEN true WHEN 0 THEN false END, created_at\n             FROM UNNEST($1::int8[], $2::int8[], $3::int8[], $4::text[], $5::int4[], $6::text[], $7::text[], $8::text[],\n                         $9::text[], $10::int8[], $11::text[], $12::text[], $13::text[], $14::int2[], $15::text[],\n                         $16::int8[], $17::int2[], $18::timestamptz[])\n                  AS t (id, pid, uid, kind, line_no, input, display, verdict, step_kind, skill_id, reason, message,\n                        explain, hint_level, hint_text, obs_skill_id, obs_correct, created_at)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8Array",
+        "Int8Array",
+        "TextArray",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int8Array",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int2Array",
+        "TextArray",
+        "Int8Array",
+        "Int2Array",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "21532ad07834ea7e01b4b9fa2cbb19ae20bea87c173ac2f01f8939b193ef3b6e"
+}

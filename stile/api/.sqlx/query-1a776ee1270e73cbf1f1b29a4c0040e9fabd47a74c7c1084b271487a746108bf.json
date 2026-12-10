@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE class_simulators SET running = true, started_at = now(), updated_at = now()\n         WHERE class_id = $1 AND NOT running",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1a776ee1270e73cbf1f1b29a4c0040e9fabd47a74c7c1084b271487a746108bf"
+}

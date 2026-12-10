@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO class_simulators (class_id, seed) VALUES ($1::int8, 20261209 + $1::int8) ON CONFLICT (class_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d4ae3078d42accdb0be8aedd885fc35f5e2f3faf267160fdcad9edd526832b9c"
+}

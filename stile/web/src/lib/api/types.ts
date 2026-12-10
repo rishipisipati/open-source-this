@@ -1,0 +1,37 @@
+// Friendly aliases for generated schema types. Add one line per schema you use.
+import type { components } from './schema';
+
+type S = components['schemas'];
+export type User = S['User'];
+export type Role = S['Role'];
+export type Problem = S['Problem'];
+export type SkillRef = S['SkillRef'];
+export type SkillMastery = S['SkillMastery'];
+export type MasteryChange = S['MasteryChange'];
+export type BktParams = S['BktParams'];
+export type SkillDetail = S['SkillDetail'];
+export type SkillTrace = S['SkillTrace'];
+export type WorkspaceList = S['WorkspaceList'];
+export type WorkspaceSummary = S['WorkspaceSummary'];
+export type WorkspaceDetail = S['WorkspaceDetail'];
+export type WorkspaceRef = S['WorkspaceRef'];
+export type WorkspaceStatus = S['WorkspaceStatus'];
+export type ProblemState = S['ProblemState'];
+export type StepView = S['StepView'];
+export type StepResult = S['StepResult'];
+export type HintResult = S['HintResult'];
+export type ParseResult = S['ParseResult'];
+export type ClassSummary = S['ClassSummary'];
+export type ClassLive = S['ClassLive'];
+export type LiveCard = S['LiveCard'];
+export type LiveFlag = S['LiveFlag'];
+export type StudentStepLog = S['StudentStepLog'];
+export type StepLogEntry = S['StepLogEntry'];
+export type ClassMastery = S['ClassMastery'];
+export type MasteryCellData = S['MasteryCell'];
+export type SimulatorStatus = S['SimulatorStatus'];
+export type Template = S['Template'];
+export type TemplateInput = S['TemplateInput'];
+export type TemplateParam = S['TemplateParam'];
+export type TemplateList = S['TemplateList'];
+export type PreviewResult = S['PreviewResult'];

@@ -1,0 +1,235 @@
+/*
+  Stile design tokens (Tailwind 4): calm paper-and-teal palette for long classroom sessions.
+  Token NAMES match the starter template; only values changed, plus a mastery scale (--u-mastery-0..4,
+  with --u-mastery-N-fg for the text printed on each cell).
+  Theming: raw --u-* variables hold the values (light on :root, dark via prefers-color-scheme unless
+  data-theme="light", or forced with data-theme="dark"; see stores/theme.svelte.ts and public/theme-init.js).
+  The @theme tokens reference them, so utilities such as bg-surface / text-ink / border-line follow the theme.
+  Fonts (frontend lane: npm i these exact packages and import them in main.ts):
+    @fontsource-variable/source-sans-3   family "Source Sans 3 Variable"   (UI text)
+    @fontsource-variable/jetbrains-mono  family "JetBrains Mono Variable"  (equations, numbers)
+  Mastery buckets for P(L): 0 <0.25, 1 <0.50, 2 <0.75, 3 <0.95, 4 >=0.95 (mastered).
+  Contrast: ink, ink-2, ink-3, accent-ink, accent, ok, warn and danger clear 4.5:1 on surface, surface-2 and bg
+  in both themes; mastery-N-fg clears 4.5:1 on mastery-N (checked by a node script).
+*/
+
+:root {
+  color-scheme: light;
+  --u-bg: #f3f1ea;
+  --u-surface: #fffdf8;
+  --u-surface-2: #ebe8df;
+  --u-surface-3: #ddd9cd;
+  --u-line: #d6d2c4;
+  --u-line-strong: #a59f8e;
+  --u-ink: #1d1c19;
+  --u-ink-2: #4a4841;
+  --u-ink-3: #5c5a51;
+  --u-ink-inverse: #fffdf8;
+  --u-accent: #1b6670;
+  --u-accent-hover: #134e57;
+  --u-accent-soft: #d9eaeb;
+  --u-accent-ink: #114850;
+  --u-ok: #25704a;
+  --u-ok-soft: #dcefe3;
+  --u-warn: #8a5700;
+  --u-warn-soft: #f7ebcf;
+  --u-danger: #b02f29;
+  --u-danger-soft: #f8dfdb;
+  --u-info-soft: #e1e9ea;
+  --u-chart-1: #1b6670;
+  --u-chart-2: #b4541a;
+  --u-chart-3: #6b5b95;
+  --u-chart-4: #8a7a2b;
+  --u-focus: #1b6670;
+  --u-grid: #e4e0d4;
+  --u-shadow-rgb: 29 28 25;
+  --u-ghost: rgb(27 102 112 / 0.12);
+  --u-mastery-0: #efe6d2;
+  --u-mastery-1: #d2e1d6;
+  --u-mastery-2: #9ccbc5;
+  --u-mastery-3: #4f9aa0;
+  --u-mastery-4: #1b6670;
+  --u-mastery-0-fg: #1d1c19;
+  --u-mastery-1-fg: #1d1c19;
+  --u-mastery-2-fg: #1d1c19;
+  --u-mastery-3-fg: #1d1c19;
+  --u-mastery-4-fg: #fffdf8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --u-bg: #111615;
+    --u-surface: #171d1b;
+    --u-surface-2: #1e2523;
+    --u-surface-3: #29322f;
+    --u-line: #2d3633;
+    --u-line-strong: #4a5853;
+    --u-ink: #e8ece9;
+    --u-ink-2: #b5beb9;
+    --u-ink-3: #929d97;
+    --u-ink-inverse: #111615;
+    --u-accent: #62b6bf;
+    --u-accent-hover: #8bcdd4;
+    --u-accent-soft: #193a3e;
+    --u-accent-ink: #aadfe4;
+    --u-ok: #5ec48d;
+    --u-ok-soft: #15301f;
+    --u-warn: #e6a847;
+    --u-warn-soft: #3a2b0e;
+    --u-danger: #f08177;
+    --u-danger-soft: #3d1b18;
+    --u-info-soft: #1a2b2e;
+    --u-chart-1: #62b6bf;
+    --u-chart-2: #f0955a;
+    --u-chart-3: #b3a2e0;
+    --u-chart-4: #d3c466;
+    --u-focus: #8bcdd4;
+    --u-grid: #1f2725;
+    --u-shadow-rgb: 0 0 0;
+    --u-ghost: rgb(98 182 191 / 0.16);
+    --u-mastery-0: #2b2a24;
+    --u-mastery-1: #243d3d;
+    --u-mastery-2: #2b5a5f;
+    --u-mastery-3: #3a7f87;
+    --u-mastery-4: #8fd3d9;
+    --u-mastery-0-fg: #e8ece9;
+    --u-mastery-1-fg: #e8ece9;
+    --u-mastery-2-fg: #f1f6f4;
+    --u-mastery-3-fg: #ffffff;
+    --u-mastery-4-fg: #0e1413;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --u-bg: #111615;
+  --u-surface: #171d1b;
+  --u-surface-2: #1e2523;
+  --u-surface-3: #29322f;
+  --u-line: #2d3633;
+  --u-line-strong: #4a5853;
+  --u-ink: #e8ece9;
+  --u-ink-2: #b5beb9;
+  --u-ink-3: #929d97;
+  --u-ink-inverse: #111615;
+  --u-accent: #62b6bf;
+  --u-accent-hover: #8bcdd4;
+  --u-accent-soft: #193a3e;
+  --u-accent-ink: #aadfe4;
+  --u-ok: #5ec48d;
+  --u-ok-soft: #15301f;
+  --u-warn: #e6a847;
+  --u-warn-soft: #3a2b0e;
+  --u-danger: #f08177;
+  --u-danger-soft: #3d1b18;
+  --u-info-soft: #1a2b2e;
+  --u-chart-1: #62b6bf;
+  --u-chart-2: #f0955a;
+  --u-chart-3: #b3a2e0;
+  --u-chart-4: #d3c466;
+  --u-focus: #8bcdd4;
+  --u-grid: #1f2725;
+  --u-shadow-rgb: 0 0 0;
+  --u-ghost: rgb(98 182 191 / 0.16);
+  --u-mastery-0: #2b2a24;
+  --u-mastery-1: #243d3d;
+  --u-mastery-2: #2b5a5f;
+  --u-mastery-3: #3a7f87;
+  --u-mastery-4: #8fd3d9;
+  --u-mastery-0-fg: #e8ece9;
+  --u-mastery-1-fg: #e8ece9;
+  --u-mastery-2-fg: #f1f6f4;
+  --u-mastery-3-fg: #ffffff;
+  --u-mastery-4-fg: #0e1413;
+}
+
+@theme inline {
+  --color-bg: var(--u-bg);
+  --color-surface: var(--u-surface);
+  --color-surface-2: var(--u-surface-2);
+  --color-surface-3: var(--u-surface-3);
+  --color-line: var(--u-line);
+  --color-line-strong: var(--u-line-strong);
+  --color-ink: var(--u-ink);
+  --color-ink-2: var(--u-ink-2);
+  --color-ink-3: var(--u-ink-3);
+  --color-ink-inverse: var(--u-ink-inverse);
+  --color-accent: var(--u-accent);
+  --color-accent-hover: var(--u-accent-hover);
+  --color-accent-soft: var(--u-accent-soft);
+  --color-accent-ink: var(--u-accent-ink);
+  --color-ok: var(--u-ok);
+  --color-ok-soft: var(--u-ok-soft);
+  --color-warn: var(--u-warn);
+  --color-warn-soft: var(--u-warn-soft);
+  --color-danger: var(--u-danger);
+  --color-danger-soft: var(--u-danger-soft);
+  --color-info-soft: var(--u-info-soft);
+  --color-chart-1: var(--u-chart-1);
+  --color-chart-2: var(--u-chart-2);
+  --color-chart-3: var(--u-chart-3);
+  --color-chart-4: var(--u-chart-4);
+  --color-focus: var(--u-focus);
+  --color-grid: var(--u-grid);
+  --color-mastery-0: var(--u-mastery-0);
+  --color-mastery-0-fg: var(--u-mastery-0-fg);
+  --color-mastery-1: var(--u-mastery-1);
+  --color-mastery-1-fg: var(--u-mastery-1-fg);
+  --color-mastery-2: var(--u-mastery-2);
+  --color-mastery-2-fg: var(--u-mastery-2-fg);
+  --color-mastery-3: var(--u-mastery-3);
+  --color-mastery-3-fg: var(--u-mastery-3-fg);
+  --color-mastery-4: var(--u-mastery-4);
+  --color-mastery-4-fg: var(--u-mastery-4-fg);
+  --color-ghost: var(--u-ghost);
+  --shadow-1: 0 1px 2px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-2: 0 4px 14px rgb(var(--u-shadow-rgb) / 0.12), 0 1px 3px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-3: 0 16px 40px rgb(var(--u-shadow-rgb) / 0.22), 0 2px 6px rgb(var(--u-shadow-rgb) / 0.1);
+}
+
+@theme {
+  --font-sans: "Source Sans 3 Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --text-2xs: 0.6875rem;  /* 11 */
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;     /* 12 */
+  --text-xs--line-height: 1.0625rem;
+  --text-sm: 0.875rem;    /* 14 base for dense UI */
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;      /* 16 */
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    /* 18 */
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.5rem;      /* 24 */
+  --text-xl--line-height: 2rem;
+  --text-2xl: 2rem;       /* 32 */
+  --text-2xl--line-height: 2.5rem;
+  --text-eq: 1.375rem;    /* 22 equation lines in the solver */
+  --text-eq--line-height: 2rem;
+
+  --spacing: 0.25rem; /* 4px grid: p-2 = 8px */
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  --ease-out-quick: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 600; /* capped at 600 */
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
+}
+
+@layer base {
+  html { background: var(--u-bg); color: var(--u-ink); font-family: var(--font-sans); font-size: 16px; }
+  body { font-size: var(--text-sm); line-height: 1.25rem; font-weight: 400; -webkit-font-smoothing: antialiased; }
+  .num, [data-num] { font-family: var(--font-mono); font-variant-numeric: tabular-nums slashed-zero; letter-spacing: -0.01em; }
+  :focus-visible { outline: 2px solid var(--u-focus); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+}

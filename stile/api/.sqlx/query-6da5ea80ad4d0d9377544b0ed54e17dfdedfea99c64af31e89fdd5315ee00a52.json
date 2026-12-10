@@ -1,0 +1,94 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.user_id, s.hidden, s.pace, p.id AS \"problem_id?\", w.position AS \"workspace_position?\",\n                  (p.solved_at IS NOT NULL) AS \"solved?\", p.current_line AS \"current_line?\",\n                  p.solution_num AS \"solution_num?\", p.solution_den AS \"solution_den?\", p.next_line_no AS \"next_line_no?\",\n                  COALESCE(l.errors, 0) AS \"errors_on_line!\", COALESCE(l.hints, 0) AS \"hints_on_line!\",\n                  COALESCE(l.events, 0) AS \"events_on_line!\"\n           FROM sim_students s\n           LEFT JOIN LATERAL (SELECT * FROM problems p WHERE p.user_id = s.user_id\n                              ORDER BY p.last_event_at DESC LIMIT 1) p ON true\n           LEFT JOIN workspaces w ON w.id = p.workspace_id\n           LEFT JOIN LATERAL (\n               SELECT count(*) FILTER (WHERE ev.verdict = 'rejected' AND ev.reason <> 'no_progress') AS errors,\n                      COALESCE(max(ev.hint_level), 0)::int4 AS hints, count(*) AS events\n               FROM step_events ev WHERE ev.problem_id = p.id AND ev.line_no = p.next_line_no\n           ) l ON true\n           WHERE s.class_id = $1 ORDER BY s.user_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "hidden",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 2,
+        "name": "pace",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 3,
+        "name": "problem_id?",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "workspace_position?",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "solved?",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "current_line?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "solution_num?",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "solution_den?",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "next_line_no?",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "errors_on_line!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "hints_on_line!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "events_on_line!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "6da5ea80ad4d0d9377544b0ed54e17dfdedfea99c64af31e89fdd5315ee00a52"
+}
