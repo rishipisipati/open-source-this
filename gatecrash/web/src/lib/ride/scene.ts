@@ -62,6 +62,11 @@ const FOV = 60;
 const BIKE_SCALE = 0.68; // v1 0.85 x 0.8
 /** Road bend: lateral offset = BEND * curve * d^2 at d metres ahead of the camera (vertex shader). */
 const BEND = 0.002;
+// VR (WebXR): first person on a full-size bike. The headset pose is relative to the rig, whose origin
+// sits at seated eye height just behind the tank ('local' reference space = origin at the head).
+const VR_EYE_Y = 1.45;
+const VR_EYE_BACK = 0.3;
+const VR_PREVIEW_FOV = 80;
 
 export interface Palette {
   [k: string]: string;
@@ -184,6 +189,9 @@ export class RideScene {
   private ghost: { group: Group; mats: MeshBasicMaterial[] } | null = null;
   private ghostX = laneX(0);
   private wasBoosting = false;
+  private bikeScale = BIKE_SCALE;
+  /** VR rig: parent of the camera (and of the in-world HUD); null outside VR mode. */
+  rig: Group | null = null;
   wild: Wildlife | null = null;
 
   constructor(private canvas: HTMLCanvasElement, palette: Palette) {
@@ -218,6 +226,35 @@ export class RideScene {
     this.shardMesh.count = 0;
     this.shardMesh.frustumCulled = false;
     this.scene.add(this.shardMesh);
+  }
+
+  /**
+   * Switch to VR mode: WebXR on the renderer, camera inside a rig that rides the bike, rider hidden,
+   * bike at full size. Comfort: no roll, shake or FOV kick reach the camera in this mode.
+   * Outside an XR session the same rig camera gives a first-person desktop preview.
+   */
+  enableXR(): Group {
+    if (this.rig) return this.rig;
+    this.renderer.xr.enabled = true;
+    this.renderer.xr.setReferenceSpaceType('local');
+    this.renderer.xr.setFoveation(1);
+    const rig = new Group();
+    rig.add(this.camera);
+    this.camera.position.set(0, 0, 0);
+    this.camera.rotation.set(-0.12, 0, 0);
+    this.camera.fov = this.fov = VR_PREVIEW_FOV;
+    this.camera.near = 0.05;
+    this.camera.updateProjectionMatrix();
+    this.scene.add(rig);
+    this.rig = rig;
+    this.rider.visible = false;
+    this.bikeScale = 1;
+    this.bike.scale.setScalar(1);
+    return rig;
+  }
+
+  get presenting(): boolean {
+    return this.renderer.xr.isPresenting;
   }
 
   /** Attach scenery wildlife (lazy so the scene stays usable without it). */
@@ -611,10 +648,31 @@ export class RideScene {
     }
     this.tuck += ((f.boosting ? 1 : 0) - this.tuck) * (1 - Math.exp(-dt / 0.12));
     this.bike.position.set(this.x, 0, f.bikeZ);
-    this.bike.rotation.z = roll;
+    this.bike.rotation.z = this.rig ? roll * 0.25 : roll;
     this.rider.rotation.x = -0.35 * this.tuck;
     this.rider.position.y = 1.0 - 0.12 * this.tuck;
 
+    if (this.rig) {
+      // VR: the rig rides the bike (lane tween only; no roll, shake or FOV kick)
+      this.camX = this.x;
+      this.rig.position.set(this.x, VR_EYE_Y, f.bikeZ + VR_EYE_BACK);
+      this.camZU.value = this.rig.position.z;
+      for (const g of this.follow) g.position.set(this.x * 0.9, 0, this.rig.position.z);
+    } else this.chaseCamera(dt, f);
+    this.updateGhost(dt, f.ghostZ ?? null, f.ghostLane ?? 0);
+    this.wild?.update(dt, f.bikeZ, f.reduced);
+
+    // endless world: recycle road segments and pine bands around the bike
+    const base = Math.floor(f.bikeZ / SEG) * SEG;
+    this.segments.forEach((m, i) => (m.position.z = base + SEG * 2 - i * SEG));
+    const bb = Math.floor(f.bikeZ / BAND) * BAND;
+    this.bands.forEach((m, i) => (m.position.z = bb + BAND - i * BAND));
+    for (const t of this.tints) t.position.z = f.bikeZ - (SEG * NSEG) / 2 + SEG * 2;
+    this.tints.forEach((t, i) => ((t.material as MeshBasicMaterial).opacity = i === f.lane ? 0.15 : 0.07));
+    this.updateGate(dt, f);
+  }
+
+  private chaseCamera(dt: number, f: { bikeZ: number; boosting: boolean; reduced: boolean }) {
     // camera: chase, x follows lane (damped), FOV kick when boosting
     const fovTarget = FOV + (f.boosting && !f.reduced ? 4 : 0);
     this.fov += (fovTarget - this.fov) * (1 - Math.exp(-dt / 0.15));
@@ -634,18 +692,10 @@ export class RideScene {
     // camera yaws into the bend (up to ~6 deg): look at where the bent road is 22 m ahead
     const la = LOOK_AHEAD + CAM_BACK;
     this.camera.lookAt(this.camX + this.bendU.value * la * la, LOOK_Y, f.bikeZ - LOOK_AHEAD);
-    this.updateGhost(dt, f.ghostZ ?? null, f.ghostLane ?? 0);
-    this.wild?.update(dt, f.bikeZ, f.reduced);
-
-    // endless world: recycle road segments and pine bands around the bike
-    const base = Math.floor(f.bikeZ / SEG) * SEG;
-    this.segments.forEach((m, i) => (m.position.z = base + SEG * 2 - i * SEG));
-    const bb = Math.floor(f.bikeZ / BAND) * BAND;
-    this.bands.forEach((m, i) => (m.position.z = bb + BAND - i * BAND));
-    for (const t of this.tints) t.position.z = f.bikeZ - (SEG * NSEG) / 2 + SEG * 2;
-    this.tints.forEach((t, i) => ((t.material as MeshBasicMaterial).opacity = i === f.lane ? 0.15 : 0.07));
     for (const g of this.follow) g.position.set(this.camera.position.x * 0.9, 0, this.camera.position.z);
+  }
 
+  private updateGate(dt: number, f: { bikeZ: number; gateZ?: number | null; lane: number; reduced: boolean }) {
     // gate: scale-in 0.85 -> 1 between 90 and 60 m, current lane outline + arrow, dim others
     if (f.gateZ != null) this.placeGate(f.gateZ);
     const g = this.gate;
@@ -728,7 +778,7 @@ export class RideScene {
         group.add(g);
       }
     });
-    group.scale.setScalar(BIKE_SCALE);
+    group.scale.setScalar(this.bikeScale);
     group.visible = false;
     this.scene.add(group);
     this.ghost = { group, mats };
@@ -745,7 +795,7 @@ export class RideScene {
       this.bike.scale.setScalar(1);
       this.bike.updateMatrixWorld(true);
       this.buildGhost();
-      this.bike.scale.setScalar(BIKE_SCALE);
+      this.bike.scale.setScalar(this.bikeScale);
     }
     const g = this.ghost as { group: Group };
     this.ghostX += (laneX(lane) - this.ghostX) * (1 - Math.exp(-dt / 0.2));
@@ -767,6 +817,7 @@ export class RideScene {
   }
 
   resize(w: number, h: number) {
+    if (this.renderer.xr.isPresenting) return; // the XR framebuffer is sized by the headset
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / Math.max(1, h);
@@ -774,6 +825,7 @@ export class RideScene {
   }
 
   dispose() {
+    this.renderer.setAnimationLoop(null);
     this.wild?.dispose();
     this.clearGate();
     this.clearSign();

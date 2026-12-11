@@ -33,6 +33,8 @@
   let seed = $state('1');
   let confirmNew = $state(false);
   let cardRefs: HTMLButtonElement[] = $state([]);
+  /** A WebXR headset (e.g. Quest Browser) can run the VR ride. */
+  let vr = $state(false);
 
   const banks = $derived(res.data?.items ?? []);
   const selected = $derived(banks.find((b) => b.id === selectedId) ?? null);
@@ -87,11 +89,15 @@
     seed = s;
     if (selectedId) save(`gatecrash.seed.${selectedId}`, s);
   }
-  function start(newCourse = false) {
+  function start(newCourse = false, inVr = false) {
     if (!selected) return;
-    if (mode === 'classic') router.go(`/ride/${selected.id}?pips=${pips}`);
-    else router.go(`/ride/${selected.id}?mode=speedrun&${newCourse ? 'new=1' : `seed=${course?.seed ?? 1}`}`);
+    const base = inVr ? '/vr' : '/ride';
+    if (mode === 'classic') router.go(`${base}/${selected.id}?pips=${pips}`);
+    else router.go(`${base}/${selected.id}?mode=speedrun&${newCourse ? 'new=1' : `seed=${course?.seed ?? 1}`}`);
   }
+  onMount(() => {
+    void navigator.xr?.isSessionSupported('immersive-vr').then((ok) => (vr = ok)).catch(() => {});
+  });
   function newCourse() {
     if (course?.record) confirmNew = true;
     else start(true);
@@ -127,6 +133,7 @@
     else if (k === 's' || k === 'S') setMode('speedrun');
     else if ((k === 'n' || k === 'N') && mode === 'speedrun') newCourse();
     else if (k === 't' || k === 'T') router.go('/trophies');
+    else if ((k === 'v' || k === 'V') && vr) start(false, true);
     else if (k === '[' && mode === 'classic') setPips(Math.max(1, pips - 1));
     else if (k === ']' && mode === 'classic') setPips(Math.min(10, pips + 1));
     else if (k === 'Enter' && (t === document.body || t.closest('[data-bank-card]'))) {
@@ -254,6 +261,7 @@
         {#if mode === 'classic'}
           <PipPicker value={pips} onchange={setPips} />
           <Button variant="primary" class="h-10 text-base" aria-describedby="selected-bank" disabled={!selected} onclick={() => start()}>Start ride <Kbd>Enter</Kbd></Button>
+          {#if vr}<Button class="h-10 text-base" disabled={!selected} onclick={() => start(false, true)} data-testid="start-vr">Ride in VR <Kbd>V</Kbd></Button>{/if}
           <p class="text-xs text-ink-2">Best on a keyboard. <Kbd>[</Kbd> <Kbd>]</Kbd> change pips.</p>
         {:else}
           <div class="flex flex-col gap-2" data-testid="course">
@@ -282,6 +290,7 @@
             <Button class="self-start" disabled={!selected} onclick={newCourse}>New course <Kbd>N</Kbd></Button>
           </div>
           <Button variant="primary" class="h-10 text-base" aria-describedby="selected-bank" disabled={!selected} onclick={() => start()}>Start speedrun <Kbd>Enter</Kbd></Button>
+          {#if vr}<Button class="h-10 text-base" disabled={!selected} onclick={() => start(false, true)} data-testid="start-vr">Speedrun in VR <Kbd>V</Kbd></Button>{/if}
           <p class="text-xs text-ink-2">No health: a miss adds 5 seconds. <Kbd>R</Kbd> restarts instantly.</p>
         {/if}
         <a href="/trophies" onclick={link} class="text-sm font-medium text-accent-ink underline-offset-2 hover:underline">Trophy room <Kbd>T</Kbd></a>

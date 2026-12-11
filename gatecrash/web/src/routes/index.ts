@@ -3,6 +3,7 @@
 import type { Component } from 'svelte';
 import Garage from './Garage.svelte';
 import Ride from './Ride.svelte';
+import RideVr from './RideVr.svelte';
 import RideResults from './RideResults.svelte';
 import Banks from './Banks.svelte';
 import BankDetail from './BankDetail.svelte';
@@ -31,6 +32,7 @@ export const ROUTES: AppRoute[] = [
   { path: '/trophies', label: 'Trophies', title: 'Trophy room', component: Trophies, key: 't' },
   { path: '/banks/:id', label: 'Bank', component: BankDetail, nav: false },
   { path: '/ride/:bank', label: 'Ride', component: Ride, nav: false, chrome: false },
+  { path: '/vr/:bank', label: 'VR ride', component: RideVr, nav: false, chrome: false },
   { path: '/rides/:id', label: 'Ride results', component: RideResults, nav: false },
 ];
 

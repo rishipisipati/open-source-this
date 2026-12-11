@@ -57,6 +57,10 @@ cd web && npm install && API_PROXY_TARGET=http://localhost:8080 npm run dev   # 
 
 Deploying to AWS (ECS, RDS and CloudFront) is covered in [DEPLOY_AWS.md](DEPLOY_AWS.md).
 
+### In VR
+
+There's a WebXR mode for Meta Quest headsets: first person on the bike, with the question on the dashboard and Touch controller input. Run `npm run dev:vr` (HTTPS on your LAN) and open it in the Quest Browser. Setup and controls are in [docs/VR.md](docs/VR.md).
+
 ## How it's built
 
 ```
@@ -91,5 +95,5 @@ SMOKE_BASE_URL=http://localhost:8080 npm run test:playtest       # bot players (
 - A struggling player's speedrun is long. At θ = −1.5 on a hard bank, clearing it took about 86 gates (about 9 minutes of riding, 46 misses).
 - The ghost rides in lane `seq % 4`, because the timeline doesn't record a lane yet. The "freeze saved your streak" chip and the per-day run counter aren't shown yet, since the OpenAPI spec doesn't cover them.
 - Skidding on a tight curve is visual only and costs no time.
-- There are no gamepad or touch controls. The Docker images aren't built in CI; only `docker compose config` is validated.
+- There are no gamepad or touch controls outside VR. The Docker images aren't built in CI; only `docker compose config` is validated.
 - The login rate limit is in memory, per API instance.
