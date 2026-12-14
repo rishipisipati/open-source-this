@@ -125,8 +125,11 @@ function place(g: BufferGeometry, x: number, y: number, z: number, sx = 1, sy = 
   g.applyMatrix4(m);
   return g;
 }
+/** Max length of one road triangle strip step: the bend is applied per vertex (vertex shader), so long
+ *  quads would draw straight chords across a curve. 4 m keeps the chord sag under 1 cm at full bend. */
+const BEND_STEP = 4;
 function quad(x0: number, x1: number, z0: number, z1: number, y: number, hex: string): BufferGeometry {
-  const g = new PlaneGeometry(x1 - x0, z1 - z0);
+  const g = new PlaneGeometry(x1 - x0, z1 - z0, 1, Math.max(1, Math.ceil(Math.abs(z1 - z0) / BEND_STEP)));
   g.rotateX(-Math.PI / 2);
   g.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
   return colorize(g, hex);
@@ -160,7 +163,6 @@ export class RideScene {
   private segments: Mesh[] = [];
   private bands: Mesh[] = [];
   private follow: Object3D[] = [];
-  private tints: Mesh[] = [];
   private bike = new Group();
   private rider = new Group();
   private ring: Mesh;
@@ -397,16 +399,6 @@ export class RideScene {
       this.segments.push(m);
       this.scene.add(m);
     }
-    // lane tints: faint lane colour along each lane (current lane stronger)
-    const tg = this.track(new PlaneGeometry(LANE_W - 0.2, SEG * NSEG));
-    tg.rotateX(-Math.PI / 2);
-    ['a', 'b', 'c', 'd'].forEach((l, i) => {
-      const m = new Mesh(tg, this.bendMat(this.track(new MeshBasicMaterial({ color: new Color(this.p[`lane-${l}`]), transparent: true, opacity: 0.07, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }))));
-      m.position.set(laneX(i), 0.015, 0);
-      m.renderOrder = 1;
-      this.tints.push(m);
-      this.scene.add(m);
-    });
   }
 
   private pine(r: () => number, x: number, z: number, s: number): BufferGeometry[] {
@@ -667,8 +659,6 @@ export class RideScene {
     this.segments.forEach((m, i) => (m.position.z = base + SEG * 2 - i * SEG));
     const bb = Math.floor(f.bikeZ / BAND) * BAND;
     this.bands.forEach((m, i) => (m.position.z = bb + BAND - i * BAND));
-    for (const t of this.tints) t.position.z = f.bikeZ - (SEG * NSEG) / 2 + SEG * 2;
-    this.tints.forEach((t, i) => ((t.material as MeshBasicMaterial).opacity = i === f.lane ? 0.15 : 0.07));
     this.updateGate(dt, f);
   }
 
