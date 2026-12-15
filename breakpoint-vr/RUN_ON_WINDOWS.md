@@ -45,13 +45,30 @@ winget install --id Unity.UnityHub -e --accept-source-agreements
 
 **[HUMAN] Sign in and activate a license.** Unity requires a signed-in Unity account and an activated license (the free Personal license is fine) before the editor will open. Ask the person to open Unity Hub, sign in, and add a Personal license under *Preferences → Licenses*. Don't enter credentials yourself.
 
-Then install the editor. Easiest: the person clicks **Installs → Install Editor → 6000.0.85f2** (or the newest 6000.0 LTS) in Unity Hub. Headless alternative:
+Unity Hub 4.x installs as an MSIX app package under `C:\Program Files\WindowsApps\UnityTechnologies.UnityHub_*`, not `C:\Program Files\Unity Hub\`. Launch it from the Start menu. `Get-AppxPackage -Name UnityTechnologies.UnityHub` shows the installed version.
 
-```powershell
-& "C:\Program Files\Unity Hub\Unity Hub.exe" -- --headless install --version 6000.0.85f2
-```
+Then install the editor. Easiest: the person clicks **Installs → Install Editor → 6000.0.85f2** (or the newest 6000.0 LTS) in Unity Hub. Windows Mono build support is included by default, which is all you need for steps 3 to 6.
 
-If the headless install says the version isn't in the release list, fall back to the Hub UI or use another 6000.0.x LTS. Windows Mono build support is included by default, which is all you need for steps 3 to 6.
+Headless alternative: Hub 4 no longer runs `-- --headless` commands. Use the standalone **Unity CLI** instead:
+
+1. Download the installer to a file and read it before running it. Don't pipe it into `iex`:
+   ```powershell
+   Invoke-WebRequest https://unity.com/install.ps1 -OutFile "$env:TEMP\unity-cli-install.ps1" -UseBasicParsing
+   ```
+2. Run it with `UNITY_CLI_SKIP_SETUP=1`. Without that, it also runs `unity skill install --all`, which adds Unity skills to every AI agent client on the machine. That's a separate change the person should opt into themselves.
+   ```powershell
+   $env:UNITY_CLI_SKIP_SETUP = "1"; & "$env:TEMP\unity-cli-install.ps1"
+   $UnityCli = "$env:LOCALAPPDATA\Unity\bin\unity.exe"
+   ```
+   It installs `unity.exe` into `%LOCALAPPDATA%\Unity\bin` and adds that folder to the user PATH.
+3. Check the download size, then install the editor only (about 4 GB):
+   ```powershell
+   & $UnityCli install 6000.0.85f2 --dry-run --non-interactive
+   & $UnityCli install 6000.0.85f2 --non-interactive --no-cm
+   ```
+   **[HUMAN]** Installing into `C:\Program Files\Unity\Hub\Editor\` shows a Windows UAC prompt before the download starts. Tell the person to watch for it and click **Yes**. If nobody approves it, the CLI exits with code 6 and *"The Windows elevation prompt was cancelled or timed out."*
+
+After sign-in, Hub may offer an in-editor tutorial project that it creates with the newest Unity 6 editor (for example 6000.7.x), and it can install that editor too. Don't use that editor for this project. It's pinned to 6000.0.x, and a newer minor version would try to upgrade the packages. If the tutorial project is importing at the same time as step 3, it competes for CPU, so the person can close it.
 
 For Quest builds (step 8) also add **Android Build Support** with **OpenJDK** and **Android SDK & NDK Tools**. Those modules need licence terms accepted. **[HUMAN]** Ask the person before accepting.
 
@@ -77,7 +94,7 @@ cd C:\dev\breakpoint-vr
 ```powershell
 Select-String -Path .\Logs\setup.log -Pattern "error CS" | Measure-Object   # Count must be 0
 Select-String -Path .\Logs\setup.log -Pattern "Exiting batchmode successfully"
-Test-Path .\Assets\Settings\BP_URP.asset, .\Assets\Breakpoint\Resources\BP_Lit.mat, .\Assets\Scenes\Main.unity
+Test-Path .\Assets\Breakpoint\Settings\BP_URP.asset, .\Assets\Breakpoint\Resources\BP_Lit.mat, .\Assets\Scenes\Main.unity
 ```
 
 If the log shows `error CS`, report the first error with its file and line, and don't edit code to "fix" it without telling the person. A known, harmless line: *"URP Global Settings Asset has been created for you"*.
@@ -112,7 +129,16 @@ Get-ChildItem "$env:USERPROFILE\AppData\LocalLow" -Recurse -Filter Player.log |
   Select-String -Pattern "Exception|NullReference"
 ```
 
-There should be no matches. To check visually, take a screenshot. You should see a dusk courtyard with two red shrine gates: an orange swirl on the left, a blue one on the right.
+There should be no matches. To check visually, take a screenshot. You should see the Hall of Gates at dusk: a ten-sided stone floor ringed by ten red shrine gates, each with a coloured swirl and a guardian's name, and a notice board in the middle.
+
+**Dev switches** (add them to the command above; all are off by default):
+
+| Switch | What it does |
+|---|---|
+| `-arena N` | Start in guardian N's arena (0–9) instead of the hall. |
+| `-shots <folder>` | Save 8 screenshots over about 18 s into the folder, then quit. In the hall it also turns the view to show all the gates. |
+| `-fps N` | Cap the desktop frame rate (72 matches the headset) and write `[Perf] desktop` timing lines to Player.log every 5 s. Use it to compare GPU load between scenes fairly. |
+| `-captureAudio <wav>` | Record the game's own audio mix to a WAV file (plus `<wav>.start.txt` with the UTC start time), for lining up with a screen recording. |
 
 ## 6. Desktop controls (tell the person)
 

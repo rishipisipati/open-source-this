@@ -10,6 +10,22 @@ namespace Breakpoint
         PerilousThrust  // can't block: step or dash out of its line
     }
 
+    /// <summary>How the player's blade arrived. Cuts are the diagonal X strokes; stabs are thrusts with the tip; anything else glances.</summary>
+    public enum StrikeKind { Cut, Stab, Glance }
+
+    /// <summary>Something the player's sword can hit: a guardian, or the practice dummy in the hall.</summary>
+    public interface ITarget
+    {
+        bool Hittable { get; }
+        /// <summary>Posture broken: the next stab finishes it.</summary>
+        bool Open { get; }
+        Vector3 Root { get; }
+        float Radius { get; }
+        Vector3 Chest { get; }
+        void HurtVolume(out Vector3 a, out Vector3 b, out float r);
+        void ReceiveStrike(Player p, float power, Vector3 point, StrikeKind kind);
+    }
+
     /// <summary>One boss attack: timing, damage, hit shape, and the three key poses that animate it.</summary>
     public class AttackDef
     {
@@ -31,14 +47,20 @@ namespace Breakpoint
     /// Posture-duel boss. The state machine only chooses pose targets and timing;
     /// Body turns those into motion (springs, arcs, two-bone IK, footwork, secondary motion).
     /// </summary>
-    public class Boss : MonoBehaviour
+    public class Boss : MonoBehaviour, ITarget
     {
+        /// <summary>Seconds a broken guardian stays down. Stab it in that time or it gets up with full health.</summary>
+        public const float StaggerTime = 7f;
+        /// <summary>A stab does this fraction of a cut's damage.</summary>
+        public const float StabDamage = 0.4f;
+
         // tuning, set by Bosses.cs
         public string title, subtitle;
         public int lives = 1;
         public float maxHp = 100f, maxPosture = 100f, postureRegen = 10f;
         public float moveSpeed = 2f, runSpeed = 4f, turnSpeed = 200f, preferredRange = 3f, radius = 0.8f, height = 2.5f;
         public float blockPosture = 5f, hitDamage = 9f;
+        public float voicePitch = 1f;
         public bool woodFloor;
         public readonly List<AttackDef> attacks = new List<AttackDef>();
         public AttackDef counter;
@@ -64,6 +86,11 @@ namespace Breakpoint
         /// <summary>The attack currently being wound up or swung (null otherwise). The player reads it to pick a parry pose.</summary>
         public AttackDef Incoming => state == S.Windup || state == S.Hold || state == S.Active ? cur : null;
         public Vector3 Chest => body.chest.position;
+        public bool Hittable => Alive;
+        public bool Open => IsStaggered;
+        public Vector3 Root => transform.position;
+        public float Radius => radius;
+        public float StaggerLeft => state == S.Staggered ? Mathf.Max(0f, StaggerTime - stateT) : 0f;
 
         enum S { Waiting, Rising, Idle, Reposition, Windup, Hold, Active, Recovery, Staggered, PhaseShift, Dying, Dead }
 
@@ -76,7 +103,7 @@ namespace Breakpoint
         int blockedStrikes;
         Player player;
         Transform warnMarker, brokenMarker;
-        TextMesh warnText;
+        TextMesh warnText, countdown;
 
         float Mul => Phase2 ? 1.2f : 1f;
         float Dist => Geo.Flat(player.HeadPos - transform.position).magnitude;
@@ -99,6 +126,7 @@ namespace Breakpoint
             brokenMarker = Build.Empty("Broken", transform, new Vector3(0, height * 0.62f, 0));
             Build.Prim(PrimitiveType.Quad, brokenMarker, Vector3.zero, Vector3.one * 0.5f, Mat.Additive(new Color(1f, 0.2f, 0.12f), Tex.SoftDot), default, false);
             Build.Prim(PrimitiveType.Quad, brokenMarker, Vector3.zero, Vector3.one * 0.8f, Mat.Additive(new Color(1f, 0.35f, 0.15f), Tex.Ring), default, false);
+            countdown = Build.Text(brokenMarker, "", new Vector3(0, 0.62f, 0), 0.22f, new Color(1f, 0.45f, 0.3f));
             brokenMarker.gameObject.SetActive(false);
 
             trail = Trail.Create(body.weapon, weaponBase.localPosition, weaponTip.localPosition, trailColor);
@@ -156,7 +184,7 @@ namespace Breakpoint
             if (!roared && stateT > 1.2f)
             {
                 roared = true;
-                Sfx.Roar(Chest);
+                Sfx.Roar(Chest, voicePitch);
                 Fx.Dust(transform.position, 2.2f, new Color(0.5f, 0.45f, 0.4f, 0.5f));
                 Fx.Shake(0.35f);
             }
@@ -346,11 +374,15 @@ namespace Breakpoint
             body.target = kneel;
             body.omega = 8f;
             body.zeta = 0.5f;
-            if (stateT > 3.6f)
+            if (stateT > StaggerTime)
             {
+                // too slow: it gets back up with full health and an empty posture bar
                 brokenMarker.gameObject.SetActive(false);
-                Posture = maxPosture * 0.5f;
-                if (Hp <= 0) Hp = maxHp * 0.15f;
+                Posture = 0f;
+                Hp = maxHp;
+                Sfx.Roar(Chest, voicePitch * 1.1f);
+                Fx.Embers(Chest, 30, eyeColor, 0.8f, 1.5f);
+                Game.I.Hud.Hint("Too slow. It's back up with full health.", 2.5f);
                 ToIdle(0.3f);
             }
         }
@@ -363,7 +395,7 @@ namespace Breakpoint
             if (!roared && stateT > 1.5f)
             {
                 roared = true;
-                Sfx.Roar(Chest, 0.8f);
+                Sfx.Roar(Chest, 0.8f * voicePitch);
                 Fx.Embers(Chest, 70, eyeColorPhase2, 1.2f, 2.5f);
                 Fx.Shake(0.6f);
                 Look.Shock(0.6f);
@@ -460,16 +492,43 @@ namespace Breakpoint
             }
         }
 
-        /// <summary>Player's blade connected with the boss.</summary>
-        public void ReceiveStrike(Player p, float power, Vector3 point)
+        /// <summary>
+        /// A player's blade reached the guardian. Diagonal cuts from above (see Player) do full damage, stabs do a little,
+        /// anything else glances off the armor: no damage, no posture, a dull knock. Glances still count toward the
+        /// anti-mashing counter. Once its posture breaks, only a stab finishes it.
+        /// </summary>
+        public void ReceiveStrike(Player p, float power, Vector3 point, StrikeKind kind)
         {
             if (!Alive || !Engaged || state == S.PhaseShift) return;
             var dir = (point - Chest).normalized;
             if (state == S.Staggered)
             {
-                Deathblow(point);
+                if (kind == StrikeKind.Stab) { Deathblow(point); return; }
+                Sfx.Glance(point);
+                Fx.Sparks(point, dir, new Color(0.6f, 0.62f, 0.66f), 0.35f);
+                Game.I.Hud.NeedStab();
                 return;
             }
+            if (kind == StrikeKind.Glance)
+            {
+                Sfx.Glance(point);
+                Fx.Sparks(point, dir, new Color(0.6f, 0.62f, 0.66f), 0.35f);
+                body.Recoil(-4f);
+                Game.I.Hud.Glance();
+                if (state == S.Idle || state == S.Reposition)
+                {
+                    if (Time.time - lastBlockedStrike > 2f) blockedStrikes = 0;
+                    lastBlockedStrike = Time.time;
+                    if (++blockedStrikes >= 3 && counter != null && !player.Dead)
+                    {
+                        blockedStrikes = 0;
+                        StartAttack(counter);
+                    }
+                }
+                return;
+            }
+            float mul = kind == StrikeKind.Stab ? StabDamage : 1f;
+            power *= mul;
 
             if (state == S.Idle || state == S.Reposition)
             {
@@ -526,7 +585,7 @@ namespace Breakpoint
             Fx.Shake(0.4f);
             Look.Shock(0.5f);
             Game.Hitstop(0.14f);
-            Game.I.Hud.Hint("Posture broken. Strike!", 1.5f);
+            Game.I.Hud.Broken();
         }
 
         void Deathblow(Vector3 point)
@@ -563,7 +622,7 @@ namespace Breakpoint
             Posture = 0;
             if (eyeMat != null) Mat.SetGlow(eyeMat, eyeColorPhase2 * 6f);
             OnPhase2?.Invoke();
-            Game.I.Hud.Big(title, "will not yield", 2.6f, new Color(1f, 0.4f, 0.3f));
+            Game.I.Hud.Big(title, "It's getting back up.", 2.6f, new Color(1f, 0.4f, 0.3f));
         }
 
         void RegenPosture(float dt)
@@ -630,6 +689,10 @@ namespace Breakpoint
                 brokenMarker.position = Chest;
                 Build.FaceCamera(brokenMarker, cam);
                 brokenMarker.GetChild(1).localRotation = Quaternion.Euler(0, 0, Time.time * 120f);
+                // the ring shrinks as the chance to finish it runs out
+                float left = StaggerLeft;
+                brokenMarker.GetChild(1).localScale = Vector3.one * Mathf.Lerp(0.35f, 0.8f, left / StaggerTime);
+                countdown.text = Mathf.CeilToInt(left).ToString();
             }
         }
 

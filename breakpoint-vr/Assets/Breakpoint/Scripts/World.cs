@@ -6,12 +6,12 @@ namespace Breakpoint
     public class Portal
     {
         public Vector3 pos;
+        public Vector3 inward;   // from the gate toward the middle of the hall
         public int boss;
         public Material mat;
         public Color color;
         public TextMesh best;
         public Transform swirl;
-        public Light light;
     }
 
     /// <summary>A loaded room: geometry root, walkable bounds, spawn points, look and sound.</summary>
@@ -29,7 +29,7 @@ namespace Breakpoint
         public Transform bell;
     }
 
-    public static class World
+    public static partial class World
     {
         static System.Func<Vector3, Vector3> Circle(float r) => p =>
         {
@@ -166,11 +166,37 @@ namespace Breakpoint
 
         // ------------------------------------------------------------------------------------ hub
 
+        // The Hall of Gates is a decagon: one gate per guardian on each of its ten sides, the how-to board in the middle.
+        // It has no real-time lights. Point lights shade every pixel of the large batched floor, which made this the one
+        // room that couldn't hold frame rate on a laptop GPU in VR. Glows here are emissive materials and additive quads.
+        const float GateApothem = 8.9f, FloorApothem = 9.7f, WalkApothem = 8.3f;
+
+        /// <summary>Gate i's direction from the middle of the hall. Gate 0 is front-left of the spawn, 1 front-right, then clockwise; the last gate is straight ahead, behind the board.</summary>
+        /// <summary>The practice dummy: front-left of the spawn, between the inner ring and the gates, facing the spawn.</summary>
+        public static readonly Vector3 PuppetSpot = new Vector3(-3.4f, 0f, -2.0f);
+        public const float PuppetYaw = 123f;
+
+        public static float GateAngle(int i) => i == Bosses.Count - 1 ? 0f : i == 0 ? -36f : 36f * i;
+
+        static Vector3 DecagonClamp(Vector3 p)
+        {
+            for (int pass = 0; pass < 2; pass++)
+            for (int k = 0; k < 10; k++)
+            {
+                var n = Quaternion.Euler(0, k * 36f, 0) * Vector3.forward;
+                float d = p.x * n.x + p.z * n.z;
+                if (d > WalkApothem) p -= n * (d - WalkApothem);
+            }
+            // walk around the board in the middle, not through it
+            if (Mathf.Abs(p.x) < 2.7f && Mathf.Abs(p.z) < 0.55f) p.z = p.z < 0f ? -0.55f : 0.55f;
+            return p;
+        }
+
         public static Area Hub()
         {
             var a = NewArea("Hub_HallOfGates");
-            a.spawn = new Vector3(0, 0, -4f);
-            a.clamp = p => new Vector3(Mathf.Clamp(p.x, -7.6f, 7.6f), p.y, Mathf.Clamp(p.z, -7.6f, 7.4f));
+            a.spawn = new Vector3(0, 0, -4.2f);
+            a.clamp = DecagonClamp;
             a.room = Sfx.Room.Hall;
             a.mood = new Mood
             {
@@ -192,76 +218,94 @@ namespace Breakpoint
             var blossom = Mat.Lit(new Color(0.95f, 0.62f, 0.72f), 0.1f, 0f, Surf.Cloth, 2f);
             var lantern = Mat.Glow(new Color(1f, 0.62f, 0.3f), 3.5f);
 
-            Build.Prim(PrimitiveType.Cube, s, new Vector3(0, -0.1f, 0), new Vector3(16.4f, 0.2f, 16.4f), flag);
+            float floorR = FloorApothem / Mathf.Cos(18f * Mathf.Deg2Rad);
+            // a 10-sided lathe has its flat sides facing the gate directions
+            M(Meshes.Lathe(new[] { new Vector2(floorR, -0.3f), new Vector2(floorR, 0f) }, 10), s, Vector3.zero, flag);
+            M(Meshes.Lathe(new[] { new Vector2(floorR + 0.5f, -0.3f), new Vector2(floorR + 0.5f, -0.06f), new Vector2(floorR + 0.2f, 0.06f) }, 10), s, Vector3.zero, stone);
             Build.Prim(PrimitiveType.Cylinder, s, new Vector3(0, -0.25f, 0), new Vector3(120, 0.1f, 120), ground);
-            for (int side = 0; side < 4; side++)
-            {
-                var wall = Build.Empty("Wall", s, Vector3.zero, new Vector3(0, side * 90, 0));
-                M(Meshes.RoundedBox(new Vector3(17.2f, 0.25f, 0.9f), 0.06f), wall, new Vector3(0, 0.02f, 8.6f), stone);
-                if (side == 0) continue; // the far side opens onto the gates
-                M(Meshes.RoundedBox(new Vector3(17.2f, 1.0f, 0.5f), 0.08f), wall, new Vector3(0, 0.5f, 9.0f), stone);
-                M(Meshes.RoundedBox(new Vector3(17.6f, 0.14f, 0.8f), 0.05f), wall, new Vector3(0, 1.06f, 9.0f), black);
-            }
-            foreach (var p in new[] { new Vector3(-7.4f, 0, -7.4f), new Vector3(7.4f, 0, -7.4f), new Vector3(-2.6f, 0, 7.3f), new Vector3(2.6f, 0, 7.3f) })
-                StoneLantern(s, p, 1.15f, stone, lantern);
-            PointLight(a.dyn, new Vector3(-2.6f, 1.25f, 7.0f), new Color(1f, 0.6f, 0.3f), 2.2f, 6f);
-            PointLight(a.dyn, new Vector3(2.6f, 1.25f, 7.0f), new Color(1f, 0.6f, 0.3f), 2.2f, 6f);
+            M(Meshes.Lathe(new[] { new Vector2(3.4f, -0.05f), new Vector2(3.4f, 0.02f), new Vector2(3.25f, 0.04f) }, 10), s, Vector3.zero, stone); // inner ring
 
-            Color[] colors = { new Color(1f, 0.5f, 0.18f), new Color(0.4f, 0.65f, 1f) };
-            for (int i = 0; i < 2; i++)
+            float side = 2f * FloorApothem * Mathf.Tan(18f * Mathf.Deg2Rad);
+            float stub = side * 0.5f - 1.95f; // low wall from each corner to the gate posts
+            for (int k = 0; k < 10; k++)
             {
-                var pos = new Vector3(i == 0 ? -5.4f : 5.4f, 0, 6.2f);
-                Torii(s, pos, 3f, 3.6f, lacquer, black);
-                var pm = Mat.Additive(colors[i], Tex.Ring);
-                var swirl = Build.Prim(PrimitiveType.Quad, a.dyn, pos + new Vector3(0, 1.55f, 0), new Vector3(2.6f, 2.6f, 1), pm, new Vector3(0, 180, 0), false).transform;
-                var veil = Build.Prim(PrimitiveType.Quad, a.dyn, pos + new Vector3(0, 1.55f, 0.01f), new Vector3(2.8f, 3.2f, 1), Mat.Additive(colors[i] * 0.6f, Tex.SoftDot), new Vector3(0, 180, 0), false);
-                veil.name = "Veil";
-                Fx.Field(a.dyn, pos + new Vector3(0, 1.4f, 0), new Vector3(2.6f, 3f, 0.4f), 14, new Fx.Burst
+                var wall = Build.Empty("Side", s, Vector3.zero, new Vector3(0, k * 36f, 0));
+                for (int sg = -1; sg <= 1; sg += 2)
+                {
+                    M(Meshes.RoundedBox(new Vector3(stub, 0.9f, 0.45f), 0.08f), wall, new Vector3(sg * (1.95f + stub * 0.5f), 0.45f, FloorApothem - 0.3f), stone);
+                    M(Meshes.RoundedBox(new Vector3(stub + 0.2f, 0.12f, 0.6f), 0.04f), wall, new Vector3(sg * (1.95f + stub * 0.5f), 0.95f, FloorApothem - 0.3f), black);
+                }
+                // a stone lantern on every corner of the decagon (emissive windows only, no light)
+                var corner = Quaternion.Euler(0, k * 36f + 18f, 0) * Vector3.forward * (floorR - 0.45f);
+                StoneLantern(s, corner, 1.0f, stone, lantern, k * 36f + 18f);
+            }
+
+            for (int i = 0; i < Bosses.Count; i++)
+            {
+                float yaw = GateAngle(i);
+                var outward = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
+                var pos = outward * GateApothem;
+                var c = Bosses.GateColors[i];
+                Torii(s, pos, 3f, 3.6f, lacquer, black, yaw);
+                // gate-local frame: +z points out of the hall, so text and quads face the middle
+                var g = Build.Empty("GateFx" + i, a.dyn, pos, new Vector3(0, yaw, 0));
+                var pm = Mat.Additive(c, Tex.Ring);
+                var swirl = Build.Prim(PrimitiveType.Quad, g, new Vector3(0, 1.55f, 0), new Vector3(2.6f, 2.6f, 1), pm, new Vector3(0, 180, 0), false).transform;
+                Build.Prim(PrimitiveType.Quad, g, new Vector3(0, 0.03f, -0.5f), new Vector3(2.8f, 1.6f, 1), Mat.Additive(c * 0.45f, Tex.SoftDot), new Vector3(90, 0, 0), false).name = "FloorGlow";
+                Fx.Field(g, new Vector3(0, 1.4f, 0), new Vector3(2.4f, 2.8f, 0.3f), 6, new Fx.Burst
                 {
                     life = 2.5f, lifeJitter = 0.4f, speed = 0.15f, size = 0.05f, sizeJitter = 0.5f, gravity = -0.02f, spread = 0.3f,
-                    color = colors[i] * 2f, additive = true, texture = Tex.SoftDot,
+                    color = c * 2f, additive = true, texture = Tex.SoftDot,
                 });
-                var light = PointLight(a.dyn, pos + new Vector3(0, 1.6f, -0.6f), colors[i], 3f, 7f);
-                Build.Text(a.dyn, Build.Spaced(Bosses.Names[i]), pos + new Vector3(0, 4.55f, -0.3f), 0.2f, new Color(1f, 0.93f, 0.8f));
-                Build.Text(a.dyn, Bosses.Subtitles[i], pos + new Vector3(0, 4.25f, -0.3f), 0.11f, new Color(0.85f, 0.82f, 0.75f));
-                var best = Build.Text(a.dyn, "", pos + new Vector3(0, 0.3f, -0.5f), 0.12f, new Color(1f, 0.9f, 0.6f));
-                a.portals.Add(new Portal { pos = pos, boss = i, mat = pm, color = colors[i], best = best, swirl = swirl, light = light });
+                Build.Text(g, Build.Spaced(Bosses.Names[i]), new Vector3(0, 4.55f, -0.3f), 0.2f, new Color(1f, 0.93f, 0.8f), occlude: true);
+                Build.Text(g, Bosses.Subtitles[i], new Vector3(0, 4.25f, -0.3f), 0.11f, new Color(0.85f, 0.82f, 0.75f), occlude: true);
+                var best = Build.Text(g, "", new Vector3(0, 0.3f, -0.5f), 0.12f, new Color(1f, 0.9f, 0.6f), occlude: true);
+                a.portals.Add(new Portal { pos = pos, inward = -outward, boss = i, mat = pm, color = c, best = best, swirl = swirl });
             }
 
-            // How-to-play board between the gates: a roofed notice board.
-            var board = Build.Empty("Board", s, new Vector3(0, 0, 7.6f));
-            M(Meshes.RoundedBox(new Vector3(5.4f, 2.7f, 0.12f), 0.03f), board, new Vector3(0, 2.0f, 0.05f), black);
-            M(Meshes.RoundedBox(new Vector3(5.6f, 2.9f, 0.08f), 0.03f), board, new Vector3(0, 2.0f, 0.12f), wood);
+            // How-to-play board in the middle of the hall, facing the spawn. Kept low so the names over the far gates
+            // stay above it (world-space text draws through geometry).
+            var board = Build.Empty("Board", s, Vector3.zero);
+            M(Meshes.RoundedBox(new Vector3(4.7f, 1.85f, 0.12f), 0.03f), board, new Vector3(0, 1.55f, -0.05f), black);
+            M(Meshes.RoundedBox(new Vector3(4.9f, 2.05f, 0.1f), 0.03f), board, new Vector3(0, 1.55f, 0.04f), wood);
             for (int k = -1; k <= 1; k += 2)
-                M(Meshes.RoundedBox(new Vector3(0.18f, 3.7f, 0.18f), 0.03f), board, new Vector3(k * 2.85f, 1.85f, 0.1f), wood);
-            M(Meshes.RoundedBox(new Vector3(6.4f, 0.14f, 0.9f), 0.04f), board, new Vector3(0, 3.62f, 0.05f), black, new Vector3(12, 0, 0));
-            var txt = Build.Empty("BoardText", a.dyn, new Vector3(0, 0, 7.58f));
-            Build.Text(txt, "B R E A K P O I N T", new Vector3(0, 3.05f, 0), 0.24f, new Color(1f, 0.86f, 0.58f));
-            Build.Text(txt,
-                "Walk into a gate to face its guardian.\n\n" +
-                "DEFLECT: guard just as a blow lands. Listen for the chime.\n" +
-                "Deflects fill the guardian's POSTURE. Fill it, then STRIKE.\n" +
-                "Wounds slow its recovery: health damage makes posture stick.\n" +
-                "RED attacks can't be blocked: DUCK sweeps, SIDESTEP thrusts.\n\n" +
-                "VR  L-stick move | R-stick turn | A dash | X drink (gourd to mouth)\n" +
-                "      hold the blade across your body to guard, swing it to strike\n" +
-                "PC  WASD | mouse | LMB strike (x3 combo) | RMB guard | Q lock on\n" +
-                "      Space dash | Ctrl duck | R drink | Backspace leave a fight",
-                new Vector3(0, 1.75f, 0), 0.1f, new Color(0.92f, 0.9f, 0.85f));
-
-            Tree(s, new Vector3(-6.4f, 0, -1.5f), 1.1f, bark, blossom, 3);
-            Tree(s, new Vector3(6.6f, 0, -2.5f), 1.0f, bark, blossom, 7);
-            Tree(s, new Vector3(-10.5f, 0, 6f), 1.4f, bark, blossom, 9);
-            Tree(s, new Vector3(11f, 0, 7f), 1.3f, bark, blossom, 12);
-            Mountains(s, new Color(0.2f, 0.18f, 0.24f), 85f, 26, 4);
-            var rr = new System.Random(5);
-            for (int i = 0; i < 14; i++)
             {
-                var p = Quaternion.Euler(0, rr.Next(360), 0) * Vector3.forward * (12f + (float)rr.NextDouble() * 10f);
+                M(Meshes.RoundedBox(new Vector3(0.18f, 2.75f, 0.18f), 0.03f), board, new Vector3(k * 2.5f, 1.37f, 0f), wood);
+                M(Meshes.RoundedBox(new Vector3(0.5f, 0.2f, 0.5f), 0.04f), board, new Vector3(k * 2.5f, 0.1f, 0f), stone);
+            }
+            M(Meshes.RoundedBox(new Vector3(5.6f, 0.12f, 0.7f), 0.04f), board, new Vector3(0, 2.72f, 0f), black);
+            var txt = Build.Empty("BoardText", a.dyn, new Vector3(0, 0, -0.13f));
+            Build.Text(txt, "B R E A K P O I N T", new Vector3(0, 2.3f, 0), 0.2f, new Color(1f, 0.86f, 0.58f), occlude: true);
+            Build.Text(txt,
+                "Walk through a gate to fight whoever's behind it. New here? Try the dummy first.\n\n" +
+                "Block right as a hit lands to deflect it. You'll hear a chime when you get it right.\n" +
+                "Deflects and hits fill the orange posture bar. When it's full, they're open.\n" +
+                "Then stab them within 7 seconds, or they get back up with full health.\n" +
+                "Their armor only gives to diagonal cuts from up high, and to stabs.\n" +
+                "Red attacks can't be blocked. Duck under the sweeps, step aside from the thrusts.\n\n" +
+                "VR: left stick moves, right stick turns, A dashes, Menu or B pauses (A and X swap if you're left-handed).\n" +
+                "Hold the blade across your body to block. Lift the gourd to your mouth and press X to drink.\n" +
+                "PC: WASD and mouse. Left click cuts, F stabs, right click blocks, Q locks on.\n" +
+                "Space dashes, Ctrl ducks, R drinks, Esc pauses.",
+                new Vector3(0, 1.38f, 0), 0.09f, new Color(0.92f, 0.9f, 0.85f), occlude: true);
+            // the back of the board: the hall's name, for anyone coming back from a gate behind it
+            var back = Build.Empty("BoardBack", a.dyn, new Vector3(0, 0, 0.13f), new Vector3(0, 180, 0));
+            Build.Text(back, "H A L L   O F   G A T E S", new Vector3(0, 1.75f, 0), 0.2f, new Color(1f, 0.86f, 0.58f), occlude: true);
+            Build.Text(back, "Ten gates. One fight behind each.", new Vector3(0, 1.35f, 0), 0.1f, new Color(0.92f, 0.9f, 0.85f), occlude: true);
+
+            // blossom trees just outside the walls, between gates
+            float[] treeAt = { 162f, -162f, 126f, -126f };
+            for (int k = 0; k < treeAt.Length; k++)
+                Tree(s, Quaternion.Euler(0, treeAt[k], 0) * Vector3.forward * 15.5f, 1.15f + k * 0.08f, bark, blossom, 3 + k * 4);
+            Mountains(s, new Color(0.2f, 0.18f, 0.24f), 85f, 18, 4);
+            var rr = new System.Random(5);
+            for (int i = 0; i < 10; i++)
+            {
+                var p = Quaternion.Euler(0, i * 36f + 18f + rr.Next(-6, 6), 0) * Vector3.forward * (13f + (float)rr.NextDouble() * 8f);
                 Rock(s, p, new Vector3(1f + (float)rr.NextDouble() * 2f, 0.6f + (float)rr.NextDouble(), 1f + (float)rr.NextDouble() * 2f), stone, rr);
             }
 
-            Fx.Field(a.dyn, new Vector3(0, 4f, 0), new Vector3(18f, 4f, 18f), 10, new Fx.Burst
+            Fx.Field(a.dyn, new Vector3(0, 4f, 0), new Vector3(20f, 4f, 20f), 8, new Fx.Burst
             {
                 life = 7f, lifeJitter = 0.3f, speed = 0.3f, size = 0.06f, sizeJitter = 0.4f, gravity = 0.015f, spread = 0.6f,
                 color = new Color(1f, 0.75f, 0.82f, 0.9f), texture = Tex.Petal,
@@ -272,7 +316,22 @@ namespace Breakpoint
 
         // ------------------------------------------------------------------------------------ arenas
 
-        public static Area Arena(int index) => index == 0 ? Courtyard() : Pond();
+        public static Area Arena(int index)
+        {
+            switch (index)
+            {
+                case 0: return Courtyard();
+                case 1: return Pond();
+                case 2: return CinderVillage();
+                case 3: return SilentPeak();
+                case 4: return SunkenForge();
+                case 5: return MapleGarden();
+                case 6: return SwayingGrove();
+                case 7: return StormCliff();
+                case 8: return EmeraldStair();
+                default: return BlackSunThrone();
+            }
+        }
 
         /// <summary>The Warden's ruined temple courtyard at sunset, the great bell behind it.</summary>
         static Area Courtyard()

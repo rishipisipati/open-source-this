@@ -246,6 +246,15 @@ namespace Breakpoint
                 var rend = ps.GetComponent<ParticleSystemRenderer>();
                 rend.renderMode = ParticleSystemRenderMode.HorizontalBillboard;
             }
+            else if (b.stretch > 0f)
+            {
+                // streaks along the velocity: rain
+                var rend = ps.GetComponent<ParticleSystemRenderer>();
+                rend.renderMode = ParticleSystemRenderMode.Stretch;
+                rend.velocityScale = b.stretch;
+                rend.lengthScale = 1f;
+                rot.enabled = false;
+            }
             ps.Play();
             return ps;
         }

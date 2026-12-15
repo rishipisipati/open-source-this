@@ -2,14 +2,18 @@ using UnityEngine;
 
 namespace Breakpoint
 {
-    /// <summary>A bar built from quads: frame, lagging damage chip, fill. Centered bars grow from the middle (posture).</summary>
+    /// <summary>
+    /// A bar built from quads: a thin frame, a dark track (the part that's gone), and a bright fill (what's left).
+    /// Health bars drain from the right; centered bars grow from the middle (posture). The quads are see-through and
+    /// nearly touching, so each gets a fixed draw order; sorting them by distance made them flicker in the headset.
+    /// </summary>
     public class Bar
     {
-        readonly Transform fill, chip, root;
-        readonly Material fillMat, chipMat;
+        readonly Transform fill, root;
+        readonly Material fillMat;
         readonly float width;
         readonly bool centered;
-        float value = 1f, chipValue = 1f, chipHold;
+        float value = 1f;
 
         public Bar(Transform parent, Vector3 pos, float width, float height, Color color, bool centered, bool frame = true)
         {
@@ -18,32 +22,28 @@ namespace Breakpoint
             root = Build.Empty("Bar", parent, pos);
             if (frame)
             {
-                Build.Prim(PrimitiveType.Quad, root, new Vector3(0, 0, 0.002f), new Vector3(width + height * 0.5f, height * 1.7f, 1), Mat.Unlit(new Color(0.75f, 0.68f, 0.5f, 0.55f)), default, false);
-                Build.Prim(PrimitiveType.Quad, root, new Vector3(0, 0, 0.001f), new Vector3(width + height * 0.25f, height * 1.35f, 1), Mat.Unlit(new Color(0.02f, 0.02f, 0.02f, 0.85f)), default, false);
+                Layer(Build.Prim(PrimitiveType.Quad, root, new Vector3(0, 0, 0.002f), new Vector3(width + height * 0.4f, height * 1.6f, 1), Mat.Unlit(new Color(0.75f, 0.68f, 0.5f, 0.6f)), default, false), 10);
+                Layer(Build.Prim(PrimitiveType.Quad, root, new Vector3(0, 0, 0.001f), new Vector3(width, height, 1), Mat.Unlit(new Color(0.04f, 0.035f, 0.035f, 0.95f)), default, false), 11);
             }
-            chipMat = Mat.Unlit(new Color(1f, 0.85f, 0.6f, 0.9f));
-            chip = Build.Prim(PrimitiveType.Quad, root, new Vector3(0, 0, 0.0005f), new Vector3(width, height, 1), chipMat, default, false).transform;
             fillMat = Mat.Unlit(color);
-            fill = Build.Prim(PrimitiveType.Quad, root, Vector3.zero, new Vector3(width, height, 1), fillMat, default, false).transform;
-            if (centered) chip.gameObject.SetActive(false);
+            fill = Layer(Build.Prim(PrimitiveType.Quad, root, Vector3.zero, new Vector3(width, height, 1), fillMat, default, false), 12).transform;
+        }
+
+        static GameObject Layer(GameObject g, int order)
+        {
+            g.GetComponent<Renderer>().sortingOrder = order;
+            return g;
         }
 
         public void Set(float v)
         {
             v = Mathf.Clamp01(v);
-            if (v < value) chipHold = 0.6f;
-            if (v > chipValue) chipValue = v;
+            if (Mathf.Approximately(v, value)) return;
             value = v;
             Place(fill, value);
         }
 
-        public void Tick(float dt)
-        {
-            if (centered) return;
-            if (chipHold > 0f) chipHold -= dt;
-            else chipValue = Mathf.MoveTowards(chipValue, value, dt * 0.6f);
-            Place(chip, chipValue);
-        }
+        public void Tick(float dt) { }
 
         void Place(Transform t, float v)
         {
@@ -71,11 +71,13 @@ namespace Breakpoint
         Transform playerPanel, bossPanel, bossPosturePanel, msgRoot, slash, deflectRing;
         Bar hpBar, postureBar, bossHp, bossPosture;
         TextMesh flaskText, bossName, bossLives, big, sub, hint;
-        Material bandMat, slashMat, ringMat;
-        float bigUntil, bigStart, hintUntil, slashT = 9f, ringT = 9f;
+        Material bandMat, slashMat, ringMat, crossMat;
+        Transform crossGuide;
+        float bigUntil, bigStart, hintUntil, slashT = 9f, ringT = 9f, crossT = 9f;
+        int glances;
         Transform band;
 
-        static readonly Color HpColor = new Color(0.62f, 0.07f, 0.05f);
+        public static readonly Color HpColor = new Color(0.95f, 0.1f, 0.07f);
         static readonly Color PostureColor = new Color(1f, 0.62f, 0.18f);
 
         public void Init(Player p)
@@ -86,7 +88,7 @@ namespace Breakpoint
 
             if (p.Vr)
             {
-                playerPanel = Build.Empty("WristHud", p.LeftHand, new Vector3(0, 0.07f, -0.06f));
+                playerPanel = Build.Empty("WristHud", p.GourdHand, new Vector3(0, 0.07f, -0.06f));
                 playerPanel.localScale = Vector3.one * 0.5f;
                 bossPanel = Build.Empty("BossHud", null, Vector3.zero);
                 bossPanel.localScale = Vector3.one * 1.6f;
@@ -135,7 +137,38 @@ namespace Breakpoint
             ringMat = Mat.Additive(new Color(1f, 0.85f, 0.5f), Tex.Ring);
             deflectRing = Build.Prim(PrimitiveType.Quad, msgRoot, new Vector3(0, -0.02f, -0.4f), Vector3.one * 0.1f, ringMat, default, false).transform;
             deflectRing.gameObject.SetActive(false);
+
+            // the armor-glance cue: a faint X showing the two cuts that do bite
+            crossMat = Mat.Additive(new Color(0.75f, 0.78f, 0.85f), Tex.Streak);
+            crossGuide = Build.Empty("CrossGuide", msgRoot, new Vector3(0, -0.02f, -0.3f));
+            Build.Prim(PrimitiveType.Quad, crossGuide, Vector3.zero, new Vector3(0.5f, 0.025f, 1), crossMat, new Vector3(0, 0, 45), false);
+            Build.Prim(PrimitiveType.Quad, crossGuide, Vector3.zero, new Vector3(0.5f, 0.025f, 1), crossMat, new Vector3(0, 0, -45), false);
+            crossGuide.gameObject.SetActive(false);
         }
+
+        /// <summary>Moves the VR wrist panel to the gourd hand (after a handedness change).</summary>
+        public void AttachWrist()
+        {
+            if (player == null || !player.Vr || playerPanel == null) return;
+            playerPanel.SetParent(player.GourdHand, false);
+            playerPanel.localPosition = new Vector3(0, 0.07f, -0.06f);
+        }
+
+        /// <summary>A swing glanced off armor: flash the X guide, and explain the rule (in full the first few times).</summary>
+        public void Glance()
+        {
+            crossT = 0f;
+            crossGuide.gameObject.SetActive(true);
+            glances++;
+            if (glances <= 3 || glances % 6 == 0) Hint("Bounced off. Cut diagonally from high to low, or stab.", 2.2f);
+            else Hint("Bounced off", 0.7f);
+        }
+
+        /// <summary>Its posture just broke.</summary>
+        public void Broken() => Hint(player.Vr ? "It's open! Stab it before it gets up." : "It's open! Press F to stab it.", 2.5f);
+
+        /// <summary>A cut landed on a broken opponent. Only a stab finishes it.</summary>
+        public void NeedStab() => Hint(player.Vr ? "Cuts won't finish it. Stab!" : "Cuts won't finish it. Press F to stab!", 1.4f);
 
         void ShowBoss(bool on)
         {
@@ -206,6 +239,14 @@ namespace Breakpoint
 
             var cam = player.Cam;
             if (player.Vr) playerPanel.rotation = Quaternion.LookRotation(playerPanel.position - cam.transform.position, Vector3.up);
+
+            if (crossT < 1f)
+            {
+                crossT += dt / 0.7f;
+                crossMat.SetColor("_TintColor", new Color(0.75f, 0.78f, 0.85f) * 0.5f * Mathf.Clamp01(1f - crossT));
+                crossGuide.localScale = Vector3.one * (1f + crossT * 0.15f);
+                if (crossT >= 1f) crossGuide.gameObject.SetActive(false);
+            }
 
             if (boss != null && bossPanel.gameObject.activeSelf)
             {

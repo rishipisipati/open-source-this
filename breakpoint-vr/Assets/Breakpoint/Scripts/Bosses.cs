@@ -7,12 +7,32 @@ namespace Breakpoint
     /// procedural meshes on a procedural rig. In production the meshes would come from an artist or an
     /// AI 3D-asset tool and the joints from a skinned skeleton; the pose and combat data stay the same.
     /// </summary>
-    public static class Bosses
+    public static partial class Bosses
     {
-        public static readonly string[] Names = { "THE BELL WARDEN", "THE MOONLIT LANCER" };
-        public static readonly string[] Subtitles = { "Keeper of the Sunken Gate", "Who Waits upon the Still Water" };
+        public const int Count = 10;
 
-        public static Boss Create(int index, Transform parent) => index == 0 ? BellWarden(parent) : MoonlitLancer(parent);
+        public static readonly string[] Names =
+        {
+            "THE BELL WARDEN", "THE MOONLIT LANCER", "THE ASHEN RONIN", "THE FROSTBOUND ABBESS", "THE IRON MAW",
+            "THE VERMILION WIDOW", "THE BAMBOO SHADE", "THE STORM HERALD", "THE JADE SENTINEL", "THE HOLLOW SHOGUN",
+        };
+        public static readonly string[] Subtitles =
+        {
+            "Slow, heavy, and hits like a falling bell", "Three quick jabs, then the long thrust", "Fast hands. Don't blink.",
+            "Her staff reaches further than it looks", "One hit from that hammer hurts", "Keeps you at the end of her naginata",
+            "The fastest of the ten, and the easiest to break", "Gets back up once. Save a drink.",
+            "Patient. She waits for you to swing first.", "The last gate. Nobody's inside the armor.",
+        };
+        /// <summary>Each guardian's color: its gate in the hall, and the glow of its arena's entrance barrier.</summary>
+        public static readonly Color[] GateColors =
+        {
+            new Color(1f, 0.5f, 0.18f), new Color(0.4f, 0.65f, 1f), new Color(0.95f, 0.9f, 0.82f), new Color(0.5f, 0.95f, 1f),
+            new Color(1f, 0.2f, 0.1f), new Color(1f, 0.3f, 0.6f), new Color(0.75f, 0.6f, 1f), new Color(1f, 0.88f, 0.3f),
+            new Color(0.3f, 1f, 0.6f), new Color(0.6f, 0.15f, 1f),
+        };
+
+        public static Boss Create(int index, Transform parent) =>
+            index == 0 ? BellWarden(parent) : index == 1 ? MoonlitLancer(parent) : Forge(Guardians[index - 2], index, parent);
 
         static Pose P(float az, float r, float h, float pitch, float yaw = 0, float roll = 0,
             float twist = 0, float lean = 0, float side = 0, float crouch = 0, float stride = 0, float release = 0)

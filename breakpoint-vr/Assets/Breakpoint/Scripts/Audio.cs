@@ -17,7 +17,7 @@ namespace Breakpoint
         static GameObject host;
 
         static AudioClip[] clang, block, hit, swishLight, swishHeavy, swishSpear, stepStone, stepWood;
-        static AudioClip heavyStep, slam, roar, gong, warn, glint, crash, drink, dash, bell, sting, deathRumble;
+        static AudioClip glance, heavyStep, slam, roar, gong, warn, glint, crash, drink, dash, bell, sting, deathRumble;
         static AudioClip ambWind, ambNight, ambHall, musicCalm, musicFight, musicFight2;
 
         static System.Random rng = new System.Random(1234);
@@ -66,6 +66,8 @@ namespace Breakpoint
             swishSpear = Variants(2, i => Swoosh($"swishS{i}", 0.25f, 2600 + i * 400, 6000, 0.4f));
             stepStone = Variants(4, i => Knock($"stepS{i}", 0.18f, 180 + i * 25, 0.5f, 2500));
             stepWood = Variants(4, i => Knock($"stepW{i}", 0.2f, 240 + i * 30, 0.6f, 1200));
+            // a dull, damped knock with a short scrape: the blade skidding off armor without biting
+            glance = Mix(Metal("glanceA", 0.4f, 240, new[] { 1f, 1.62f, 2.71f }, 26f, 0.9f, 0.7f), Swoosh("glanceB", 0.22f, 900, 2600, 0.25f));
             heavyStep = Variants(1, i => Impact("heavyStep", 0.9f, 48, 1f, 300f))[0];
             slam = Reverb(Mix(Impact("slamA", 1.6f, 38, 1f, 500f), Crumble("slamB", 1.6f)), 0.35f, 0.5f);
             roar = Reverb(Roar("roar", 2.4f), 0.3f, 0.6f);
@@ -143,6 +145,7 @@ namespace Breakpoint
         public static void HeavyStep(Vector3 p) { Init(); At(heavyStep, p, 0.9f, Vary); }
         public static void Slam(Vector3 p) { Init(); At(slam, p, 1f, Vary); }
         public static void Roar(Vector3 p, float pitch = 1f) { Init(); At(roar, p, 1f, pitch); }
+        public static void Glance(Vector3 p) { Init(); At(glance, p, 0.95f, Vary); }
         public static void Gong() { Init(); Ui(gong, 1f); }
         public static void Bell(Vector3 p) { Init(); At(bell, p, 0.6f, 1f); }
         public static void Warn(Vector3 p) { Init(); At(warn, p, 1f, 1f); Ui(warn, 0.4f); }

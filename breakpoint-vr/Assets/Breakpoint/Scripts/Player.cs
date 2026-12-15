@@ -13,7 +13,7 @@ namespace Breakpoint
     ///  VR   - head and both hands tracked (OpenXR). Guard by holding the blade across your body;
     ///         deflect by swinging the blade into the strike (or raising guard just before it lands);
     ///         attack by physically slashing the boss. Duck under sweeps for real.
-    ///  Flat - mouse and keyboard, with full first-person arms, a three-hit combo, directional parries,
+    ///  Flat - mouse and keyboard, with full first-person arms, a two-cut X combo and a stab, directional parries,
     ///         lock-on and camera feel. Same combat rules.
     /// </summary>
     public class Player : MonoBehaviour
@@ -27,6 +27,17 @@ namespace Breakpoint
         public Transform LeftHand { get; private set; }
         public Transform RightHand { get; private set; }
         public Sword Sword { get; private set; }
+
+        /// <summary>VR: which hand holds the katana. The gourd, its drink button and the wrist HUD go to the other hand.</summary>
+        public bool LeftHanded { get; private set; }
+        public Transform SwordHand => LeftHanded ? LeftHand : RightHand;
+        public Transform GourdHand => LeftHanded ? RightHand : LeftHand;
+        public const string LeftyKey = "breakpoint.lefty";
+        /// <summary>Set by the pause menu: the player ignores combat input while it is open.</summary>
+        public bool MenuOpen;
+        public bool MenuPressed => menuBtn.WasPressedThisFrame();
+        /// <summary>The controller button that drinks from the gourd (the one on the gourd hand).</summary>
+        public string DrinkButtonName => LeftHanded ? "A" : "X";
 
         public float maxHp = 100f, maxPosture = 100f;
         public int maxFlasks = 3;
@@ -69,14 +80,24 @@ namespace Breakpoint
         // combo
         int comboStep = -1;
         float swingT;
-        bool swingHitDone, comboQueued;
+        bool swingHitDone, comboQueued, stabbing;
         static readonly float SwingDur = 0.36f;
 
         // feedback
         Material fadeMat;
         float fade, dashVignette;
 
-        InputAction move, turn, look, guardBtn, attackBtn, dodgeBtn, healBtn, crouchBtn, escBtn, lockBtn;
+        InputAction move, turn, look, guardBtn, attackBtn, stabBtn, dodgeBtn, healBtn, crouchBtn, escBtn, lockBtn, menuBtn, primaryL, primaryR;
+        Transform gourdVr;
+
+        // VR cut detection: recent blade-tip positions, to judge the stroke that reached the guardian
+        const int TipLen = 64;
+        readonly Vector3[] tipHist = new Vector3[TipLen];
+        readonly float[] tipTime = new float[TipLen];
+        readonly Vector3[] baseHist = new Vector3[TipLen];
+        int tipN, tipHead;
+        float lastCleanAt = -9f;
+        int lastCleanSide;
         readonly List<InputAction> owned = new List<InputAction>();
 
         // ---------------------------------------------------------------- view-model poses (flat mode)
@@ -91,15 +112,20 @@ namespace Breakpoint
         static readonly Pose VmStun = Pose.Make(40, 0.42f, 0.98f, -24, -10, 20);
 
         struct Swing { public Pose a, c, f; public float hitAt; }
+        // Only diagonal cuts from above bite through guardian armor, so the combo is the two halves of an X.
         static readonly Swing[] Combo =
         {
             // 1: right shoulder down to left hip
             new Swing { a = Pose.Make(52, 0.46f, 1.66f, 112, 14, -40), c = Pose.Make(2, 0.68f, 1.34f, 0, -22, -60), f = Pose.Make(-55, 0.56f, 1.02f, -32, -52, -60), hitAt = 0.55f },
-            // 2: rising, left to right
-            new Swing { a = Pose.Make(-50, 0.5f, 1.06f, -22, -42, 120), c = Pose.Make(0, 0.68f, 1.4f, 18, 20, 100), f = Pose.Make(55, 0.5f, 1.7f, 58, 42, 100), hitAt = 0.55f },
-            // 3: overhead finisher
-            new Swing { a = Pose.Make(8, 0.3f, 1.82f, 150, 0, 0), c = Pose.Make(0, 0.7f, 1.34f, -12, 0, 0), f = Pose.Make(-6, 0.58f, 0.98f, -52, 0, 0), hitAt = 0.58f },
+            // 2: left shoulder down to right hip, completing the cross
+            new Swing { a = Pose.Make(-52, 0.46f, 1.66f, 112, -14, 40), c = Pose.Make(-2, 0.68f, 1.34f, 0, 22, 60), f = Pose.Make(55, 0.56f, 1.02f, -32, 52, 60), hitAt = 0.55f },
         };
+        // The stab: draw the blade back at the hip, point forward, then drive the tip straight in.
+        static readonly Swing Thrust = new Swing
+        {
+            a = Pose.Make(22, 0.3f, 1.18f, 4, -20, 90), c = Pose.Make(4, 0.92f, 1.3f, 0, -4, 90), f = Pose.Make(6, 0.86f, 1.28f, -2, -5, 90), hitAt = 0.5f,
+        };
+        Swing CurSwing => stabbing ? Thrust : Combo[comboStep];
 
         // ---------------------------------------------------------------- setup
 
@@ -114,6 +140,13 @@ namespace Breakpoint
         void Setup()
         {
             Vr = XRSettings.isDeviceActive;
+            if (Vr)
+            {
+                // PC VR: the headset is the display, so the desktop window losing focus (another window clicked,
+                // or the game launched from a background process) must not pause the game or mute the controllers.
+                Application.runInBackground = true;
+                InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            }
 
             var camGo = new GameObject("Head");
             camGo.tag = "MainCamera";
@@ -136,7 +169,7 @@ namespace Breakpoint
                 var subs = new List<XRInputSubsystem>();
                 SubsystemManager.GetSubsystems(subs);
                 foreach (var s in subs) s.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor);
-                Gourd(LeftHand, new Vector3(0, -0.02f, 0.04f));
+                gourdVr = Gourd(LeftHand, new Vector3(0, -0.02f, 0.04f));
                 Build.Mesh(Meshes.RoundedBox(new Vector3(0.08f, 0.07f, 0.1f), 0.03f), LeftHand, new Vector3(0, -0.01f, -0.02f), gauntlet, default, null, false);
                 Build.Mesh(Meshes.RoundedBox(new Vector3(0.08f, 0.07f, 0.1f), 0.03f), RightHand, new Vector3(0, 0, -0.01f), gauntlet, default, null, false);
             }
@@ -166,6 +199,21 @@ namespace Breakpoint
 
             BindInputs();
             ResetStats();
+            SetLeftHanded(PlayerPrefs.GetInt(LeftyKey, 0) == 1, false);
+        }
+
+        /// <summary>Puts the katana in the chosen hand and the gourd (and its drink button, and the wrist HUD) in the other. VR only.</summary>
+        public void SetLeftHanded(bool on, bool save = true)
+        {
+            LeftHanded = on;
+            if (save) { PlayerPrefs.SetInt(LeftyKey, on ? 1 : 0); PlayerPrefs.Save(); }
+            if (!Vr) return; // the desktop view model is right-handed; the setting only applies in the headset
+            Haptics.Swap = on;
+            Sword.transform.SetParent(SwordHand, false);
+            gourdVr.SetParent(GourdHand, false);
+            gourdVr.localPosition = new Vector3(0, -0.02f, 0.04f);
+            tipN = 0;
+            if (Game.I != null && Game.I.Hud != null) Game.I.Hud.AttachWrist();
         }
 
         void BuildArms(Material gauntlet)
@@ -237,12 +285,22 @@ namespace Breakpoint
 
             guardBtn = Button("guard", "<Mouse>/rightButton");
             attackBtn = Button("attack", "<Mouse>/leftButton");
-            dodgeBtn = Button("dodge", "<Keyboard>/space", "<XRController>{RightHand}/{PrimaryButton}");
-            healBtn = Button("heal", "<Keyboard>/r", "<XRController>{LeftHand}/{PrimaryButton}");
+            stabBtn = Button("stab", "<Keyboard>/f", "<Mouse>/forwardButton", "<Mouse>/backButton");
+            // A/X: dash on the sword hand's controller, drink on the gourd hand's (swapped when left-handed)
+            dodgeBtn = Button("dodge", "<Keyboard>/space");
+            healBtn = Button("heal", "<Keyboard>/r");
+            primaryL = Button("primaryL", "<XRController>{LeftHand}/{PrimaryButton}");
+            primaryR = Button("primaryR", "<XRController>{RightHand}/{PrimaryButton}");
             crouchBtn = Button("crouch", "<Keyboard>/leftCtrl", "<Keyboard>/c");
             escBtn = Button("esc", "<Keyboard>/escape");
             lockBtn = Button("lock", "<Keyboard>/q", "<Mouse>/middleButton");
+            // the pause menu: Esc, the left controller's menu button, or B/Y
+            menuBtn = Button("menu", "<Keyboard>/escape", "<XRController>{LeftHand}/{MenuButton}", "<XRController>{LeftHand}/{SecondaryButton}",
+                "<XRController>{RightHand}/{SecondaryButton}");
         }
+
+        bool DodgePressed => dodgeBtn.WasPressedThisFrame() || (Vr && (LeftHanded ? primaryL : primaryR).WasPressedThisFrame());
+        bool HealPressed => healBtn.WasPressedThisFrame() || (Vr && (LeftHanded ? primaryR : primaryL).WasPressedThisFrame());
 
         void OnDestroy()
         {
@@ -259,6 +317,9 @@ namespace Breakpoint
             stunUntil = 0;
             deathT = 0;
             comboStep = -1;
+            stabbing = false;
+            strikePending = false;
+            pendingTarget = null;
             LockedOn = false;
             Look.Drain(0f);
         }
@@ -301,7 +362,7 @@ namespace Breakpoint
                 else standingHeight = Mathf.Max(1.1f, standingHeight - dt * 0.01f);
             }
 
-            if (!Dead && !InputLocked)
+            if (!Dead && !InputLocked && !MenuOpen)
             {
                 Locomotion(dt, now);
                 UpdateGuard(now);
@@ -383,7 +444,7 @@ namespace Breakpoint
                 lastStepPhase = bobPhase;
             }
 
-            if (dodgeBtn.WasPressedThisFrame() && now >= dashReadyAt && !IsStunned)
+            if (DodgePressed && now >= dashReadyAt && !IsStunned)
             {
                 var dir = wish.sqrMagnitude > 0.04f ? wish.normalized : -f;
                 dashVel = dir * 11f;
@@ -419,12 +480,13 @@ namespace Breakpoint
             var c = ClampArea(hp);
             transform.position += Geo.Flat(c - hp);
 
-            if (Boss != null && Boss.Alive)
+            var tg = Target;
+            if (tg != null && tg.Hittable)
             {
-                var d = Geo.Flat(Head.position - Boss.transform.position);
-                float min = Boss.radius + 0.35f;
+                var d = Geo.Flat(Head.position - tg.Root);
+                float min = tg.Radius + 0.35f;
                 if (d.magnitude < min)
-                    transform.position += (d.sqrMagnitude < 1e-4f ? -Boss.transform.forward : d.normalized) * (min - d.magnitude);
+                    transform.position += (d.sqrMagnitude < 1e-4f ? -Geo.Flat(Head.forward).normalized : d.normalized) * (min - d.magnitude);
             }
         }
 
@@ -462,46 +524,194 @@ namespace Breakpoint
         {
             if (Vr)
             {
+                tipHist[tipHead] = Sword.Tip;
+                baseHist[tipHead] = Sword.Base;
+                tipTime[tipHead] = Time.unscaledTime;
+                tipHead = (tipHead + 1) % TipLen;
+                tipN = Mathf.Min(tipN + 1, TipLen);
+
                 Sword.Trail.emitting = Sword.TipSpeed > 3f;
-                if (Boss == null || !Boss.Alive || now < strikeReadyAt || IsStunned || Sword.TipSpeed < 2.0f) return;
-                Boss.HurtVolume(out var a, out var b, out var rad);
+
+                // A cut from above usually touches the guardian (helmet, shoulder) as soon as it starts coming down,
+                // so the stroke is judged over the swing as it continues, not at the instant of contact.
+                if (strikePending)
+                {
+                    pendingPower = Mathf.Max(pendingPower, Mathf.Clamp(Sword.TipSpeed / 4f, 0.6f, 1.3f));
+                    float since = Time.unscaledTime - pendingAt;
+                    var verdict = JudgeCut(pendingAt, out int side, out string why);
+                    if (verdict == Cut.Undecided && (since > 0.25f || (since > 0.08f && Sword.TipSpeed < 1.0f)))
+                    {
+                        // the swing ended without becoming a clean cut: if it moved like a thrust at any point, it's a stab
+                        verdict = pendingStabSeen ? Cut.Stab : Cut.Glance;
+                        why += " (swing ended)";
+                    }
+                    if (verdict != Cut.Undecided) ResolveStrike(verdict, side, why, now);
+                    return;
+                }
+
+                var tg = Target;
+                if (tg == null || !tg.Hittable || now < strikeReadyAt || IsStunned || Sword.TipSpeed < 1.6f) return;
+                tg.HurtVolume(out var a, out var b, out var rad);
                 if (Geo.SegSegDistSq(Sword.Base, Sword.Tip, a, b) < rad * rad)
                 {
-                    float power = Mathf.Clamp(Sword.TipSpeed / 4f, 0.6f, 1.3f);
-                    Boss.ReceiveStrike(this, power, Sword.Mid);
-                    strikeReadyAt = now + 0.35f;
-                    Haptics.Pulse(true, 0.6f, 0.08f);
+                    strikePending = true;
+                    pendingStabSeen = false;
+                    pendingTarget = tg;
+                    pendingAt = Time.unscaledTime;
+                    pendingPoint = Sword.Mid;
+                    pendingPower = Mathf.Clamp(Sword.TipSpeed / 4f, 0.6f, 1.3f);
+                    var verdict = JudgeCut(pendingAt, out int side, out string why);
+                    if (verdict != Cut.Undecided) ResolveStrike(verdict, side, why, now);
                 }
                 return;
             }
 
             bool captured = Cursor.lockState == CursorLockMode.Locked;
             bool pressed = attackBtn.WasPressedThisFrame() && captured && now >= strikeReadyAt;
+            bool stabPressed = stabBtn.WasPressedThisFrame() && captured && now >= strikeReadyAt;
             if (comboStep < 0)
             {
-                if (pressed && !IsStunned && !healPending) StartSwing(0);
+                if (IsStunned || healPending) return;
+                if (stabPressed) { StartSwing(0); stabbing = true; }
+                else if (pressed) StartSwing(0);
                 return;
             }
 
             swingT += dt / SwingDur;
-            var s = Combo[comboStep];
-            if (pressed && swingT > 0.3f && comboStep < Combo.Length - 1) comboQueued = true;
+            var s = CurSwing;
+            if (pressed && !stabbing && swingT > 0.3f && comboStep < Combo.Length - 1) comboQueued = true;
 
             if (!swingHitDone && swingT >= s.hitAt)
             {
                 swingHitDone = true;
-                TryHit(comboStep == Combo.Length - 1 ? 1.25f : 1f);
+                // swing 1 runs from the right shoulder down to the left hip (right to left), swing 2 back the other way
+                if (stabbing) TryHit(StrikeKind.Stab, 0);
+                else TryHit(StrikeKind.Cut, comboStep == 0 ? -1 : 1);
             }
             Sword.Trail.emitting = swingT > 0.3f && swingT < 0.9f;
 
             if (comboQueued && swingT >= 0.78f) { StartSwing(comboStep + 1); return; }
             if (swingT >= 1f)
             {
-                strikeReadyAt = now + (comboStep == Combo.Length - 1 ? 0.35f : 0.08f);
+                strikeReadyAt = now + (stabbing ? 0.3f : comboStep == Combo.Length - 1 ? 0.35f : 0.08f);
                 comboStep = -1;
+                stabbing = false;
                 Sword.Trail.emitting = false;
                 vmOmega = 14f;
             }
+        }
+
+        /// <summary>What the sword can hit right now: the guardian in an arena, the practice dummy in the hall.</summary>
+        public ITarget Target => Boss != null && Boss.Alive ? (ITarget)Boss : Puppet != null ? Puppet : null;
+        /// <summary>The hall's practice dummy (null outside the hall).</summary>
+        public Puppet Puppet;
+        /// <summary>True while the strike being delivered is the second half of an X.</summary>
+        public bool LastCross { get; private set; }
+
+        /// <summary>The second half of the X, soon after the first, lands harder.</summary>
+        float CrossBonus(int side)
+        {
+            LastCross = false;
+            float mul = 1f;
+            if (side == -lastCleanSide && Time.unscaledTime - lastCleanAt < 1.5f)
+            {
+                mul = 1.4f;
+                lastCleanSide = 0;
+                LastCross = true;
+                Game.I.Hud.Hint("Cross cut!", 0.8f);
+            }
+            else lastCleanSide = side;
+            lastCleanAt = Time.unscaledTime;
+            return mul;
+        }
+
+        /// <summary>
+        /// The armor rule: only a diagonal cut from above bites. Top-left to bottom-right, or top-right to bottom-left,
+        /// like an X across the guardian. The stroke runs from the highest point the blade tip reached in the 0.7 s
+        /// before contact to where the tip is now, in the player's own frame (so it works whichever way they face).
+        /// It must have started up around head height, dropped at least 0.3 m, and run between about 14 and 76 degrees
+        /// off vertical. Flat sweeps, rising cuts, jabs and straight chops glance off. Until the tip has dropped far
+        /// enough the verdict is Undecided and the swing keeps being watched. side: +1 = left-to-right, -1 = right-to-left.
+        /// </summary>
+        enum Cut { Undecided, Clean, Stab, Glance }
+
+        bool strikePending;
+        float pendingAt, pendingPower;
+        Vector3 pendingPoint;
+        ITarget pendingTarget;
+
+        Cut JudgeCut(float contactAt, out int side, out string why)
+        {
+            side = 0;
+            var f = Geo.Flat(Head.forward).normalized;
+            var right = Vector3.Cross(Vector3.up, f);
+            var tip = Sword.Tip;
+
+            // A stab: over the last 0.3 s the tip moved at least 20 cm along the blade's own line (point first),
+            // with the blade pointing roughly forward. This is deliberately forgiving: arms in a headset don't move in
+            // straight lines. To stop it eating cuts, a swing that also qualifies as a clean diagonal stays a cut,
+            // unless the target is open (posture broken), where landing the finisher is what matters.
+            var axis = (Sword.Tip - Sword.Base).normalized;
+            Vector3 back = tip, backAxis = axis;
+            for (int i = 0; i < tipN; i++)
+            {
+                int k = (tipHead - 1 - i + TipLen) % TipLen;
+                if (tipTime[k] < Time.unscaledTime - 0.3f) break;
+                back = tipHist[k];
+                backAxis = (tipHist[k] - baseHist[k]).normalized;
+            }
+            var push = tip - back;
+            float along = Vector3.Dot(push, axis);
+            float off = (push - axis * along).magnitude;
+            float aim = Vector3.Dot(axis, f);
+            // the blade has to keep its angle: a swing that ends pointing forward also moves its tip along the blade
+            float turned = Vector3.Angle(backAxis, axis);
+            string stabWhy = $"push={along:0.00}m off-line={off:0.00}m turned={turned:0}deg aim={Mathf.Acos(Mathf.Clamp(aim, -1f, 1f)) * Mathf.Rad2Deg:0}deg";
+            bool stabOk = along > 0.2f && off < along * 0.7f && aim > 0.4f;
+            bool pureStab = stabOk && turned < 30f && along < 1.5f; // a thrust that can't be part of a swing
+            if (stabOk) pendingStabSeen = true;
+            bool open = pendingTarget != null && pendingTarget.Open;
+            if (stabOk && (open || pureStab)) { why = stabWhy; return Cut.Stab; }
+
+            Vector3 top = tip;
+            for (int i = 0; i < tipN; i++)
+            {
+                int k = (tipHead - 1 - i + TipLen) % TipLen;
+                if (tipTime[k] < contactAt - 0.7f) break;
+                if (tipHist[k].y > top.y) top = tipHist[k];
+            }
+            var d = tip - top;
+            float dx = Vector3.Dot(d, right), drop = -d.y;
+            float startAbove = top.y - Head.position.y;
+            float ratio = drop > 0.01f ? Mathf.Abs(dx) / drop : 99f;
+            // the stab numbers ride along, so a thrust that didn't count can be told apart from a low swing
+            why = $"drop={drop:0.00}m across={dx:+0.00;-0.00}m angle={Mathf.Atan(ratio) * Mathf.Rad2Deg:0}deg start={startAbove:+0.00;-0.00}m vs eyes"
+                + " | as stab: " + stabWhy;
+            // anything that isn't a clean cut but moved like a thrust counts as a stab
+            if (startAbove < -0.25f) { why += " -> began too low"; return stabOk ? Cut.Stab : Cut.Glance; }
+            if (drop < 0.3f) return Cut.Undecided;
+            if (ratio < 0.25f) { why += " -> too vertical"; return stabOk ? Cut.Stab : Cut.Glance; }
+            if (ratio > 4f) { why += " -> too flat"; return stabOk ? Cut.Stab : Cut.Glance; }
+            side = dx > 0f ? 1 : -1;
+            return Cut.Clean;
+        }
+
+        bool pendingStabSeen;
+
+        void ResolveStrike(Cut verdict, int side, string why, float now)
+        {
+            strikePending = false;
+            Debug.Log($"[Cut] {(verdict == Cut.Clean ? "CLEAN" : verdict == Cut.Stab ? "STAB" : "glance")} {why}");
+            var tg = pendingTarget;
+            pendingTarget = null;
+            if (tg == null || !tg.Hittable) return;
+            float power = pendingPower;
+            LastCross = false;
+            if (verdict == Cut.Clean) power *= CrossBonus(side);
+            var kind = verdict == Cut.Clean ? StrikeKind.Cut : verdict == Cut.Stab ? StrikeKind.Stab : StrikeKind.Glance;
+            tg.ReceiveStrike(this, power, verdict == Cut.Stab ? Sword.Tip : pendingPoint, kind);
+            strikeReadyAt = now + (verdict == Cut.Glance ? 0.5f : 0.3f);
+            Haptics.Pulse(true, verdict == Cut.Glance ? 0.25f : 0.6f, verdict == Cut.Glance ? 0.04f : 0.08f);
         }
 
         void StartSwing(int step)
@@ -512,16 +722,19 @@ namespace Breakpoint
             comboQueued = false;
         }
 
-        void TryHit(float power)
+        void TryHit(StrikeKind kind, int side)
         {
             Sfx.Swish(Sword.Mid, 0);
-            if (Boss == null || !Boss.Alive) return;
-            var d = Geo.Flat(Boss.transform.position - Head.position);
-            float reach = d.magnitude - Boss.radius;
-            if (reach < 1.9f && Vector3.Angle(Geo.Flat(Head.forward), d) < 55f)
+            var tg = Target;
+            if (tg == null || !tg.Hittable) return;
+            var d = Geo.Flat(tg.Root - Head.position);
+            float reach = d.magnitude - tg.Radius;
+            if (reach < (kind == StrikeKind.Stab ? 2.1f : 1.9f) && Vector3.Angle(Geo.Flat(Head.forward), d) < 55f)
             {
-                var point = Boss.Chest + (Head.position - Boss.Chest).normalized * Boss.radius * 0.8f + Vector3.down * 0.2f;
-                Boss.ReceiveStrike(this, power, point);
+                LastCross = false;
+                float power = kind == StrikeKind.Cut ? CrossBonus(side) : 1f;
+                var point = tg.Chest + (Head.position - tg.Chest).normalized * tg.Radius * 0.8f + Vector3.down * 0.2f;
+                tg.ReceiveStrike(this, power, point, kind);
                 Game.Hitstop(0.045f);
                 flinchV -= 60f;
             }
@@ -529,11 +742,11 @@ namespace Breakpoint
 
         void UpdateHeal(float now)
         {
-            if (healBtn.WasPressedThisFrame() && Flasks > 0 && !healPending && !IsStunned && comboStep < 0)
+            if (HealPressed && Flasks > 0 && !healPending && !IsStunned && comboStep < 0)
             {
-                if (Vr && Vector3.Distance(LeftHand.position, Head.position) > 0.35f)
+                if (Vr && Vector3.Distance(GourdHand.position, Head.position) > 0.35f)
                 {
-                    Game.I.Hud.Hint("Raise the gourd to your mouth, then press X");
+                    Game.I.Hud.Hint("Raise the gourd to your mouth, then press " + DrinkButtonName);
                 }
                 else
                 {
@@ -600,7 +813,7 @@ namespace Breakpoint
                     stunUntil = now + 1.2f;
                     Sfx.Crash(Head.position);
                     Look.Shock(0.4f);
-                    Game.I.Hud.Hint("Guard broken!", 1.2f);
+                    Game.I.Hud.Hint("Your guard broke!", 1.2f);
                 }
                 return HitOutcome.Blocked;
             }
@@ -658,7 +871,7 @@ namespace Breakpoint
             bool swinging = comboStep >= 0;
             if (swinging)
             {
-                var s = Combo[comboStep];
+                var s = CurSwing;
                 float u = Mathf.Clamp01(swingT);
                 const float wind = 0.3f;
                 Pose p;

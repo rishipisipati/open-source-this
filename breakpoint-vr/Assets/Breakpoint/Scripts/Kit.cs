@@ -150,11 +150,24 @@ namespace Breakpoint
             return t;
         }
 
-        /// <summary>World-space text. height = approximate line height in meters. Draws on top of geometry.</summary>
+        static Material occludedText;
+
+        /// <summary>
+        /// World-space text. height = approximate line height in meters. Draws on top of geometry (HUD, warnings),
+        /// unless occlude is set: then nearer geometry hides it (signs in the world, like the gate names).
+        /// </summary>
         public static TextMesh Text(Transform parent, string s, Vector3 pos, float height, Color c,
-            TextAnchor anchor = TextAnchor.MiddleCenter)
+            TextAnchor anchor = TextAnchor.MiddleCenter, bool occlude = false)
         {
             if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (occlude && occludedText == null)
+            {
+                // the built-in text shader ignores depth; this one (Resources/BP_WorldText.shader) tests it
+                var sh = Resources.Load<Shader>("BP_WorldText");
+                occludedText = sh != null ? new Material(sh) { name = "OccludedText" } : font.material;
+                occludedText.mainTexture = font.material.mainTexture;
+                Font.textureRebuilt += f => { if (f == font && occludedText != null) occludedText.mainTexture = f.material.mainTexture; };
+            }
             var g = new GameObject("Text");
             g.transform.SetParent(parent, false);
             g.transform.localPosition = pos;
@@ -167,7 +180,7 @@ namespace Breakpoint
                 ? TextAlignment.Left : TextAlignment.Center;
             tm.color = c;
             tm.text = s;
-            g.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            g.GetComponent<MeshRenderer>().sharedMaterial = occlude ? occludedText : font.material;
             return tm;
         }
 
@@ -272,8 +285,12 @@ namespace Breakpoint
 
     public static class Haptics
     {
+        /// <summary>Left-handed play: callers say "right" for the sword hand, so the hands are swapped here.</summary>
+        public static bool Swap;
+
         public static void Pulse(bool right, float amplitude, float seconds)
         {
+            if (Swap) right = !right;
             var dev = InputDevices.GetDeviceAtXRNode(right ? XRNode.RightHand : XRNode.LeftHand);
             if (dev.isValid) dev.SendHapticImpulse(0, Mathf.Clamp01(amplitude), seconds);
         }

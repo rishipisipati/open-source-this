@@ -47,26 +47,62 @@ namespace Breakpoint
             Player = Player.Create();
             Hud = new GameObject("HUD").AddComponent<Hud>();
             Hud.Init(Player);
+            Hud.AttachWrist();
+            new GameObject("Menu").AddComponent<PauseMenu>().Init(Player);
+            // One-time reset: times set before the armor rule (only diagonal cuts bite) aren't comparable, so start clean.
+            const string TimesReset = "breakpoint.timesReset.v2";
+            if (PlayerPrefs.GetInt(TimesReset, 0) == 0)
+            {
+                ClearBestTimes();
+                PlayerPrefs.SetInt(TimesReset, 1);
+                PlayerPrefs.Save();
+            }
             Player.SetFade(1f);
-            StartCoroutine(Transition(() => LoadHub(-1)));
+            // dev: "-arena N" starts in guardian N's arena instead of the hall
+            int start = -1;
+            var args = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+                if (args[i] == "-arena" && int.TryParse(args[i + 1], out var n)) start = Mathf.Clamp(n, 0, Bosses.Count - 1);
+            StartCoroutine(Transition(() => { if (start >= 0) EnterArena(start); else LoadHub(-1); }));
+        }
+
+        /// <summary>The pause menu is open: time is frozen and nothing advances.</summary>
+        public static bool Paused;
+        /// <summary>The menu may open: not mid-transition, not dead, not in a won fight's closing moments.</summary>
+        public bool CanPause => !busy && area != null && !Player.Dead && (boss == null || boss.Alive);
+        public bool InArena => boss != null;
+
+        public void LeaveFight()
+        {
+            if (boss != null && !busy) StartCoroutine(Transition(() => LoadHub(arenaIndex)));
+        }
+
+        /// <summary>Forgets every guardian's best time (and updates the gate signs if you're in the hall).</summary>
+        public void ClearBestTimes()
+        {
+            for (int i = 0; i < Bosses.Count; i++) PlayerPrefs.DeleteKey(BestKey(i));
+            PlayerPrefs.Save();
+            if (area != null) foreach (var p in area.portals) p.best.text = "";
         }
 
         public static void Hitstop(float seconds)
         {
+            if (Paused) return;
             hitstopUntil = Mathf.Max(hitstopUntil, Time.unscaledTime + seconds);
             Time.timeScale = 0.05f;
         }
 
         void Update()
         {
+            if (Paused) return;
             if (Time.timeScale < 1f && Time.unscaledTime >= hitstopUntil) Time.timeScale = 1f;
             if (busy || area == null) return;
 
             // Hub: step into a gate to enter its arena.
             foreach (var p in area.portals)
             {
-                p.swirl.localRotation = Quaternion.Euler(0, 180, Time.time * (p.boss == 0 ? 40f : -40f));
-                p.light.intensity = 2.6f + Mathf.Sin(Time.time * 2.3f + p.boss) * 0.5f;
+                p.swirl.localRotation = Quaternion.Euler(0, 180, Time.time * (p.boss % 2 == 0 ? 40f : -40f));
+                p.mat.SetColor("_TintColor", p.color * (0.42f + Mathf.Sin(Time.time * 2.3f + p.boss) * 0.08f));
                 if (Geo.Flat(Player.HeadPos - p.pos).magnitude < 1.1f)
                 {
                     int idx = p.boss;
@@ -97,6 +133,7 @@ namespace Breakpoint
             area = null;
             boss = null;
             Player.Boss = null;
+            Player.Puppet = null;
             Hud.SetBoss(null);
             Time.timeScale = 1f;
             Fx.Clear();
@@ -135,6 +172,9 @@ namespace Breakpoint
         {
             Setup(World.Hub());
             arenaIndex = -1;
+            Player.Puppet = Puppet.Create(area.dyn, World.PuppetSpot, World.PuppetYaw, Player);
+            if (fromBoss < 0 && PlayerPrefs.GetInt(Puppet.DoneKey, 0) == 0)
+                StartCoroutine(After(2f, () => Hud.Hint("First time? Try the practice dummy on your left.", 5f)));
             Sfx.SetMusic(Sfx.Music.Calm);
 
             foreach (var p in area.portals)
@@ -143,7 +183,12 @@ namespace Breakpoint
                 p.best.text = best > 0f ? "Best  " + FormatTime(best) : "";
             }
 
-            if (fromBoss >= 0) Player.Teleport(area.portals[fromBoss].pos + new Vector3(0, 0, -2.8f), 180f);
+            if (fromBoss >= 0)
+            {
+                // back in front of the gate you left by, facing into the hall
+                var gate = area.portals[fromBoss];
+                Player.Teleport(gate.pos + gate.inward * 2.8f, Mathf.Atan2(gate.inward.x, gate.inward.z) * Mathf.Rad2Deg);
+            }
             else Player.Teleport(area.spawn, 0f);
         }
 
@@ -247,7 +292,7 @@ namespace Breakpoint
             Sfx.SetMusic(Sfx.Music.None);
             Sfx.Sting();
             if (area != null && area.bell != null) Sfx.Bell(area.bell.position);
-            Hud.Big("GUARDIAN FELLED", FormatTime(t) + (record ? "    new best" : ""), 4.5f, new Color(1f, 0.85f, 0.45f));
+            Hud.Big("YOU WIN", FormatTime(t) + (record ? "    your best yet" : ""), 4.5f, new Color(1f, 0.85f, 0.45f));
             StartCoroutine(After(5f, () => StartCoroutine(Transition(() => LoadHub(idx)))));
         }
 
@@ -257,13 +302,14 @@ namespace Breakpoint
             Sfx.SetMusic(Sfx.Music.None);
             Sfx.DeathRumble(Player.HeadPos);
             Look.Drain(1f);
-            Hud.Big("YOU FELL", "The Hall of Gates awaits", 3.4f, new Color(0.75f, 0.1f, 0.08f));
+            Hud.Big("YOU FELL", "Back to the hall. Have another go.", 3.4f, new Color(0.75f, 0.1f, 0.08f));
             StartCoroutine(After(3.6f, () => StartCoroutine(Transition(() => LoadHub(idx)))));
         }
 
         IEnumerator After(float seconds, System.Action action)
         {
             yield return new WaitForSecondsRealtime(seconds);
+            while (Paused) yield return null;
             if (!busy) action();
         }
 
