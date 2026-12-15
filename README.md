@@ -54,7 +54,7 @@ Each project comes out of one automated run.
 | [**Fogline**](fogline/) | Dota 2 match analysis and live-game companions | Runs on your own machine and records your games through Dota's official game state feed. A review timeline you can scrub second by second, where every flagged moment shows its numbers, and trends that compare you with your own past games instead of a global average. |
 | [**Stile**](stile/) | Step-based math tutoring with a live teacher view | Every algebra line a student types is checked for equivalence, so any valid path counts, and wrong lines get a message about the specific mistake. Mastery bars open the knowledge-tracing math behind them, and a simulated classroom drives the live view. |
 
-Every project starts the same way:
+Every web project starts the same way (the VR projects are [below](#vr)):
 
 ```bash
 cd <project>
@@ -62,6 +62,23 @@ docker compose up --build
 ```
 
 Each project's README has the port, the demo login, how to run it without Docker, screenshots and notes on how it's put together.
+
+## VR
+
+Same experiment, different medium: can an LLM build a VR game that's actually fun to play and teaches something real? Breakpoint and Fieldhouse are native Unity projects for Meta Quest. Gatecrash is one of the web apps above, with an added WebXR mode.
+
+| Project | What it is | Stack | Runs on |
+|---|---|---|---|
+| [**Breakpoint VR**](breakpoint-vr/) | A first-person boss rush built on posture duels. Deflect on the chime, physically duck red sweeps and sidestep thrusts, then break the boss's guard for a deathblow. | Unity 6, URP, OpenXR, Input System | Quest (standalone or Link), or mouse and keyboard |
+| [**Fieldhouse VR**](fieldhouse-vr/) | Sports training with two skills: swinging a bat and shooting a basketball. Every rep is measured (exit velocity, timing in ms, entry angle, depth) and the coach gives you one fix. Simulated players over a lossy network join you for a Home Run Derby or Around the World. | Unity 6, URP, OpenXR, Input System | Quest (standalone or Link), or mouse and keyboard |
+| [**Gatecrash**](gatecrash/) | The adaptive quiz on a motorcycle, played first person in a headset, with the question on the dashboard. | Svelte, Three.js, WebXR | Quest Browser (`npm run dev:vr`), or any browser |
+
+The Unity projects work differently from the web apps:
+
+- **No Docker.** You need Unity 6000.0.x. Each project has a `RUN_ON_WINDOWS.md` that walks through installing Unity, a headless setup and build, playing over Quest Link and building to a Quest.
+- **No imported assets.** Venues, meshes, textures, animation and audio are all generated in code at startup. The repo holds only scripts and project settings.
+- **Desktop mode.** With no headset connected, each game runs with mouse and keyboard. That's how the runs verify their work: they build a player, run it with dev switches (`-shots`, plus `-auto` in Fieldhouse) and look at the screenshots.
+- **Headsets are human-only.** A run can't put on a headset, so VR feel, comfort and Quest performance are checked by a person. Each README says what hasn't been tested.
 
 ## Ground rules
 
