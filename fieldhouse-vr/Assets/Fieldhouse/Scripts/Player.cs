@@ -24,15 +24,29 @@ namespace Fieldhouse
         public Transform LeftHand { get; private set; }
         public Transform RightHand { get; private set; }
 
-        /// <summary>Bats left / shoots left-handed. In VR it also decides which controller drives the bat and the shot.</summary>
+        /// <summary>Shoots (and throws) left-handed. In VR it decides which controller is the shooting hand.</summary>
         public bool LeftHanded { get; private set; }
         public Transform Dominant => LeftHanded ? LeftHand : RightHand;
         public Transform OffHand => LeftHanded ? RightHand : LeftHand;
         public const string LeftyKey = "fieldhouse.lefty";
 
+        /// <summary>Bats left (stands on the first-base side). Separate from the shooting hand: plenty of players bat one way and shoot the other.</summary>
+        public bool BatsLeft { get; private set; }
+        /// <summary>The controller that holds the bat in VR: the right hand for a right-handed batter, the left for a lefty.</summary>
+        public Transform BatHand => BatsLeft ? LeftHand : RightHand;
+        public const string BatsLeftKey = "fieldhouse.batsLeft";
+
         public bool InputLocked;
+        /// <summary>The settings menu is up: drill input, walking and turning pause; the menu reads the controls.</summary>
+        public bool MenuOpen;
         /// <summary>The drill holds the player in place (batter's box, shooting spot). Snap turn still works in VR.</summary>
         public bool MoveLocked;
+        /// <summary>
+        /// VR: goes up when the headset starts tracking and when the player recenters (hold the Oculus button). A drill that
+        /// placed you before then (the head wasn't tracked yet, so your spot in the room wasn't known) places you again.
+        /// </summary>
+        public int PlaceEpoch { get; private set; }
+        bool headTracked;
         /// <summary>Flat mode: the mouse drives a drill cursor (the batting contact point) instead of the camera.</summary>
         public bool FlatCursorMode;
         /// <summary>Flat mode: the drill positions the hands each frame, just before the arm IK runs.</summary>
@@ -55,7 +69,7 @@ namespace Fieldhouse
         float fade;
 
         InputAction move, turn, look, fire, alt, gripL, gripR, trigL, trigR, primL, primR, secL, secR, menuL;
-        InputAction keyMode, keyHand, keyNet, keyNetProfile, keyBack, keyEsc, keyAssist;
+        InputAction keyMode, keyNet, keyNetProfile, keyBack, keyEsc, keyAssist, keyUp, keyDown, keySelect;
         readonly InputAction[] keyNum = new InputAction[4];
         readonly List<InputAction> owned = new List<InputAction>();
 
@@ -108,7 +122,11 @@ namespace Fieldhouse
                 Track(RightHand.gameObject, "<XRController>{RightHand}/devicePosition", "<XRController>{RightHand}/deviceRotation");
                 var subs = new List<XRInputSubsystem>();
                 SubsystemManager.GetSubsystems(subs);
-                foreach (var s in subs) s.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor);
+                foreach (var s in subs)
+                {
+                    s.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor);
+                    s.trackingOriginUpdated += _ => PlaceEpoch++;
+                }
             }
             else
             {
@@ -141,6 +159,7 @@ namespace Fieldhouse
 
             BindInputs();
             LeftHanded = PlayerPrefs.GetInt(LeftyKey, 0) == 1;
+            BatsLeft = PlayerPrefs.GetInt(BatsLeftKey, LeftHanded ? 1 : 0) == 1;
         }
 
         public void SetLeftHanded(bool on)
@@ -148,6 +167,13 @@ namespace Fieldhouse
             LeftHanded = on;
             Haptics.Swap = on;
             PlayerPrefs.SetInt(LeftyKey, on ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+
+        public void SetBatsLeft(bool on)
+        {
+            BatsLeft = on;
+            PlayerPrefs.SetInt(BatsLeftKey, on ? 1 : 0);
             PlayerPrefs.Save();
         }
 
@@ -199,7 +225,9 @@ namespace Fieldhouse
             secR = Button("secR", "<XRController>{RightHand}/{SecondaryButton}");
             menuL = Button("menuL", "<XRController>{LeftHand}/{MenuButton}");
             keyMode = Button("mode", "<Keyboard>/m");
-            keyHand = Button("hand", "<Keyboard>/h");
+            keyUp = Button("menuUp", "<Keyboard>/w", "<Keyboard>/upArrow");
+            keyDown = Button("menuDown", "<Keyboard>/s", "<Keyboard>/downArrow");
+            keySelect = Button("menuSelect", "<Keyboard>/enter", "<Keyboard>/numpadEnter", "<Keyboard>/space");
             keyNet = Button("net", "<Keyboard>/tab");
             keyNetProfile = Button("netProfile", "<Keyboard>/n");
             keyAssist = Button("assist", "<Keyboard>/g", "<XRController>{RightHand}/{Primary2DAxisClick}");
@@ -214,27 +242,48 @@ namespace Fieldhouse
 
         bool Captured => Cursor.lockState == CursorLockMode.Locked;
         float captureGrace;
-        public bool FirePressed => !Vr && Captured && Time.unscaledTime > captureGrace && fire.WasPressedThisFrame();
-        public bool FireHeld => !Vr && Captured && Time.unscaledTime > captureGrace && fire.IsPressed();
+        bool Live => !MenuOpen;
+        public bool FirePressed => Live && !Vr && Captured && Time.unscaledTime > captureGrace && fire.WasPressedThisFrame();
+        public bool FireHeld => Live && !Vr && Captured && Time.unscaledTime > captureGrace && fire.IsPressed();
         public bool FireReleased => !Vr && Captured && fire.WasReleasedThisFrame();
-        public bool AltPressed => !Vr && Captured && alt.WasPressedThisFrame();
-        public Vector2 MouseDelta => !Vr && Captured ? look.ReadValue<Vector2>() : Vector2.zero;
-        public float Grip(bool left) => (left ? gripL : gripR).ReadValue<float>();
-        public float Trigger(bool left) => (left ? trigL : trigR).ReadValue<float>();
+        public bool AltPressed => Live && !Vr && Captured && alt.WasPressedThisFrame();
+        public Vector2 MouseDelta => Live && !Vr && Captured ? look.ReadValue<Vector2>() : Vector2.zero;
+        public float Grip(bool left) => Live ? (left ? gripL : gripR).ReadValue<float>() : 0f;
+        public float Trigger(bool left) => Live ? (left ? trigL : trigR).ReadValue<float>() : 0f;
         /// <summary>Either a grip or a trigger on that hand: the "hold" gesture for a ball.</summary>
         public float Hold(bool left) => Mathf.Max(Grip(left), Trigger(left));
         public bool IsLeft(Transform hand) => hand == LeftHand;
-        public int NumberPressed { get { for (int i = 0; i < 4; i++) if (keyNum[i].WasPressedThisFrame()) return i; return -1; } }
+        public int NumberPressed { get { if (!Live) return -1; for (int i = 0; i < 4; i++) if (keyNum[i].WasPressedThisFrame()) return i; return -1; } }
         /// <summary>M, or X/A on the off hand: switch between solo practice and the match with other players.</summary>
-        public bool ModePressed => keyMode.WasPressedThisFrame() || (Vr && (LeftHanded ? primR : primL).WasPressedThisFrame());
-        /// <summary>Y/B on either hand or the left menu button, or Backspace: back to the lobby.</summary>
-        public bool BackPressed => keyBack.WasPressedThisFrame() || (Vr && (menuL.WasPressedThisFrame() || secL.WasPressedThisFrame()));
+        public bool ModePressed => Live && (keyMode.WasPressedThisFrame() || (Vr && (LeftHanded ? primR : primL).WasPressedThisFrame()));
+        /// <summary>Y, or Backspace: back to the lobby.</summary>
+        public bool BackPressed => Live && (keyBack.WasPressedThisFrame() || (Vr && secL.WasPressedThisFrame()));
         /// <summary>A/X on the dominant hand, or 1-4: cycle the drill level.</summary>
-        public bool LevelPressed => Vr && (LeftHanded ? primL : primR).WasPressedThisFrame();
-        public bool HandPressed => keyHand.WasPressedThisFrame();
-        public bool NetPanelPressed => keyNet.WasPressedThisFrame() || (Vr && secR.WasPressedThisFrame());
-        public bool NetProfilePressed => keyNetProfile.WasPressedThisFrame();
-        public bool AssistPressed => keyAssist.WasPressedThisFrame();
+        public bool LevelPressed => Live && Vr && (LeftHanded ? primL : primR).WasPressedThisFrame();
+        public bool NetPanelPressed => Live && (keyNet.WasPressedThisFrame() || (Vr && secR.WasPressedThisFrame()));
+        public bool NetProfilePressed => Live && keyNetProfile.WasPressedThisFrame();
+        public bool AssistPressed => Live && keyAssist.WasPressedThisFrame();
+
+        // ---------------------------------------------------------------- menu input (read even while the menu is open)
+
+        /// <summary>Esc, or the menu button on the left controller: open or close the settings menu.</summary>
+        public bool MenuPressed => keyEsc.WasPressedThisFrame() || (Vr && menuL.WasPressedThisFrame());
+        public bool MenuUpPressed => keyUp.WasPressedThisFrame();
+        public bool MenuDownPressed => keyDown.WasPressedThisFrame();
+        public bool MenuSelectPressed => keySelect.WasPressedThisFrame() || (Vr && (primL.WasPressedThisFrame() || primR.WasPressedThisFrame()));
+        public bool MouseClicked => !Vr && fire.WasPressedThisFrame();
+        public Vector2 MousePosition => Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
+        public Vector2 Stick(bool left) => (left ? move : turn).ReadValue<Vector2>();
+        public float RawTrigger(bool left) => (left ? trigL : trigR).ReadValue<float>();
+
+        /// <summary>Desktop: free the mouse for the menu, or take it back afterwards (without the click counting as a swing).</summary>
+        public void ReleaseCursor(bool release)
+        {
+            if (Vr) return;
+            Cursor.lockState = release ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = release;
+            if (!release) captureGrace = Time.unscaledTime + 0.25f;
+        }
 
         // ---------------------------------------------------------------- hand motion
 
@@ -309,6 +358,13 @@ namespace Fieldhouse
             ClearHistory();
         }
 
+        /// <summary>VR: slide the rig so your head is over pos, without turning you.</summary>
+        public void HoldOver(Vector3 pos)
+        {
+            transform.position += Geo.Flat(pos - Head.position);
+            ClearHistory();
+        }
+
         /// <summary>Flat mode: point the camera (used by the batting drill, which fixes the view on the pitcher).</summary>
         public void SetView(float yawDeg, float pitchDeg)
         {
@@ -329,18 +385,22 @@ namespace Fieldhouse
                 float h = HeadHeight;
                 if (h > standingHeight || standingHeight == EyeHeight) standingHeight = Mathf.Max(1.0f, h);
                 else standingHeight = Mathf.Max(1.0f, standingHeight - dt * 0.005f);
+                // the first tracked head pose: now we know where in the room you stand
+                bool tracked = Head.localPosition.sqrMagnitude > 0.01f;
+                if (tracked && !headTracked) PlaceEpoch++;
+                headTracked = tracked;
             }
             else FlatLook();
 
-            if (!InputLocked) Locomotion(dt);
+            if (!InputLocked && !MenuOpen) Locomotion(dt);
             var c = ClampArea(Head.position);
             transform.position += Geo.Flat(c - Head.position);
         }
 
         void FlatLook()
         {
-            if (keyEsc.WasPressedThisFrame()) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
-            if (!Captured && fire.WasPressedThisFrame())
+            // Esc opens the menu (Menu.cs), which frees the mouse; a click on the game takes it back
+            if (!Captured && !MenuOpen && fire.WasPressedThisFrame())
             {
                 Cursor.lockState = CursorLockMode.Locked;
                 Cursor.visible = false;
@@ -386,7 +446,7 @@ namespace Fieldhouse
         {
             if (!Vr)
             {
-                float moving = MoveLocked || InputLocked ? 0f : Mathf.Clamp01(move.ReadValue<Vector2>().magnitude);
+                float moving = MoveLocked || InputLocked || MenuOpen ? 0f : Mathf.Clamp01(move.ReadValue<Vector2>().magnitude);
                 float bobY = Mathf.Sin(bobPhase * 2f) * 0.016f * moving, bobX = Mathf.Cos(bobPhase) * 0.01f * moving;
                 float shake = Fx.Trauma * Fx.Trauma;
                 float t = Time.unscaledTime;

@@ -94,7 +94,9 @@ namespace Fieldhouse
             tee = BuildTee(a.dyn);
             tee.SetActive(false);
 
-            board = new Panel(a.root, a.anchors["board"].position + new Vector3(0, 4.8f, -0.1f), Vector3.zero, 26f, 8, 1.05f, new Color(0.01f, 0.015f, 0.03f, 1f), new Color(1f, 0.8f, 0.25f));
+            // the video board in right-centre, facing home plate
+            var boardAt = a.anchors["board"];
+            board = new Panel(a.root, boardAt.TransformPoint(new Vector3(0, 4.8f, -0.1f)), boardAt.eulerAngles, 26f, 8, 1.05f, new Color(0.01f, 0.015f, 0.03f, 1f), new Color(1f, 0.8f, 0.25f));
             BuildZone(a.dyn);
 
             if (player.Vr)
@@ -110,8 +112,8 @@ namespace Fieldhouse
             Sfx.SetMusic(Sfx.Music.None);
             hud.Big("BATTING PRACTICE", Pitching.LevelNames[level] + "  -  " + Pitching.LevelWhat[level], 4f, new Color(0.6f, 1f, 0.7f));
             hud.Hint(player.Vr
-                ? "Bat follows your bottom hand. A: level   X: Derby vs players   B: network   Y: lobby"
-                : "Mouse: aim the swing at where the ball will cross   Click: swing   1-4: level   M: Derby   Tab: network", 7f);
+                ? "The bat is in your " + (player.BatsLeft ? "left" : "right") + " hand. A: level   X: Derby   Menu button: bat left/right"
+                : "Mouse: aim the swing at where the ball will cross   Click: swing   1-4: level   M: Derby   Esc: menu (bat left/right)", 7f);
             ShowCoachIdle();
         }
 
@@ -159,10 +161,14 @@ namespace Fieldhouse
         // ---------------------------------------------------------------- who stands where
 
         /// <summary>+1 bats right (stands on the third-base side of the plate), -1 bats left. Jalen bats left.</summary>
-        int Side(int peer) => peer == 0 ? (player.LeftHanded ? -1 : 1) : peer == 2 ? -1 : 1;
+        int Side(int peer) => peer == 0 ? (player.BatsLeft ? -1 : 1) : peer == 2 ? -1 : 1;
         static Vector3 BoxFeet(int side) => new Vector3(-0.97f * side, 0, -0.215f);
         static Vector3 SpectatorSpot(int id) => id == 0 ? new Vector3(-2.9f, 0, -3.9f) : new Vector3(-3.6f - id * 1.25f, 0, -2.6f + id * 0.7f);
         static float SpectatorYaw(int id) => id == 0 ? 25f : 60f;
+
+        /// <summary>VR: where your head goes in the box (a stance just off the plate, facing it).</summary>
+        Vector3 StanceHead() => BoxFeet(Side(0)) + new Vector3(-0.1f * Side(0), 0, 0);
+        int placedEpoch = -1;
 
         void PlaceLocalBatter()
         {
@@ -171,7 +177,8 @@ namespace Fieldhouse
             player.MoveLocked = true;
             if (player.Vr)
             {
-                player.Teleport(feet + new Vector3(-0.1f * side, 0, 0), 90f * side);
+                placedEpoch = player.PlaceEpoch;
+                player.Teleport(StanceHead(), 90f * side);
                 // the coach's card hangs on the cage side, in view when you look out toward the machine
                 var at = new Vector3(-2.0f * side, 1.75f, 1.7f);
                 coach.root.position = at;
@@ -184,6 +191,28 @@ namespace Fieldhouse
                 player.Teleport(eye, yaw, 6f);
                 player.FlatCursorMode = true;
                 player.FlatPose = FlatHands;
+            }
+        }
+
+        /// <summary>
+        /// VR, room for your arms but not your feet: you never have to walk to the plate. Once the headset tracks (or you
+        /// recenter), you're put back in the box facing the plate; if you drift half a metre between pitches, you slide back.
+        /// </summary>
+        void KeepInBox()
+        {
+            bool pitchLive = ab != null && !ab.done;
+            if (player.PlaceEpoch != placedEpoch)
+            {
+                if (pitchLive && ab.batter == 0) FinishAtBat(true);
+                placedEpoch = player.PlaceEpoch;
+                game.Blink(PlaceLocalBatter);
+                nextPitchAt = Mathf.Max(nextPitchAt, Time.time + 1.5f);
+            }
+            else if (!pitchLive && Geo.Flat(player.HeadPos - StanceHead()).magnitude > 0.5f)
+            {
+                var to = StanceHead();
+                game.Blink(() => player.HoldOver(to));
+                nextPitchAt = Mathf.Max(nextPitchAt, Time.time + 1.2f);
             }
         }
 
@@ -202,9 +231,17 @@ namespace Fieldhouse
             float now = Time.time;
             HandleInput();
 
-            if (Side(0) != localSide && LocalBatting) { localSide = Side(0); PlaceLocalBatter(); }
+            if (Side(0) != localSide && LocalBatting)
+            {
+                // switched sides from the menu: step into the other box; a pitch already on its way is called off
+                localSide = Side(0);
+                if (ab != null && !ab.done && ab.batter == 0) FinishAtBat(true);
+                game.Blink(PlaceLocalBatter);
+            }
+            else if (player.Vr && LocalBatting) KeepInBox();
 
             if (match) MatchFlow(now);
+            if (player.MenuOpen && !match) nextPitchAt = Mathf.Max(nextPitchAt, now + 0.8f); // solo: the machine waits for you
             if ((ab == null || ab.done) && now >= nextPitchAt && !matchOver && (!match || pitchesLeft > 0) && turnEndAt < 0f)
                 StartPitch(match ? batter : 0);
 
@@ -461,7 +498,7 @@ namespace Fieldhouse
             float sim = now - (ab != null ? ab.delay : 0f);
             if (who == 0)
             {
-                if (player.Vr) pose = Bat.FromHand(player.OffHand);
+                if (player.Vr) pose = Bat.FromHand(player.BatHand);
                 else pose = FlatStance();
             }
             else

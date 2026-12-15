@@ -19,6 +19,9 @@ namespace Fieldhouse
         public Color filter = Color.white, shadows = new Color(1, 1, 1, 0), highlights = new Color(1, 1, 1, 0);
         public Color bloomTint = Color.white;
         public float reflections = 1f;
+        /// <summary>A generated sky (Art.NightSky) instead of the procedural one.</summary>
+        public Cubemap skyCube;
+        public float skyRotation;
     }
 
     public static class Look
@@ -47,14 +50,25 @@ namespace Fieldhouse
             RenderSettings.sun = sun;
 
             // sky
-            var sky = Mat.Sky();
-            sky.SetFloat("_SunDisk", 2f);
-            sky.SetFloat("_SunSize", m.sunSize);
-            sky.SetFloat("_SunSizeConvergence", 6f);
-            sky.SetFloat("_AtmosphereThickness", m.atmosphere);
-            sky.SetColor("_SkyTint", m.skyTint);
-            sky.SetColor("_GroundColor", m.ground);
-            sky.SetFloat("_Exposure", m.skyExposure);
+            Material sky;
+            if (m.skyCube != null)
+            {
+                sky = Mat.SkyCube(m.skyCube);
+                sky.SetFloat("_Exposure", m.skyExposure);
+                sky.SetFloat("_Rotation", m.skyRotation);
+                sky.SetColor("_Tint", new Color(0.5f, 0.5f, 0.5f));
+            }
+            else
+            {
+                sky = Mat.Sky();
+                sky.SetFloat("_SunDisk", 2f);
+                sky.SetFloat("_SunSize", m.sunSize);
+                sky.SetFloat("_SunSizeConvergence", 6f);
+                sky.SetFloat("_AtmosphereThickness", m.atmosphere);
+                sky.SetColor("_SkyTint", m.skyTint);
+                sky.SetColor("_GroundColor", m.ground);
+                sky.SetFloat("_Exposure", m.skyExposure);
+            }
             RenderSettings.skybox = sky;
             cam.clearFlags = CameraClearFlags.Skybox;
 

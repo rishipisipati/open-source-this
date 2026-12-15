@@ -7,8 +7,8 @@ namespace Fieldhouse
     /// Shooting practice on a regulation hoop with a rebounder that passes every ball back. The skill: a repeatable
     /// shot with the right arc, depth and line.
     ///
-    /// In VR you hold the ball with grip or trigger and shoot it: it leaves your hand with your hand's velocity and the
-    /// backspin of your wrist snap. On desktop you aim with the mouse (look higher for more arc) and hold the button to
+    /// In VR the ball sits in your shooting hand; you make the shooting motion and tap the trigger to release: it leaves
+    /// with your hand's velocity at the tap and the backspin of your wrist snap. On desktop you aim with the mouse (look higher for more arc) and hold the button to
     /// set power. Each shot is measured the way shooting-tracking systems do it, at the rim: entry angle (45 deg is ideal),
     /// depth (a couple of inches past the center is ideal), left-right, plus release angle, speed and backspin. The coach
     /// names the one fix that matters most. An optional VR assist evens out controller tracking noise without taking
@@ -52,9 +52,9 @@ namespace Fieldhouse
         float chargeT;
         float shotPose;
 
-        // VR holding
-        bool holdL, holdR;
-        float lastHeld;
+        // VR: the ball stays in the shooting hand; a trigger tap shoots it
+        readonly float[] prevTrig = { 1f, 1f };
+        float tapHintAt = -99f;
 
         // the shot in the air
         class Shot
@@ -97,7 +97,7 @@ namespace Fieldhouse
             Sfx.SetMusic(Sfx.Music.None);
             hud.Big("SHOOTING PRACTICE", LevelNames[level] + "  -  " + LevelWhat[level], 4f, new Color(1f, 0.75f, 0.4f));
             hud.Hint(player.Vr
-                ? "Grip or trigger to hold. Shoot it like a real ball.  A: level   X: Around the World   B: network   stick click: assist"
+                ? "The ball is in your hand: push it up at the rim and TAP the trigger to shoot.   A: level   X: Around the World"
                 : "Mouse: aim (look higher = more arc)   Hold click: power, release to shoot   1-4: level   M: match   G: assist", 7f);
             Collect(0.8f);
             ShowCoachIdle();
@@ -251,42 +251,48 @@ namespace Fieldhouse
             else FlatHold(dt);
         }
 
+        /// <summary>
+        /// VR: the ball is always in your shooting hand; nothing to squeeze. Make the shooting motion and TAP the trigger
+        /// (either hand) as your arm straightens: the ball leaves with your hand's speed and line at that moment.
+        /// </summary>
         void VrHold()
         {
-            bool l = player.Hold(true) > 0.35f, r = player.Hold(false) > 0.35f;
-            var pl = Palm(player.LeftHand, true);
-            var pr = Palm(player.RightHand, false);
-            var c = ballV.transform.position;
-            // a hand that closes near the ball joins the hold
-            holdL = l && (holdL || (pl - c).magnitude < 0.22f);
-            holdR = r && (holdR || (pr - c).magnitude < 0.22f);
-            if (holdL || holdR)
+            var shooter = player.Dominant;
+            var c = Palm(shooter, player.LeftHanded);
+            ballV.Hold(c, shooter.rotation);
+
+            // rising edge, tracked even while the menu is open so the click that closes it can't fire a shot
+            bool tap = false;
+            for (int i = 0; i < 2; i++)
             {
-                lastHeld = Time.time;
-                Vector3 p = holdL && holdR ? (pl + pr) * 0.5f + Geo.Flat(player.Head.forward).normalized * 0.02f : holdL ? pl : pr;
-                ballV.Hold(p, (holdR ? player.RightHand : player.LeftHand).rotation);
+                float t = player.RawTrigger(i == 0);
+                if (t > 0.6f && prevTrig[i] <= 0.6f && !player.MenuOpen && !player.InputLocked && modeT > 0.25f) tap = true;
+                prevTrig[i] = t;
+            }
+            if (!tap) return;
+
+            if (player.HandVelocity(shooter, 0.05f).magnitude < 1.2f)
+            {
+                // a tap with the arm still: keep the ball, say how
+                Haptics.Pulse(true, 0.15f, 0.03f);
+                if (Time.time - tapHintAt > 4f)
+                {
+                    tapHintAt = Time.time;
+                    hud.Hint("Push the ball up at the rim, and TAP the trigger as your arm straightens.", 3.5f);
+                }
                 return;
             }
-            // nothing holding: if it was just released with some speed, that's a shot
-            var shooter = player.Dominant;
+            Haptics.Pulse(true, 0.5f, 0.04f);
+            Release(shooter, c);
+        }
+
+        void Release(Transform shooter, Vector3 c)
+        {
             var v = player.HandVelocity(shooter, 0.05f);
-            var other = player.OffHand;
-            var vo = player.HandVelocity(other, 0.05f);
-            if (vo.magnitude > v.magnitude * 1.3f) { shooter = other; v = vo; }
-            if (Time.time - lastHeld < 0.15f && v.magnitude > 1.5f)
-            {
-                var w = player.HandAngularVelocity(shooter, 0.06f);
-                var axis = Vector3.Cross(v, Vector3.up).normalized;
-                float back = Mathf.Clamp(-Vector3.Dot(w, axis) * 0.8f, -15f, 40f);
-                Launch(0, c, v, axis * back);
-            }
-            else
-            {
-                // dropped: let it fall, and pass it back after a moment
-                bs = new BallState { pos = c, vel = v };
-                SetMode(Mode.Pass);
-                receiver = 0;
-            }
+            var w = player.HandAngularVelocity(shooter, 0.06f);
+            var axis = Vector3.Cross(v, Vector3.up).normalized;
+            float back = Mathf.Clamp(-Vector3.Dot(w, axis) * 0.8f, -15f, 40f);
+            Launch(0, c, v, axis * back);
         }
 
         void FlatHold(float dt)
@@ -373,7 +379,6 @@ namespace Fieldhouse
             bs = new BallState { pos = pos, vel = vel, spin = spin, t = Time.time };
             if (Game.Auto) Debug.Log($"[Shot] launch by {who} from {pos:F2} vel {vel:F2} spin {spin:F1} toRim {Rim - pos:F2} predictedDepth {DepthAt(pos, vel, spin, Geo.Flat(Rim - pos).normalized):F2}");
             owner = -1;
-            holdL = holdR = false;
             SetMode(Mode.Live);
             Sfx.Swing(pos, 8f);
         }
@@ -552,25 +557,21 @@ namespace Fieldhouse
                 bool caught;
                 if (player.Vr)
                 {
-                    bool nearHand = (Palm(player.LeftHand, true) - c).magnitude < 0.3f || (Palm(player.RightHand, false) - c).magnitude < 0.3f;
-                    bool trying = player.Hold(true) > 0.35f || player.Hold(false) > 0.35f;
-                    // forgiving: a pass that reaches your chest is caught even if your hands were slow
-                    caught = (nearHand && trying) || (c - (player.HeadPos + Vector3.down * 0.45f)).magnitude < 0.45f || (modeT > 2.5f);
-                    if (caught && !trying) holdL = holdR = false;
+                    // no catching skill needed: near either hand or your chest, or after a moment, it's in your hand
+                    bool nearHand = (Palm(player.LeftHand, true) - c).magnitude < 0.35f || (Palm(player.RightHand, false) - c).magnitude < 0.35f;
+                    caught = nearHand || (c - (player.HeadPos + Vector3.down * 0.45f)).magnitude < 0.5f || modeT > 1.8f;
                 }
                 else caught = (c - player.HeadPos).magnitude < 0.9f || modeT > 1.6f;
                 if (caught)
                 {
                     owner = 0;
                     SetMode(Mode.Held);
-                    lastHeld = -9f;
                     if (player.Vr)
                     {
-                        // put it in whichever hand is closer, so the next shot starts from a real grip
-                        bool left = (Palm(player.LeftHand, true) - c).magnitude < (Palm(player.RightHand, false) - c).magnitude;
-                        if (player.Hold(true) > 0.35f || player.Hold(false) > 0.35f) { holdL = left && player.Hold(true) > 0.35f; holdR = !holdL && player.Hold(false) > 0.35f; }
-                        else ballV.Hold(Palm(player.Dominant, player.LeftHanded), player.Dominant.rotation);
-                        Haptics.Pulse(left != player.LeftHanded ? false : true, 0.4f, 0.05f);
+                        // it goes straight into the shooting hand
+                        for (int i = 0; i < 2; i++) prevTrig[i] = player.RawTrigger(i == 0); // a trigger already down doesn't shoot
+                        ballV.Hold(Palm(player.Dominant, player.LeftHanded), player.Dominant.rotation);
+                        Haptics.Pulse(true, 0.4f, 0.05f);
                     }
                     Sfx.Dribble(c);
                 }
@@ -662,9 +663,9 @@ namespace Fieldhouse
             coach.Line(1, "");
             coach.Line(2, "Three keys, measured at the rim on every shot:");
             coach.Line(3, "ARC 45 deg in.  DEPTH 2 in past center.  CENTERED.");
-            coach.Line(5, player.Vr ? "Hold with grip or trigger, release as your arm extends," : "Look above the rim for arc. Hold click for power,", new Color(1f, 0.85f, 0.4f));
-            coach.Line(6, player.Vr ? "and snap your wrist for backspin." : "release to shoot.", new Color(1f, 0.85f, 0.4f));
-            coach.Line(7, "");
+            coach.Line(5, player.Vr ? "The ball is in your hand. Push it up at the rim," : "Look above the rim for arc. Hold click for power,", new Color(1f, 0.85f, 0.4f));
+            coach.Line(6, player.Vr ? "and TAP the trigger as your arm straightens." : "release to shoot.", new Color(1f, 0.85f, 0.4f));
+            coach.Line(7, player.Vr ? "Flick your wrist down for backspin." : "", new Color(1f, 0.85f, 0.4f));
         }
 
         void UpdateBoard()

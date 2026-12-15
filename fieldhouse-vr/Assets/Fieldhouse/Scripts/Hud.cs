@@ -152,11 +152,13 @@ namespace Fieldhouse
             if (player == null) return;
             float now = Time.unscaledTime;
             float ba = Mathf.Clamp01((bigUntil - now) / 0.6f) * Mathf.Clamp01((now - bigStart) / 0.35f);
+            float menuHide = player.MenuOpen ? 0f : 1f; // banners and hints step aside for the menu
+            ba *= menuHide;
             big.color = WithAlpha(big.color, ba);
             sub.color = WithAlpha(sub.color, ba);
             bandMat.SetColor("_TintColor", new Color(0f, 0f, 0f, 0.42f * ba));
             msgRoot.localScale = Vector3.one * (1f + (1f - ba) * 0.04f);
-            hint.color = WithAlpha(hint.color, Mathf.Clamp01((hintUntil - now) / 0.3f));
+            hint.color = WithAlpha(hint.color, Mathf.Clamp01((hintUntil - now) / 0.3f) * menuHide);
 
             if (player.Vr && net.root.gameObject.activeSelf)
             {

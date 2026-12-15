@@ -6,8 +6,8 @@ It teaches one real skill per sport, measures every rep the way a coach or a tra
 
 | Sport | Skill taught | Venue | Match |
 |---|---|---|---|
-| Baseball | **Swinging the bat**: timing, barrel control, attack angle | Night stadium, batting cage, pitching machine | Home Run Derby |
-| Basketball | **Shooting**: arc, depth and line, with backspin | Gym, regulation hoop, ball rebounder | Around the World |
+| Baseball | **Swinging the bat**: timing, barrel control, attack angle | Night ballpark: two-deck bowl with a crowd, light towers, video board, skyline; batting cage, pitching machine | Home Run Derby |
+| Basketball | **Shooting**: arc, depth and line, with backspin | Sunlit practice gym: maple floor with reflections, banners, bleachers; regulation hoop, ball rebounder | Around the World |
 
 | Lobby | Batting | Shooting match (with the network panel) |
 |---|---|---|
@@ -24,7 +24,7 @@ Four levels, chosen with 1–4 (VR: A):
 3. **Batting practice**: real BP speed (58–64 mph), moving around the zone.
 4. **Live arm**: a mix of fastballs (74–82 mph), changeups and curveballs, with balls and strikes. Adds plate discipline and pitch recognition.
 
-**VR**: the bat is attached to your bottom hand, and you swing it for real. Contact uses your actual bat speed and path.
+**VR**: the game starts you in the batter's box. The bat is in your right hand if you bat right, your left if you bat left (switch in the menu), and you swing it for real. Contact uses your actual bat speed and path. You only need room to swing, not to walk: once the headset tracks (or you recenter), you're put back in the box, and if you drift half a metre between pitches you slide back.
 **Desktop**: move the reticle to where the ball will cross the plate and click to swing. Timing and height are both yours.
 
 Contact uses a collision-efficiency bat model: exit velocity = q·pitch + (1+q)·bat speed, where q peaks at about 0.21 at the sweet spot (68 cm from the knob) and falls off toward the hands and the end. The off-centre distance between bat and ball turns into launch angle and spin. The flight uses drag and Magnus lift, and is scored against the real fence.
@@ -35,7 +35,7 @@ After every pitch the coach card shows **exit velocity, launch angle, distance, 
 
 Four levels: **Form shooting** (close, one spot), **Free throws**, **Around the world** (five spots around the key) and **Three-pointers**.
 
-**VR**: grip or trigger to hold the ball, then shoot it like a real ball. Release velocity comes from your hand's tracked velocity, and backspin from your wrist's angular velocity. An optional assist (0 / 35 / 70 %, stick click) evens out controller tracking noise in speed and line. **Your arc is never assisted.**
+**VR**: the ball is always in your shooting hand; there's nothing to squeeze. Push it up at the rim and **tap the trigger** (index finger, either hand) as your arm straightens. A tap with your arm still keeps the ball. Release velocity comes from your hand's tracked velocity, and backspin from your wrist's angular velocity. An optional assist (0 / 35 / 70 %, stick click) evens out controller tracking noise in speed and line. **Your arc is never assisted.**
 **Desktop**: look where you want the line. Looking higher adds arc (launch angle = look angle + 30°). Hold the mouse to charge power and release to shoot.
 
 Each shot is measured at the rim plane with the three numbers shooting coaches use: **entry angle (ideal 45°), depth (ideal about 2 in past centre) and left/right**, plus release angle, release speed and backspin. A 2 % error in release speed moves depth by about ±15 cm, which is the whole margin at the rim at 45°. The drill makes that visible.
@@ -67,11 +67,11 @@ Moving to real networking means replacing `Link` in `Net.cs` with a transport (N
 | 1–4 | A | Change level |
 | M | X | Start or stop the match |
 | G | Right stick click | Shooting assist |
-| H | | Switch to left-handed |
+| Esc | Menu button (left controller) | Menu: bat left or right, shoot left or right (set separately), network panel, go to batting / shooting / lobby |
 | Tab / N | B | Network panel / network conditions |
 | Backspace | Y | Back to the lobby |
 
-In the lobby, walk onto a pad to go to a drill.
+The game starts in batting practice. Switch drills from the menu, or walk onto a pad in the lobby.
 
 ## Running it
 
@@ -84,7 +84,7 @@ Start-Process -Wait $Unity "-batchmode -nographics -projectPath `"$PWD`" -buildW
 .\Build\Win\Fieldhouse.exe -screen-fullscreen 0 -screen-width 1600 -screen-height 900
 ```
 
-Dev switches: `-venue 0|1|2` (lobby, batting, shooting), `-auto` (the computer takes your swings and shots), `-match` with `-shots` (start the match), `-net 0|1|2` (network condition), `-shots <folder> [-count N] [-every S]` (save screenshots, then quit), `-netpanel`, `-fps N`.
+Dev switches: `-venue 0|1|2` (lobby, batting (the default), shooting), `-auto` (the computer takes your swings and shots), `-match` with `-shots` (start the match), `-net 0|1|2` (network condition), `-shots <folder> [-count N] [-every S]` (save screenshots, then quit), `-netpanel`, `-fps N`, `-tour` with `-shots` (fixed camera viewpoints around the venue, to check the world).
 
 ## Code map (`Assets/Fieldhouse/Scripts`)
 
@@ -97,9 +97,23 @@ Dev switches: `-venue 0|1|2` (lobby, batting, shooting), `-auto` (the computer t
 | `Pitching.cs` | Pitch generation and aim solver, plus the desktop swing model |
 | `Net.cs` | Simulated links, messages, session, snapshot interpolation and bots |
 | `Avatar.cs` | Three-point IK bodies for remote players |
-| `World.cs` | Procedural lobby, stadium and gym |
+| `World.cs`, `WorldLobby.cs`, `WorldDiamond.cs`, `WorldGym.cs` | Procedural lobby, ballpark and gym |
+| `Art.cs` | Generated textures (mowed grass, clay, maple, block, padding, crowd atlas), the night-sky cubemap, swept stands, light glows and beams, static batching, reflection probes |
 | `Player.cs`, `Hud.cs` | VR and desktop rig, input and world-space panels |
 | `Kit.cs`, `Meshes.cs`, `Tex.cs`, `Look.cs`, `Fx.cs`, `Audio.cs` | Shared with Breakpoint: materials, meshes, textures, post-processing, effects and synthesized audio |
+
+## How the venues stay cheap
+
+Everything is generated at load, behind the fade, and is built to stay well inside a VR frame:
+
+- **One shadow-casting light per venue.** The ballpark's light towers and roof banks are emissive panels with additive glows and faint haze cones, not real spot lights. The gym's sun casts the window patches; a few unshadowed point lights fill.
+- **Static batching.** Everything that never moves is merged at load (`Art.Batch`); the pitching machine, live hoop and pads stay separate.
+- **The crowd is one mesh** of alpha-tested cards from a 4x4 atlas, with gaps and empty seats: the whole bowl in one draw call.
+- **Reflections are captured once.** The gym and lobby floors use a box-projected probe rendered at load, not every frame.
+- **Small textures, detail maps.** Grass is a 256 px mowing pattern plus a tiled detail map; the night sky is a 512 px cubemap built once and kept.
+- **Contact-shadow blobs** under props instead of ambient occlusion.
+
+Measured in desktop mode (uncapped, 2560x1440, RTX 3070 Laptop): about 2 ms a frame in every venue. The 72 Hz headset budget is 13.9 ms.
 
 ## Limitations
 

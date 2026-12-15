@@ -16,13 +16,13 @@ namespace Fieldhouse
             roster = new Panel(a.root, at + new Vector3(-2.7f, 0.75f, 0), Vector3.zero, 5.0f, 7, 0.24f, new Color(0.02f, 0.04f, 0.09f, 0.94f), new Color(0.5f, 0.85f, 1f));
             howto = new Panel(a.root, at + new Vector3(2.7f, 0.75f, 0), Vector3.zero, 5.0f, 7, 0.24f, new Color(0.02f, 0.04f, 0.09f, 0.94f), new Color(1f, 0.8f, 0.4f));
             howto.Set("HOW IT WORKS",
-                player.Vr ? "Walk onto a pad to start a drill." : "WASD to walk, mouse to look. Walk onto a pad.",
+                player.Vr ? "Walk onto a pad, or pick a drill from the menu." : "WASD to walk, mouse to look. Walk onto a pad.",
                 "Every rep is measured, and the coach tells you",
                 "the one thing to fix next.",
                 "Practice solo, or press " + (player.Vr ? "X" : "M") + " for a match",
                 "against the other players in this session.",
-                player.Vr ? "B: network panel    Y: back to lobby" : "Tab: network   N: stress it   H: left/right-handed",
-                player.Vr ? "Stick click (shooting): assist" : "Backspace: back to the lobby");
+                player.Vr ? "Menu button: bat / shoot left or right" : "Esc: menu (bat / shoot left or right)",
+                player.Vr ? "B: network   Y: lobby   stick click: assist" : "Tab: network   N: stress it   Backspace: lobby");
             net.SpawnAvatars(a.dyn, Avatar.Kit.Coach, id => (Spot(id), 180f + id * 40f));
             Sfx.SetMusic(Sfx.Music.Calm);
             hud.Big("FIELDHOUSE", "Batting and shooting practice, together.", 3.5f, new Color(1f, 0.82f, 0.45f));

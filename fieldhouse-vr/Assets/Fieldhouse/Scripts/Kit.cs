@@ -103,6 +103,51 @@ namespace Fieldhouse
         }
 
         public static Material Sky() => new Material(Template("FH_Sky"));
+        public static Material SkyCube(Cubemap c) { var m = new Material(Template("FH_SkyCube")); m.SetTexture("_Tex", c); return m; }
+
+        /// <summary>
+        /// Lit with a coarse base map and a fine detail map (x2 multiply) on top. baseTiling and detailTiling are in
+        /// UV units of the mesh.
+        /// </summary>
+        public static Material Detailed(Color c, Texture2D baseMap, Texture2D baseNormal, Texture2D detail, Texture2D detailNormal,
+            Vector2 baseTiling, Vector2 detailTiling, float smooth = 0.3f, float bump = 1f, float detailBump = 1f, float metal = 0f)
+        {
+            var m = new Material(Template("FH_LitDetail"));
+            m.SetColor("_BaseColor", c);
+            m.SetFloat("_Smoothness", smooth);
+            m.SetFloat("_Metallic", metal);
+            if (baseMap != null) { m.SetTexture("_BaseMap", baseMap); m.SetTextureScale("_BaseMap", baseTiling); }
+            if (baseNormal != null) { m.SetTexture("_BumpMap", baseNormal); m.SetFloat("_BumpScale", bump); }
+            m.SetTexture("_DetailAlbedoMap", detail);
+            m.SetTexture("_DetailNormalMap", detailNormal);
+            m.SetFloat("_DetailNormalMapScale", detailBump);
+            m.SetFloat("_DetailAlbedoMapScale", 1f);
+            m.SetTextureScale("_DetailAlbedoMap", detailTiling);
+            return m;
+        }
+
+        /// <summary>Lit, alpha-tested at 0.5, double-sided (crowd cards, foliage, perforated signs).</summary>
+        public static Material Cutout(Texture2D tex, Color c, float smooth = 0.1f)
+        {
+            var m = new Material(Template("FH_Cutout"));
+            m.SetColor("_BaseColor", c);
+            m.SetTexture("_BaseMap", tex);
+            m.SetFloat("_Smoothness", smooth);
+            return m;
+        }
+
+        /// <summary>Lit with a given albedo texture (and optional normal map), for one-off generated textures.</summary>
+        public static Material Textured(Texture2D tex, Texture2D normal, Color c, float smooth = 0.3f, float metal = 0f, Vector2? tiling = null, float bump = 1f)
+        {
+            var m = new Material(Template("FH_Lit"));
+            m.SetColor("_BaseColor", c);
+            m.SetFloat("_Smoothness", smooth);
+            m.SetFloat("_Metallic", metal);
+            m.SetTexture("_BaseMap", tex);
+            if (normal != null) { m.SetTexture("_BumpMap", normal); m.SetFloat("_BumpScale", bump); }
+            if (tiling.HasValue) m.SetTextureScale("_BaseMap", tiling.Value);
+            return m;
+        }
     }
 
     /// <summary>Construction helpers for procedural and primitive geometry.</summary>

@@ -60,6 +60,7 @@ namespace Fieldhouse
         public Player Player { get; private set; }
         public Hud Hud { get; private set; }
         public Session Net { get; private set; }
+        public Menu Menu { get; private set; }
         public Venue Venue => venue;
         /// <summary>Dev: "-auto" lets a bot drive the local player's drill input (for screenshots without a person).</summary>
         public static bool Auto;
@@ -88,9 +89,12 @@ namespace Fieldhouse
             Hud = new GameObject("HUD").AddComponent<Hud>();
             Hud.Init(Player);
             Net = new Session(Player);
+            Menu = new GameObject("Menu").AddComponent<Menu>();
+            Menu.Init(this);
             Player.SetFade(1f);
 
-            int start = 0;
+            // straight into the batter's box: no walking needed to start (-venue 0 opens the lobby, 2 the gym)
+            int start = 1;
             var args = System.Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length; i++)
             {
@@ -177,11 +181,6 @@ namespace Fieldhouse
                 if (!Hud.NetShown) Hud.ToggleNet();
             }
             if (Hud.NetShown) Hud.net.Set("SESSION   room FH-4821", Net.PanelLines());
-            if (Player.HandPressed)
-            {
-                Player.SetLeftHanded(!Player.LeftHanded);
-                Hud.Hint(Player.LeftHanded ? "Left-handed: bats left, shoots left" : "Right-handed: bats right, shoots right", 2f);
-            }
             if (Player.BackPressed && VenueIndex != 0) Go(0);
         }
     }

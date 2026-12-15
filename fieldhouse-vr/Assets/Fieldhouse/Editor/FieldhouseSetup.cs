@@ -74,6 +74,8 @@ namespace Fieldhouse.EditorTools
             Set("m_SoftShadowsSupported", p => p.boolValue = true);
             Set("m_AdditionalLightsRenderingMode", p => p.intValue = 1);
             Set("m_AdditionalLightsPerObjectLimit", p => p.intValue = 4);
+            // the gym's reflection probe is box-projected so the glossy floor reflects the lights where they are
+            Set("m_ReflectionProbeBoxProjection", p => p.boolValue = true);
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(urp);
 
@@ -109,6 +111,26 @@ namespace Fieldhouse.EditorTools
                 m.SetFloat("_Cull", 0f);
                 m.doubleSidedGI = true;
             });
+            // a coarse base map times a fine tiling detail map: big surfaces (mowed outfield, maple floor) look sharp
+            // up close and patterned from afar without large textures
+            MakeMaterial("FH_LitDetail", lit, m =>
+            {
+                m.EnableKeyword("_NORMALMAP");
+                m.EnableKeyword("_DETAIL_MULX2");
+                m.SetTexture("_DetailAlbedoMap", Texture2D.grayTexture);
+                m.SetTexture("_DetailNormalMap", Texture2D.normalTexture);
+            });
+            // alpha-tested, double-sided: the crowd cards
+            MakeMaterial("FH_Cutout", lit, m =>
+            {
+                m.EnableKeyword("_ALPHATEST_ON");
+                m.SetFloat("_AlphaClip", 1f);
+                m.SetFloat("_Cutoff", 0.5f);
+                m.SetFloat("_Cull", 0f);
+                m.renderQueue = (int)RenderQueue.AlphaTest;
+                m.SetOverrideTag("RenderType", "TransparentCutout");
+            });
+            MakeMaterial("FH_SkyCube", Shader.Find("Skybox/Cubemap"), null);
             MakeMaterial("FH_Additive", Shader.Find("Legacy Shaders/Particles/Additive"), null);
             MakeMaterial("FH_AlphaBlend", Shader.Find("Legacy Shaders/Particles/Alpha Blended"), null);
             MakeMaterial("FH_Sky", Shader.Find("Skybox/Procedural"), null);

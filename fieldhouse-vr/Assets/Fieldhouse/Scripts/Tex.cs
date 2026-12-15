@@ -21,7 +21,7 @@ namespace Fieldhouse
 
         // ------------------------------------------------------------------ noise
 
-        static float Hash(int x, int y, int seed)
+        internal static float Hash(int x, int y, int seed)
         {
             unchecked
             {
@@ -32,7 +32,7 @@ namespace Fieldhouse
         }
 
         /// <summary>Tileable value noise with integer period p over the unit square.</summary>
-        static float Value(float u, float v, int p, int seed)
+        internal static float Value(float u, float v, int p, int seed)
         {
             float x = u * p, y = v * p;
             int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y);
@@ -44,7 +44,7 @@ namespace Fieldhouse
             return Mathf.Lerp(Mathf.Lerp(a, b, fx), Mathf.Lerp(c, d, fx), fy);
         }
 
-        static float Fbm(float u, float v, int p, int oct, int seed, float gain = 0.5f)
+        internal static float Fbm(float u, float v, int p, int oct, int seed, float gain = 0.5f)
         {
             float sum = 0, amp = 1, norm = 0;
             for (int i = 0; i < oct; i++)
@@ -58,7 +58,7 @@ namespace Fieldhouse
         }
 
         /// <summary>Tileable Voronoi: distance to nearest and second-nearest cell point, plus the cell id.</summary>
-        static void Voronoi(float u, float v, int p, int seed, out float f1, out float f2, out float id)
+        internal static void Voronoi(float u, float v, int p, int seed, out float f1, out float f2, out float id)
         {
             float x = u * p, y = v * p;
             int cx = Mathf.FloorToInt(x), cy = Mathf.FloorToInt(y);

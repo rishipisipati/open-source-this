@@ -129,16 +129,16 @@ Get-ChildItem "$env:USERPROFILE\AppData\LocalLow" -Recurse -Filter Player.log |
   Select-String -Pattern "Exception|NullReference"
 ```
 
-There should be no matches. Lines starting `[XR]` that mention `XR_ERROR_FORM_FACTOR_UNAVAILABLE` are expected with no headset connected: the game falls back to desktop mode. To check visually, take a screenshot. You should see the lobby: a light training hall with "FIELDHOUSE" on the back wall, SESSION and HOW IT WORKS boards, three other players standing around, a green BATTING pad on the left and an orange SHOOTING pad on the right.
+There should be no matches. Lines starting `[XR]` that mention `XR_ERROR_FORM_FACTOR_UNAVAILABLE` are expected with no headset connected: the game falls back to desktop mode. To check visually, take a screenshot. You should see batting practice: a night stadium seen from the batter's box, with the pitching machine on the mound straight ahead and the coach card at the lower left. (`-venue 0` starts in the lobby instead.)
 
 **Dev switches** (add them to the command above; all are off by default):
 
 | Switch | What it does |
 |---|---|
-| `-venue N` | Start in venue N: 0 lobby, 1 batting (stadium), 2 shooting (gym). |
+| `-venue N` | Start in venue N: 0 lobby, 1 batting (stadium, the default), 2 shooting (gym). |
 | `-auto` | The computer takes your swings and shots, so a drill runs unattended. |
 | `-net N` | Start with network condition N: 0 normal, 1 congested, 2 terrible. |
-| `-shots <folder>` | Save screenshots into the folder, then quit. Default: 10, every 2.2 s. Change them with `-count N` and `-every S`. Add `-match` to start the venue's match, and `-netpanel` to show the network panel. |
+| `-shots <folder>` | Save screenshots into the folder, then quit. Default: 10, every 2.2 s. Change them with `-count N` and `-every S`. Add `-match` to start the venue's match, `-netpanel` to show the network panel, and `-tour` to take each shot from a fixed viewpoint around the venue. |
 | `-fps N` | Cap the desktop frame rate (72 matches the headset) and write `[Perf] desktop` timing lines to Player.log every 5 s. Use it to compare GPU load between scenes fairly. |
 | `-captureAudio <wav>` | Record the game's own audio mix to a WAV file (plus `<wav>.start.txt` with the UTC start time), for lining up with a screen recording. |
 
@@ -152,11 +152,12 @@ There should be no matches. Lines starting `[XR]` that mention `XR_ERROR_FORM_FA
 | Shooting: aim / shoot | Look at the line (look higher for more arc) / hold click to charge, release to shoot |
 | Change level | 1–4 |
 | Start or stop the match (Derby / Around the World) | M |
-| Shooting assist / left-handed | G / H |
+| Shooting assist | G |
+| Menu: bat left or right, shoot left or right, network panel, go to batting / shooting / lobby | Esc |
 | Network panel / network conditions | Tab / N |
 | Back to the lobby | Backspace |
 
-In the lobby, walk onto the green pad for batting or the orange pad for shooting.
+The game starts in batting practice. Switch drills from the menu, or in the lobby walk onto the green pad for batting or the orange pad for shooting.
 
 ## 7. Play in VR on Windows (Meta Quest + Link) **[HUMAN]**
 
@@ -167,7 +168,7 @@ This needs a headset, so the person must do the physical steps. You can guide th
 3. In the Unity editor: **Edit → Project Settings → XR Plug-in Management**, Windows (desktop) tab, tick **OpenXR**. Under **XR Plug-in Management → OpenXR**, add **Oculus Touch Controller Profile** to *Interaction Profiles*. Open **Project Validation** and click **Fix All**.
 4. Press **Play** in the editor. The game detects the headset and starts in VR. Or rebuild with step 4; the built exe also starts in VR when Link is active.
 
-VR controls: left stick moves, right stick snap-turns. Batting: the bat follows your bottom hand, so take a real swing. Shooting: grip or trigger to hold the ball, and shoot it like a real ball. A changes level, X starts the match, B shows the network panel, Y goes back to the lobby, and right stick click sets the shooting assist.
+VR controls: left stick moves, right stick snap-turns. The game starts you in the batter's box, and you only need room to swing your arms: the drills keep you on your spot. Batting: the bat is in your right hand (left if you bat left), so take a real swing. Shooting: the ball is always in your shooting hand; push it up at the rim and tap the index-finger trigger as your arm straightens. A changes level, X starts the match, B shows the network panel, Y goes back to the lobby, and right stick click sets the shooting assist. The menu button on the left controller opens the menu: point a controller at a row and pull the trigger to switch batting side or shooting hand, or to go to another drill.
 
 ## 8. Build to a Quest (standalone, optional)
 

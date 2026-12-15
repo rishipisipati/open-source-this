@@ -144,15 +144,17 @@ There should be no matches. To check visually, take a screenshot. You should see
 
 | | |
 |---|---|
-| Capture mouse | Click the window (Esc releases it) |
+| Capture mouse | Click the window |
 | Move / look | WASD / mouse |
-| Attack (tap up to 3x for a combo) | Left mouse |
+| Cut (click twice for a cross cut) | Left mouse |
+| Stab (finishes a guardian whose posture is broken) | F or a mouse side button |
 | Guard (press just before a hit to deflect) | Right mouse |
 | Lock on | Q or middle mouse |
 | Dash / duck / drink | Space / Ctrl or C / R |
-| Leave a fight | Backspace |
+| Pause menu (also releases the mouse) | Esc |
+| Leave a fight | Backspace, or **Leave this fight** in the pause menu |
 
-Walk into a gate to fight its boss. Left gate: the Bell Warden. Right gate: the Moonlit Lancer.
+There are ten gates around the hall, each with a guardian's name over it. Walk through one to fight that guardian. The practice dummy to the left of the notice board teaches the rules on the first visit.
 
 ## 7. Play in VR on Windows (Meta Quest + Link) **[HUMAN]**
 
@@ -163,7 +165,7 @@ This needs a headset, so the person must do the physical steps. You can guide th
 3. In the Unity editor: **Edit → Project Settings → XR Plug-in Management**, Windows (desktop) tab, tick **OpenXR**. Under **XR Plug-in Management → OpenXR**, add **Oculus Touch Controller Profile** to *Interaction Profiles*. Open **Project Validation** and click **Fix All**.
 4. Press **Play** in the editor. The game detects the headset and starts in VR. Or rebuild with step 4; the built exe also starts in VR when Link is active.
 
-VR controls: left stick moves, right stick snap-turns, A dashes. Hold the sword across your body to guard and swing it to attack. Raise the left hand to your mouth and press X to drink. You physically duck and step.
+VR controls: left stick moves, right stick snap-turns, A dashes, and the Menu button (or B / Y) pauses. Hold the sword across your body to guard. Cut diagonally from up high, and push the tip straight in to stab. Raise the gourd to your mouth and press X to drink. You physically duck and step. If you're left-handed, switch the sword hand in the pause menu, which also swaps A and X.
 
 ## 8. Build to a Quest (standalone, optional)
 
