@@ -67,11 +67,20 @@ Moving to real networking means replacing `Link` in `Net.cs` with a transport (N
 | 1–4 | A | Change level |
 | M | X | Start or stop the match |
 | G | Right stick click | Shooting assist |
-| Esc | Menu button (left controller) | Menu: bat left or right, shoot left or right (set separately), network panel, go to batting / shooting / lobby |
+| Esc | Menu button (left controller) | Menu: your height (VR), bat left or right, shoot left or right (set separately), network panel, go to batting / shooting / lobby |
 | Tab / N | B | Network panel / network conditions |
 | Backspace | Y | Back to the lobby |
 
 The game starts in batting practice. Switch drills from the menu, or walk onto a pad in the lobby.
+
+### Fitting the game to your height (VR)
+
+A swing only feels right if the game puts you at your real height. The game uses Quest's floor-level tracking, so your eyes sit at the height Quest measures above the floor it has stored. That stored floor is often a few centimetres off, and an error of a few centimetres changes where the ball arrives relative to your real swing by the same amount. So on first launch in VR, before the first pitch, the game runs a two-step calibration that takes about ten seconds:
+
+1. **Floor.** Touch the floor with either controller and pull its trigger. The game takes the lowest point that controller reached, and moves the whole tracked space so that point is the game's floor. A/X keeps Quest's floor.
+2. **Height.** Stand tall, look ahead, and pull a trigger. Your eye height on the corrected floor, plus 11 cm to the top of your head, is your height. It's shown in feet/inches and cm. If the number is off, the stick changes it 1 cm at a time by moving the floor, since the floor is the only measurement that can be wrong. Then save with the trigger or A/X.
+
+It's saved for next time, and **Height** in the menu runs it again. Your height sets the strike zone and the tee height, how far off the plate you stand (taller batters stand a little farther off), and the height of the coach's card. The game logs the result as `[Calib]` lines in `Player.log`. Without a calibration, the game falls back to the tallest head height it has seen.
 
 ## Running it
 
@@ -84,7 +93,7 @@ Start-Process -Wait $Unity "-batchmode -nographics -projectPath `"$PWD`" -buildW
 .\Build\Win\Fieldhouse.exe -screen-fullscreen 0 -screen-width 1600 -screen-height 900
 ```
 
-Dev switches: `-venue 0|1|2` (lobby, batting (the default), shooting), `-auto` (the computer takes your swings and shots), `-match` with `-shots` (start the match), `-net 0|1|2` (network condition), `-shots <folder> [-count N] [-every S]` (save screenshots, then quit), `-netpanel`, `-fps N`, `-tour` with `-shots` (fixed camera viewpoints around the venue, to check the world).
+Dev switches: `-venue 0|1|2` (lobby, batting (the default), shooting), `-auto` (the computer takes your swings and shots), `-match` with `-shots` (start the match), `-net 0|1|2` (network condition), `-shots <folder> [-count N] [-every S]` (save screenshots, then quit), `-netpanel`, `-fps N`, `-tour` with `-shots` (fixed camera viewpoints around the venue, to check the world), `-calib` with `-shots` (step through the height calibration panels; desktop never saves a calibration).
 
 ## Code map (`Assets/Fieldhouse/Scripts`)
 
@@ -100,6 +109,7 @@ Dev switches: `-venue 0|1|2` (lobby, batting (the default), shooting), `-auto` (
 | `World.cs`, `WorldLobby.cs`, `WorldDiamond.cs`, `WorldGym.cs` | Procedural lobby, ballpark and gym |
 | `Art.cs` | Generated textures (mowed grass, clay, maple, block, padding, crowd atlas), the night-sky cubemap, swept stands, light glows and beams, static batching, reflection probes |
 | `Player.cs`, `Hud.cs` | VR and desktop rig, input and world-space panels |
+| `Calibration.cs` | VR floor and height calibration: floor touch, stand tall, check and save |
 | `Kit.cs`, `Meshes.cs`, `Tex.cs`, `Look.cs`, `Fx.cs`, `Audio.cs` | Shared with Breakpoint: materials, meshes, textures, post-processing, effects and synthesized audio |
 
 ## How the venues stay cheap

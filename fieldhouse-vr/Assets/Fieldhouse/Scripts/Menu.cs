@@ -38,6 +38,12 @@ namespace Fieldhouse
             player = g.Player;
             items.Add(new Item { label = () => "Bats            " + Choice(player.BatsLeft, "Left", "Right"), activate = () => SetBats(!player.BatsLeft) });
             items.Add(new Item { label = () => "Shoots          " + Choice(player.LeftHanded, "Left", "Right"), activate = () => SetShoots(!player.LeftHanded) });
+            items.Add(new Item
+            {
+                label = () => "Height          " + (!player.Vr ? "VR only" : player.HeightCalibrated ? Player.FeetInches(player.BodyHeight) + "  - redo" : "not set  - fit to you"),
+                activate = () => { Close(); g.Calib.Begin(); },
+                enabled = () => player.Vr,
+            });
             items.Add(new Item { label = () => "Network panel   " + (g.Hud.NetShown ? "On" : "Off"), activate = () => g.Hud.ToggleNet() });
             // switch drills from where you stand: nobody has to walk to a pad
             items.Add(new Item { label = () => "Go to batting", activate = () => { Close(); g.Go(1); }, enabled = () => g.VenueIndex != 1 });
@@ -118,6 +124,7 @@ namespace Fieldhouse
         void Update()
         {
             if (player == null) return;
+            if (player.Calibrating || game.Calib.EndedFrame == Time.frameCount) return; // the calibration owns the controls
             if (player.MenuPressed) { Toggle(); return; }
             if (!Open) return;
 

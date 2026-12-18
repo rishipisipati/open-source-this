@@ -21,7 +21,7 @@ namespace Fieldhouse
                 "the one thing to fix next.",
                 "Practice solo, or press " + (player.Vr ? "X" : "M") + " for a match",
                 "against the other players in this session.",
-                player.Vr ? "Menu button: bat / shoot left or right" : "Esc: menu (bat / shoot left or right)",
+                player.Vr ? "Menu button: your height, bat / shoot sides" : "Esc: menu (bat / shoot left or right)",
                 player.Vr ? "B: network   Y: lobby   stick click: assist" : "Tab: network   N: stress it   Backspace: lobby");
             net.SpawnAvatars(a.dyn, Avatar.Kit.Coach, id => (Spot(id), 180f + id * 40f));
             Sfx.SetMusic(Sfx.Music.Calm);

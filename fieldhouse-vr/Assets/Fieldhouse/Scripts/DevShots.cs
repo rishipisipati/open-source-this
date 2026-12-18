@@ -60,6 +60,7 @@ namespace Fieldhouse
             bool demoMatch = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-match") >= 0;
             tour = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-tour") >= 0;
             bool devMenu = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-menu") >= 0;
+            bool devCalib = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-calib") >= 0;
             for (int k = 0; k < count; k++)
             {
                 while (Time.realtimeSinceStartup - t0 < 3.5f + k * every) yield return null;
@@ -72,9 +73,15 @@ namespace Fieldhouse
                     if (k == 2) Game.I.Menu.Close();
                     if (k == count - 2) { Game.I.Menu.Show(); Game.I.Menu.DevPress(0); Game.I.Menu.Close(); }
                 }
+                if (devCalib && Game.I != null)
+                {
+                    // floor, height, check, closed (desktop never saves a calibration)
+                    if (k == 0) Game.I.Calib.Begin();
+                    else if (k <= 3) Game.I.Calib.DevAdvance();
+                }
                 if (k == 0 && Game.I != null && Game.I.Hud != null && System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-netpanel") >= 0) Game.I.Hud.ToggleNet();
                 shot = k;
-                if (tour) { yield return null; yield return null; }
+                if (tour || devCalib) { yield return null; yield return null; }
                 ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"shot_{k:00}.png"));
                 Debug.Log($"[Shots] shot_{k:00}");
             }

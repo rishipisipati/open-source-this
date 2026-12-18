@@ -54,9 +54,23 @@ namespace Fieldhouse
         public System.Func<Vector3, Vector3> ClampArea = p => p;
 
         public Vector3 HeadPos => Head.position;
-        public float HeadHeight => Head.position.y - transform.position.y;
-        /// <summary>Tallest head height seen: lets the strike zone and the release point fit each player.</summary>
+        /// <summary>Eye height above the floor (the corrected floor, once calibrated).</summary>
+        public float HeadHeight => Head.position.y - transform.position.y + floorOffset;
+        /// <summary>Standing eye height: the calibrated one, else the tallest head height seen. Fits the strike zone, tee and stance to each player.</summary>
         public float StandingHeight => standingHeight;
+        /// <summary>Top of the head: eye height plus the eye-to-crown distance of an average adult.</summary>
+        public float BodyHeight => standingHeight + EyeToCrown;
+        public const float EyeToCrown = 0.11f;
+
+        /// <summary>
+        /// The calibration step is up (Calibration.cs). Like the menu, it pauses drill input and walking.
+        /// </summary>
+        public bool Calibrating;
+        /// <summary>VR: how far the rig is raised so the floor you touched is the game's floor. Undoes an off Quest floor.</summary>
+        public float FloorOffset => floorOffset;
+        public bool HeightCalibrated => calibratedEye > 0f;
+        public const string FloorKey = "fieldhouse.floorOffset", EyeKey = "fieldhouse.eyeHeight";
+        float floorOffset, calibratedEye = -1f;
         public float Yaw => yaw;
         public float Pitch => pitch;
 
@@ -160,6 +174,53 @@ namespace Fieldhouse
             BindInputs();
             LeftHanded = PlayerPrefs.GetInt(LeftyKey, 0) == 1;
             BatsLeft = PlayerPrefs.GetInt(BatsLeftKey, LeftHanded ? 1 : 0) == 1;
+            if (Vr)
+            {
+                floorOffset = PlayerPrefs.GetFloat(FloorKey, 0f);
+                calibratedEye = PlayerPrefs.GetFloat(EyeKey, -1f);
+                if (calibratedEye > 0f) standingHeight = calibratedEye;
+                transform.position = new Vector3(transform.position.x, floorOffset, transform.position.z);
+                Debug.Log(HeightCalibrated
+                    ? $"[Calib] saved: floor {floorOffset * 100f:+0.0;-0.0} cm, eye {calibratedEye:0.000} m, height {FeetInches(BodyHeight)}"
+                    : "[Calib] not calibrated yet: Quest's floor, height from the tallest head pose");
+            }
+        }
+
+        /// <summary>Raise (or lower) the whole tracked space so the touched floor sits on the game's floor.</summary>
+        public void SetFloorOffset(float v)
+        {
+            if (!Vr) return;
+            floorOffset = v;
+            transform.position = new Vector3(transform.position.x, v, transform.position.z);
+        }
+
+        /// <summary>Lock in a measured standing eye height (on the corrected floor) and save both, for next time.</summary>
+        public void SaveCalibration(float eye)
+        {
+            calibratedEye = eye;
+            standingHeight = eye;
+            PlayerPrefs.SetFloat(FloorKey, floorOffset);
+            PlayerPrefs.SetFloat(EyeKey, eye);
+            PlayerPrefs.Save();
+            PlaceEpoch++; // the drill places you again, with the stance for your height (and wherever the floor touch took you)
+            Debug.Log($"[Calib] set: floor {floorOffset * 100f:+0.0;-0.0} cm, eye {eye:0.000} m, height {FeetInches(BodyHeight)}");
+        }
+
+        /// <summary>Put back what was saved (a calibration cancelled half way).</summary>
+        public void RestoreCalibration(float floor, float eye)
+        {
+            SetFloorOffset(floor);
+            calibratedEye = eye;
+            if (eye > 0f) standingHeight = eye;
+            if (Vr) PlaceEpoch++;
+        }
+
+        public float SavedEye => calibratedEye;
+
+        public static string FeetInches(float m)
+        {
+            int inches = Mathf.RoundToInt(m / 0.0254f);
+            return $"{inches / 12}' {inches % 12}\"  ({m * 100f:0} cm)";
         }
 
         public void SetLeftHanded(bool on)
@@ -242,7 +303,7 @@ namespace Fieldhouse
 
         bool Captured => Cursor.lockState == CursorLockMode.Locked;
         float captureGrace;
-        bool Live => !MenuOpen;
+        bool Live => !MenuOpen && !Calibrating;
         public bool FirePressed => Live && !Vr && Captured && Time.unscaledTime > captureGrace && fire.WasPressedThisFrame();
         public bool FireHeld => Live && !Vr && Captured && Time.unscaledTime > captureGrace && fire.IsPressed();
         public bool FireReleased => !Vr && Captured && fire.WasReleasedThisFrame();
@@ -382,9 +443,12 @@ namespace Fieldhouse
             float dt = Time.deltaTime;
             if (Vr)
             {
-                float h = HeadHeight;
-                if (h > standingHeight || standingHeight == EyeHeight) standingHeight = Mathf.Max(1.0f, h);
-                else standingHeight = Mathf.Max(1.0f, standingHeight - dt * 0.005f);
+                if (!HeightCalibrated)
+                {
+                    float h = HeadHeight;
+                    if (h > standingHeight || standingHeight == EyeHeight) standingHeight = Mathf.Max(1.0f, h);
+                    else standingHeight = Mathf.Max(1.0f, standingHeight - dt * 0.005f);
+                }
                 // the first tracked head pose: now we know where in the room you stand
                 bool tracked = Head.localPosition.sqrMagnitude > 0.01f;
                 if (tracked && !headTracked) PlaceEpoch++;
@@ -392,7 +456,7 @@ namespace Fieldhouse
             }
             else FlatLook();
 
-            if (!InputLocked && !MenuOpen) Locomotion(dt);
+            if (!InputLocked && !MenuOpen && !Calibrating) Locomotion(dt);
             var c = ClampArea(Head.position);
             transform.position += Geo.Flat(c - Head.position);
         }

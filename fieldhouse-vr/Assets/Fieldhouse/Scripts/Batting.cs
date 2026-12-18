@@ -166,8 +166,15 @@ namespace Fieldhouse
         static Vector3 SpectatorSpot(int id) => id == 0 ? new Vector3(-2.9f, 0, -3.9f) : new Vector3(-3.6f - id * 1.25f, 0, -2.6f + id * 0.7f);
         static float SpectatorYaw(int id) => id == 0 ? 25f : 60f;
 
-        /// <summary>VR: where your head goes in the box (a stance just off the plate, facing it).</summary>
-        Vector3 StanceHead() => BoxFeet(Side(0)) + new Vector3(-0.1f * Side(0), 0, 0);
+        /// <summary>
+        /// VR: where your head goes in the box (a stance just off the plate, facing it). Reach grows with height, so a taller
+        /// batter stands a little farther off the plate (3 cm per 10 cm of height from 1.80 m, at most 6 cm either way).
+        /// </summary>
+        Vector3 StanceHead()
+        {
+            float reach = player.Vr ? Mathf.Clamp((player.BodyHeight - 1.80f) * 0.3f, -0.06f, 0.06f) : 0f;
+            return BoxFeet(Side(0)) + new Vector3(-(0.1f + reach) * Side(0), 0, 0);
+        }
         int placedEpoch = -1;
 
         void PlaceLocalBatter()
@@ -180,7 +187,8 @@ namespace Fieldhouse
                 placedEpoch = player.PlaceEpoch;
                 player.Teleport(StanceHead(), 90f * side);
                 // the coach's card hangs on the cage side, in view when you look out toward the machine
-                var at = new Vector3(-2.0f * side, 1.75f, 1.7f);
+                // at your eye line (a touch above), whatever your height
+                var at = new Vector3(-2.0f * side, Mathf.Clamp(player.StandingHeight + 0.1f, 1.4f, 2.0f), 1.7f);
                 coach.root.position = at;
                 coach.root.rotation = Quaternion.LookRotation(Geo.Flat(at - (feet + Vector3.up * 1.6f)));
             }
@@ -208,7 +216,7 @@ namespace Fieldhouse
                 game.Blink(PlaceLocalBatter);
                 nextPitchAt = Mathf.Max(nextPitchAt, Time.time + 1.5f);
             }
-            else if (!pitchLive && Geo.Flat(player.HeadPos - StanceHead()).magnitude > 0.5f)
+            else if (!pitchLive && !player.Calibrating && Geo.Flat(player.HeadPos - StanceHead()).magnitude > 0.5f)
             {
                 var to = StanceHead();
                 game.Blink(() => player.HoldOver(to));

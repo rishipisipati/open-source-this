@@ -61,7 +61,9 @@ namespace Fieldhouse
         public Hud Hud { get; private set; }
         public Session Net { get; private set; }
         public Menu Menu { get; private set; }
+        public Calibration Calib { get; private set; }
         public Venue Venue => venue;
+        bool calibOffered;
         /// <summary>Dev: "-auto" lets a bot drive the local player's drill input (for screenshots without a person).</summary>
         public static bool Auto;
 
@@ -91,6 +93,8 @@ namespace Fieldhouse
             Net = new Session(Player);
             Menu = new GameObject("Menu").AddComponent<Menu>();
             Menu.Init(this);
+            Calib = new GameObject("Calibration").AddComponent<Calibration>();
+            Calib.Init(this);
             Player.SetFade(1f);
 
             // straight into the batter's box: no walking needed to start (-venue 0 opens the lobby, 2 the gym)
@@ -169,6 +173,12 @@ namespace Fieldhouse
         void Update()
         {
             if (busy || venue == null) return;
+            // first time in VR: fit the game to you before the first pitch (once the headset is tracking, so there's a head to measure)
+            if (!calibOffered && Player.Vr && !Player.HeightCalibrated && Player.HeadHeight > 0.5f && !Player.MenuOpen)
+            {
+                calibOffered = true;
+                Calib.Begin();
+            }
             float dt = Time.deltaTime;
             Net.Tick(dt);
             venue.Tick(dt);

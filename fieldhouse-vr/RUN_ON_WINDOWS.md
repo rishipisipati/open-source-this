@@ -138,7 +138,7 @@ There should be no matches. Lines starting `[XR]` that mention `XR_ERROR_FORM_FA
 | `-venue N` | Start in venue N: 0 lobby, 1 batting (stadium, the default), 2 shooting (gym). |
 | `-auto` | The computer takes your swings and shots, so a drill runs unattended. |
 | `-net N` | Start with network condition N: 0 normal, 1 congested, 2 terrible. |
-| `-shots <folder>` | Save screenshots into the folder, then quit. Default: 10, every 2.2 s. Change them with `-count N` and `-every S`. Add `-match` to start the venue's match, `-netpanel` to show the network panel, and `-tour` to take each shot from a fixed viewpoint around the venue. |
+| `-shots <folder>` | Save screenshots into the folder, then quit. Default: 10, every 2.2 s. Change them with `-count N` and `-every S`. Add `-match` to start the venue's match, `-netpanel` to show the network panel, `-tour` to take each shot from a fixed viewpoint around the venue, and `-calib` to step through the height calibration panels. |
 | `-fps N` | Cap the desktop frame rate (72 matches the headset) and write `[Perf] desktop` timing lines to Player.log every 5 s. Use it to compare GPU load between scenes fairly. |
 | `-captureAudio <wav>` | Record the game's own audio mix to a WAV file (plus `<wav>.start.txt` with the UTC start time), for lining up with a screen recording. |
 
@@ -167,6 +167,8 @@ This needs a headset, so the person must do the physical steps. You can guide th
 2. Connect the headset with a Link cable or Air Link, and enter Link mode in the headset.
 3. In the Unity editor: **Edit → Project Settings → XR Plug-in Management**, Windows (desktop) tab, tick **OpenXR**. Under **XR Plug-in Management → OpenXR**, add **Oculus Touch Controller Profile** to *Interaction Profiles*. Open **Project Validation** and click **Fix All**.
 4. Press **Play** in the editor. The game detects the headset and starts in VR. Or rebuild with step 4; the built exe also starts in VR when Link is active.
+
+First launch in VR: before the first pitch, a panel asks the person to touch the floor with a controller and pull its trigger, then stand tall and pull a trigger. This fits the game to their real height. Check that the height shown matches theirs. If it doesn't, the stick nudges it 1 cm at a time; then save with the trigger. It's saved, and **Height** in the menu runs it again.
 
 VR controls: left stick moves, right stick snap-turns. The game starts you in the batter's box, and you only need room to swing your arms: the drills keep you on your spot. Batting: the bat is in your right hand (left if you bat left), so take a real swing. Shooting: the ball is always in your shooting hand; push it up at the rim and tap the index-finger trigger as your arm straightens. A changes level, X starts the match, B shows the network panel, Y goes back to the lobby, and right stick click sets the shooting assist. The menu button on the left controller opens the menu: point a controller at a row and pull the trigger to switch batting side or shooting hand, or to go to another drill.
 
