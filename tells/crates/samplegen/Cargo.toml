@@ -1,0 +1,23 @@
+[package]
+name = "tells-samplegen"
+description = "Synthetic Meta/WhatsApp export generator (library + CLI). Fictional data only."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "tells-samplegen"
+path = "src/main.rs"
+
+[dependencies]
+tells-core.workspace = true
+serde_json.workspace = true
+miniz_oxide.workspace = true
+rand_chacha.workspace = true
+rand_core.workspace = true
+
+[lints]
+workspace = true

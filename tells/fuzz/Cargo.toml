@@ -1,0 +1,42 @@
+# Coverage-guided fuzzing for the three parser entry points (cargo-fuzz / libFuzzer).
+# Needs nightly and cargo-fuzz; not run in CI or in the build sandbox:
+#   cargo install cargo-fuzz
+#   cd fuzz && cargo +nightly fuzz run zip      # or: json, whatsapp
+# The seeded, deterministic version of these runs in `cargo test` (crates/core/tests/fuzz_entry.rs).
+[package]
+name = "tells-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+tells-core = { path = "../crates/core" }
+
+# Own workspace, so the main workspace never builds this.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "zip"
+path = "fuzz_targets/zip.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "json"
+path = "fuzz_targets/json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "whatsapp"
+path = "fuzz_targets/whatsapp.rs"
+test = false
+doc = false
+bench = false

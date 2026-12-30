@@ -1,0 +1,142 @@
+/*
+ * Tells design tokens (direction A, "Field notebook"). Tailwind 4.
+ * npm packages (bundled, no CDN):
+ *   @fontsource-variable/literata            headings and finding sentences
+ *   @fontsource-variable/schibsted-grotesk   interface text and figures
+ *
+ * Use from app.css:  @import "tailwindcss";  @import "./tokens.css";
+ *
+ * Dark mode follows prefers-color-scheme only (no in-app switch, nothing stored).
+ * The variables below are redefined in the media query, so utilities such as
+ * bg-paper and text-ink change theme by themselves; `dark:` variants are not needed.
+ *
+ * CSP (font-src 'self'): set build.assetsInlineLimit = 0 in vite.config so no
+ * font is inlined as a data: URI. Set dynamic values with Svelte style: directives.
+ */
+@import "@fontsource-variable/literata";
+@import "@fontsource-variable/schibsted-grotesk";
+
+@theme static {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-paper: #eef1ea;      /* page */
+  --color-sheet: #f9faf6;      /* raised: open finding, drawer, dialog, inputs */
+  --color-ink: #1c2621;
+  --color-muted: #4f5c55;
+  --color-rule: #cbd3c6;       /* decorative hairlines only */
+  --color-control: #6c7971;    /* borders of inputs, switches; axis lines */
+  --color-accent: #842954;     /* links, focus ring, marked name */
+  --color-on-accent: #ffffff;
+  --color-danger: #9b2c16;     /* error text and error border */
+  --color-scrim: #1c262180;
+  --color-mark: #376850;       /* single-series bars and lines */
+
+  /* The three apps. Not brand colors. Always pair with the written name. */
+  --color-messenger: #8f3320;
+  --color-instagram: #8a6d00;
+  --color-whatsapp: #5d4fa2;
+
+  /* Heatmap, 0 (none) to 5 (most). */
+  --color-heat-0: #e2e7dc;
+  --color-heat-1: #c0d2c1;
+  --color-heat-2: #93b39d;
+  --color-heat-3: #5f8c73;
+  --color-heat-4: #376850;
+  --color-heat-5: #17402f;
+
+  --font-serif: "Literata Variable", Georgia, serif;
+  --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
+
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  --text-*: initial;
+  --text-xs: 0.8125rem;   --text-xs--line-height: 1.5;   /* axis, footer */
+  --text-sm: 0.9375rem;   --text-sm--line-height: 1.5;   /* UI default */
+  --text-base: 1rem;      --text-base--line-height: 1.5; /* inputs */
+  --text-lg: 1.1875rem;   --text-lg--line-height: 1.45;  /* sentence, narrow */
+  --text-xl: 1.375rem;    --text-xl--line-height: 1.45;  /* sentence, wide */
+  --text-2xl: 1.5rem;     --text-2xl--line-height: 1.25; /* h1, narrow */
+  --text-3xl: 2rem;       --text-3xl--line-height: 1.2;  /* h1, wide */
+
+  --spacing: 0.25rem;     /* use steps 1 2 3 4 5 6 8 10 12 16 */
+
+  --radius-*: initial;
+  --radius-sm: 2px;       /* bars, heat cells */
+  --radius-md: 6px;       /* controls */
+  --radius-lg: 8px;       /* open finding, dialog, drawer */
+  --radius-full: 9999px;  /* switch only */
+
+  --shadow-*: initial;
+  --shadow-overlay: 0 1px 2px rgb(0 0 0 / 0.05);
+
+  --breakpoint-*: initial;
+  --breakpoint-sm: 40rem;
+  --breakpoint-lg: 64rem;
+
+  --duration-fast: 120ms;  /* hover, press, switch */
+  --duration-base: 180ms;  /* finding expand, drawer, dialog */
+  --ease-*: initial;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-paper: #141a17;
+      --color-sheet: #1c2420;
+      --color-ink: #e8ede6;
+      --color-muted: #a7b3ab;
+      --color-rule: #33403a;
+      --color-control: #748279;
+      --color-accent: #e79bbe;
+      --color-on-accent: #2a0f1c;
+      --color-danger: #f2a08c;
+      --color-scrim: #000000a6;
+      --color-mark: #7fb594;
+      --color-messenger: #e8876c;
+      --color-instagram: #d9b64a;
+      --color-whatsapp: #a99bea;
+      --color-heat-0: #232d27;
+      --color-heat-1: #2b4536;
+      --color-heat-2: #37624a;
+      --color-heat-3: #4f8766;
+      --color-heat-4: #7fb594;
+      --color-heat-5: #c4e8cf;
+    }
+  }
+
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --duration-fast: 0ms;
+      --duration-base: 0ms;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

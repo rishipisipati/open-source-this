@@ -1,0 +1,39 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/wasm", "crates/samplegen", "crates/host"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+tells-core = { path = "crates/core" }
+tells-samplegen = { path = "crates/samplegen" }
+serde = { version = "1.0.230", default-features = false, features = ["std", "derive"] }
+serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
+# Pure-Rust DEFLATE. Inflate for reading ZIPs, compress for samplegen. No zlib, no C.
+miniz_oxide = { version = "0.9.1", default-features = false, features = ["with-alloc"] }
+# Deterministic hasher (std RandomState must never decide output order).
+rustc-hash = "2.1.5"
+rand_chacha = { version = "0.10.1", default-features = false }
+rand_core = { version = "0.10.1", default-features = false }
+wasm-bindgen = "=0.2.131"
+js-sys = "0.3"
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+tokio = { version = "1.55.1", default-features = false, features = ["rt-multi-thread", "net", "macros", "signal"] }
+tower-http = { version = "0.7.1", default-features = false, features = ["fs", "set-header"] }
+
+# One release profile, tuned for a small wasm. The host is happy with it too.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+print_stdout = "warn"

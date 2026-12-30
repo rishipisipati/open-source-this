@@ -1,0 +1,15 @@
+# Never commit a real export. Generated fixtures are the only exception.
+*.zip
+_chat.txt
+private/
+!fixtures/generated/
+!fixtures/generated/**
+
+# build output
+target/
+node_modules/
+dist/
+web/src/wasm/pkg/
+test-results/
+playwright-report/
+*.heapsnapshot

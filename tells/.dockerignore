@@ -1,0 +1,15 @@
+# Keep build context small and never send a real export into an image.
+.git
+target
+**/node_modules
+web/dist
+web/src/wasm/pkg
+web/test-results
+web/playwright-report
+fixtures
+handoff
+docs
+private
+**/*.zip
+**/_chat.txt
+**/*.heapsnapshot

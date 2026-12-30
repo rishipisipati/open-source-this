@@ -1,0 +1,24 @@
+[package]
+name = "tells-wasm"
+description = "Thin wasm-bindgen bindings used by the Tells worker."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["sample"]
+# Compiles samplegen into the same module so "Try it with sample data" needs no fetch.
+sample = ["dep:tells-samplegen"]
+
+[dependencies]
+tells-core.workspace = true
+tells-samplegen = { workspace = true, optional = true }
+serde_json.workspace = true
+wasm-bindgen.workspace = true
+js-sys.workspace = true
+
+[lints]
+workspace = true

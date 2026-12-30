@@ -1,0 +1,9505 @@
+{
+ "protocol": 1,
+ "state": "ready",
+ "sample": true,
+ "settings": {
+  "tz": "Europe/Lisbon",
+  "hideNames": false
+ },
+ "owner": {
+  "name": "Ines Duarte"
+ },
+ "range": {
+  "from": "2019-01-01",
+  "to": "2026-12-01"
+ },
+ "exports": [
+  {
+   "exportId": "xbff37beb222f9875",
+   "source": "facebook",
+   "label": "Facebook export",
+   "layout": "current",
+   "fileIds": [
+    "s-fb-current"
+   ],
+   "sample": true,
+   "range": {
+    "from": "2019-01-01",
+    "to": "2026-12-01"
+   },
+   "counts": {
+    "messages": 41230,
+    "threads": 31,
+    "likes": 2410,
+    "comments": 388,
+    "posts": 152,
+    "views": 0,
+    "follows": 212,
+    "inferences": 58
+   }
+  },
+  {
+   "exportId": "xadaafca56e7bbdc6",
+   "source": "messenger_e2ee",
+   "label": "Encrypted Messenger chats",
+   "layout": "e2ee",
+   "fileIds": [
+    "s-fb-e2ee"
+   ],
+   "sample": true,
+   "range": {
+    "from": "2023-01-12",
+    "to": "2026-11-30"
+   },
+   "counts": {
+    "messages": 8122,
+    "threads": 9,
+    "likes": 0,
+    "comments": 0,
+    "posts": 0,
+    "views": 0,
+    "follows": 0,
+    "inferences": 0
+   }
+  },
+  {
+   "exportId": "x4e4d8a3a8e8487a4",
+   "source": "instagram",
+   "label": "Instagram export",
+   "layout": "2026",
+   "fileIds": [
+    "s-ig-2026"
+   ],
+   "sample": true,
+   "range": {
+    "from": "2019-06-14",
+    "to": "2026-12-01"
+   },
+   "counts": {
+    "messages": 15840,
+    "threads": 14,
+    "likes": 3106,
+    "comments": 241,
+    "posts": 96,
+    "views": 2140,
+    "follows": 388,
+    "inferences": 31
+   }
+  },
+  {
+   "exportId": "x389ecc0ada3f6dba",
+   "source": "whatsapp",
+   "label": "WhatsApp chat with Alex Rivera",
+   "layout": "android_12h",
+   "fileIds": [
+    "s-wa-android-12h-mdy"
+   ],
+   "sample": true,
+   "range": {
+    "from": "2023-04-20",
+    "to": "2026-11-28"
+   },
+   "counts": {
+    "messages": 4410,
+    "threads": 1,
+    "likes": 0,
+    "comments": 0,
+    "posts": 0,
+    "views": 0,
+    "follows": 0,
+    "inferences": 0
+   }
+  },
+  {
+   "exportId": "x8a06e8b26034a7e6",
+   "source": "whatsapp",
+   "label": "WhatsApp group: Saturday Long Run",
+   "layout": "android_24h",
+   "fileIds": [
+    "s-wa-group"
+   ],
+   "sample": true,
+   "range": {
+    "from": "2021-04-03",
+    "to": "2026-11-29"
+   },
+   "counts": {
+    "messages": 6412,
+    "threads": 1,
+    "likes": 0,
+    "comments": 0,
+    "posts": 0,
+    "views": 0,
+    "follows": 0,
+    "inferences": 0
+   }
+  },
+  {
+   "exportId": "x1c50884adffa0173",
+   "source": "whatsapp",
+   "label": "WhatsApp chat with Jo Nakamura",
+   "layout": "iphone",
+   "fileIds": [
+    "s-wa-iphone"
+   ],
+   "sample": true,
+   "range": {
+    "from": "2020-03-15",
+    "to": "2022-09-14"
+   },
+   "counts": {
+    "messages": 1960,
+    "threads": 1,
+    "likes": 0,
+    "comments": 0,
+    "posts": 0,
+    "views": 0,
+    "follows": 0,
+    "inferences": 0
+   }
+  }
+ ],
+ "prompts": {
+  "whoIsYou": [
+   {
+    "threadKey": "tbd1529b8430691cc",
+    "label": "WhatsApp chat with Alex Rivera",
+    "participants": [
+     {
+      "personKey": "p29a58820d8d01370",
+      "name": "Ines Duarte",
+      "messages": 2190
+     },
+     {
+      "personKey": "pd698014efb68fefd",
+      "name": "Alex Rivera",
+      "messages": 2220
+     }
+    ],
+    "suggested": "p29a58820d8d01370",
+    "answer": "p29a58820d8d01370"
+   },
+   {
+    "threadKey": "tc60fdb505a45030b",
+    "label": "WhatsApp group: Saturday Long Run",
+    "participants": [
+     {
+      "personKey": "p933bae1ca6ed3b8c",
+      "name": "Ines Duarte",
+      "messages": 1718
+     },
+     {
+      "personKey": "pd7450c847008fd8a",
+      "name": "Kofi Mensah",
+      "messages": 1201
+     },
+     {
+      "personKey": "p42518aa107f174cb",
+      "name": "Leila Haddad",
+      "messages": 1087
+     },
+     {
+      "personKey": "p78a6bbeef965d4f0",
+      "name": "Tomás Vieira",
+      "messages": 954
+     }
+    ],
+    "suggested": "p933bae1ca6ed3b8c",
+    "answer": null
+   },
+   {
+    "threadKey": "t5324ca89165999b4",
+    "label": "WhatsApp chat with Jo Nakamura",
+    "participants": [
+     {
+      "personKey": "p9b1d09a939da0a61",
+      "name": "Ines Duarte",
+      "messages": 962
+     },
+     {
+      "personKey": "p0af47f492d549dc4",
+      "name": "Jo Nakamura",
+      "messages": 998
+     }
+    ],
+    "suggested": "p9b1d09a939da0a61",
+    "answer": "p9b1d09a939da0a61"
+   }
+  ],
+  "dateOrder": []
+ },
+ "matches": [
+  {
+   "a": "p413df4f73ef8c9fc",
+   "b": "pd698014efb68fefd",
+   "aName": "Alex Rivera",
+   "bName": "Alex Rivera",
+   "aApp": "messenger",
+   "bApp": "whatsapp",
+   "reason": "same_name",
+   "state": "confirmed"
+  },
+  {
+   "a": "p3a37dfe702393e0f",
+   "b": "pa6c8bbc2a299e490",
+   "aName": "Maya Okafor",
+   "bName": "maya.okafor",
+   "aApp": "messenger",
+   "bApp": "instagram",
+   "reason": "name_matches_username",
+   "state": "suggested"
+  }
+ ],
+ "tells": [
+  {
+   "id": "initiation:p3a37dfe702393e0f",
+   "kind": "initiation",
+   "strength": 910,
+   "sentence": [
+    {
+     "t": "text",
+     "v": "You usually text "
+    },
+    {
+     "t": "person",
+     "v": "Maya",
+     "personKey": "p3a37dfe702393e0f"
+    },
+    {
+     "t": "text",
+     "v": " first: "
+    },
+    {
+     "t": "num",
+     "v": "71%"
+    },
+    {
+     "t": "text",
+     "v": " of "
+    },
+    {
+     "t": "num",
+     "v": "214"
+    },
+    {
+     "t": "text",
+     "v": " conversations since 2019."
+    }
+   ],
+   "personKeys": [
+    "p3a37dfe702393e0f"
+   ],
+   "stat": {
+    "n": 214,
+    "range": {
+     "from": "2019-01-04",
+     "to": "2026-11-29"
+    },
+    "definition": "initiation",
+    "overlap": null
+   },
+   "chart": {
+    "type": "split",
+    "unit": "count",
+    "left": {
+     "label": "You started",
+     "value": 152,
+     "highlight": true
+    },
+    "right": {
+     "label": "Maya started",
+     "value": 62,
+     "highlight": false
+    }
+   },
+   "screen": "people"
+  },
+  {
+   "id": "reply_gap:pbbed2cf3dfc8df07",
+   "kind": "reply_gap",
+   "strength": 870,
+   "sentence": [
+    {
+     "t": "text",
+     "v": "You answer "
+    },
+    {
+     "t": "person",
+     "v": "Theo",
+     "personKey": "pbbed2cf3dfc8df07"
+    },
+    {
+     "t": "text",
+     "v": " in about "
+    },
+    {
+     "t": "num",
+     "v": "4 minutes"
+    },
+    {
+     "t": "text",
+     "v": ". He takes about "
+    },
+    {
+     "t": "num",
+     "v": "45"
+    },
+    {
+     "t": "text",
+     "v": "."
+    }
+   ],
+   "personKeys": [
+    "pbbed2cf3dfc8df07"
+   ],
+   "stat": {
+    "n": 597,
+    "range": {
+     "from": "2020-03-02",
+     "to": "2026-11-30"
+    },
+    "definition": "reply_time",
+    "overlap": null
+   },
+   "chart": {
+    "type": "split",
+    "unit": "seconds",
+    "left": {
+     "label": "Your median reply",
+     "value": 238,
+     "highlight": true
+    },
+    "right": {
+     "label": "Theo's median reply",
+     "value": 2710,
+     "highlight": false
+    }
+   },
+   "screen": "people"
+  },
+  {
+   "id": "drift:p19ae3e8e5df28fb3",
+   "kind": "drift",
+   "strength": 820,
+   "sentence": [
+    {
+     "t": "text",
+     "v": "You and "
+    },
+    {
+     "t": "person",
+     "v": "Priya",
+     "personKey": "p19ae3e8e5df28fb3"
+    },
+    {
+     "t": "text",
+     "v": " went quiet around "
+    },
+    {
+     "t": "num",
+     "v": "January 2024"
+    },
+    {
+     "t": "text",
+     "v": ". Your Facebook export runs to December 2026, so this isn't the data running out."
+    }
+   ],
+   "personKeys": [
+    "p19ae3e8e5df28fb3"
+   ],
+   "stat": {
+    "n": 2545,
+    "range": {
+     "from": "2019-01-08",
+     "to": "2026-12-01"
+    },
+    "definition": "drift",
+    "overlap": null
+   },
+   "chart": {
+    "type": "series",
+    "unit": "count",
+    "points": [
+     {
+      "month": "2022-06",
+      "value": 51
+     },
+     {
+      "month": "2022-07",
+      "value": 41
+     },
+     {
+      "month": "2022-08",
+      "value": 48
+     },
+     {
+      "month": "2022-09",
+      "value": 47
+     },
+     {
+      "month": "2022-10",
+      "value": 51
+     },
+     {
+      "month": "2022-11",
+      "value": 42
+     },
+     {
+      "month": "2022-12",
+      "value": 46
+     },
+     {
+      "month": "2023-01",
+      "value": 50
+     },
+     {
+      "month": "2023-02",
+      "value": 41
+     },
+     {
+      "month": "2023-03",
+      "value": 49
+     },
+     {
+      "month": "2023-04",
+      "value": 51
+     },
+     {
+      "month": "2023-05",
+      "value": 44
+     },
+     {
+      "month": "2023-06",
+      "value": 39
+     },
+     {
+      "month": "2023-07",
+      "value": 36
+     },
+     {
+      "month": "2023-08",
+      "value": 32
+     },
+     {
+      "month": "2023-09",
+      "value": 23
+     },
+     {
+      "month": "2023-10",
+      "value": 19
+     },
+     {
+      "month": "2023-11",
+      "value": 13
+     },
+     {
+      "month": "2023-12",
+      "value": 11
+     },
+     {
+      "month": "2024-01",
+      "value": 3
+     },
+     {
+      "month": "2024-02",
+      "value": 1
+     },
+     {
+      "month": "2024-03",
+      "value": 0
+     },
+     {
+      "month": "2024-04",
+      "value": 0
+     },
+     {
+      "month": "2024-05",
+      "value": 0
+     },
+     {
+      "month": "2024-06",
+      "value": 0
+     },
+     {
+      "month": "2024-07",
+      "value": 0
+     },
+     {
+      "month": "2024-08",
+      "value": 0
+     },
+     {
+      "month": "2024-09",
+      "value": 0
+     },
+     {
+      "month": "2024-10",
+      "value": 0
+     },
+     {
+      "month": "2024-11",
+      "value": 0
+     },
+     {
+      "month": "2024-12",
+      "value": 0
+     },
+     {
+      "month": "2025-01",
+      "value": 0
+     },
+     {
+      "month": "2025-02",
+      "value": 0
+     },
+     {
+      "month": "2025-03",
+      "value": 0
+     },
+     {
+      "month": "2025-04",
+      "value": 0
+     },
+     {
+      "month": "2025-05",
+      "value": 0
+     },
+     {
+      "month": "2025-06",
+      "value": 0
+     },
+     {
+      "month": "2025-07",
+      "value": 0
+     },
+     {
+      "month": "2025-08",
+      "value": 0
+     },
+     {
+      "month": "2025-09",
+      "value": 0
+     },
+     {
+      "month": "2025-10",
+      "value": 0
+     },
+     {
+      "month": "2025-11",
+      "value": 0
+     },
+     {
+      "month": "2025-12",
+      "value": 0
+     },
+     {
+      "month": "2026-01",
+      "value": 0
+     },
+     {
+      "month": "2026-02",
+      "value": 0
+     },
+     {
+      "month": "2026-03",
+      "value": 0
+     },
+     {
+      "month": "2026-04",
+      "value": 0
+     },
+     {
+      "month": "2026-05",
+      "value": 0
+     },
+     {
+      "month": "2026-06",
+      "value": 0
+     },
+     {
+      "month": "2026-07",
+      "value": 0
+     },
+     {
+      "month": "2026-08",
+      "value": 0
+     },
+     {
+      "month": "2026-09",
+      "value": 0
+     },
+     {
+      "month": "2026-10",
+      "value": 0
+     },
+     {
+      "month": "2026-11",
+      "value": 0
+     },
+     {
+      "month": "2026-12",
+      "value": 0
+     }
+    ],
+    "marks": [
+     {
+      "month": "2024-01",
+      "label": "went quiet"
+     }
+    ]
+   },
+   "screen": "people"
+  },
+  {
+   "id": "channel_move:p413df4f73ef8c9fc",
+   "kind": "channel_move",
+   "strength": 780,
+   "sentence": [
+    {
+     "t": "text",
+     "v": "In 2023 your chats with "
+    },
+    {
+     "t": "person",
+     "v": "Alex",
+     "personKey": "p413df4f73ef8c9fc"
+    },
+    {
+     "t": "text",
+     "v": " moved from Messenger to encrypted Messenger, then to WhatsApp."
+    }
+   ],
+   "personKeys": [
+    "p413df4f73ef8c9fc"
+   ],
+   "stat": {
+    "n": 2988,
+    "range": {
+     "from": "2022-07-01",
+     "to": "2024-06-30"
+    },
+    "definition": "channel_move",
+    "overlap": {
+     "from": "2023-01-12",
+     "to": "2026-11-28"
+    }
+   },
+   "chart": {
+    "type": "channels",
+    "quarters": [
+     {
+      "quarter": "2022-Q3",
+      "counts": [
+       150,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "quarter": "2022-Q4",
+      "counts": [
+       150,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "quarter": "2023-Q1",
+      "counts": [
+       54,
+       90,
+       0,
+       0
+      ]
+     },
+     {
+      "quarter": "2023-Q2",
+      "counts": [
+       6,
+       120,
+       0,
+       18
+      ]
+     },
+     {
+      "quarter": "2023-Q3",
+      "counts": [
+       0,
+       9,
+       0,
+       147
+      ]
+     },
+     {
+      "quarter": "2023-Q4",
+      "counts": [
+       0,
+       0,
+       0,
+       147
+      ]
+     },
+     {
+      "quarter": "2024-Q1",
+      "counts": [
+       0,
+       0,
+       0,
+       147
+      ]
+     },
+     {
+      "quarter": "2024-Q2",
+      "counts": [
+       0,
+       0,
+       0,
+       147
+      ]
+     }
+    ]
+   },
+   "screen": "where"
+  },
+  {
+   "id": "late_night_shift:2022-01",
+   "kind": "late_night_shift",
+   "strength": 740,
+   "sentence": [
+    {
+     "t": "text",
+     "v": "From January to March 2022 you were up late a lot more: "
+    },
+    {
+     "t": "num",
+     "v": "31%"
+    },
+    {
+     "t": "text",
+     "v": " of your activity, against "
+    },
+    {
+     "t": "num",
+     "v": "12%"
+    },
+    {
+     "t": "text",
+     "v": " the rest of the time."
+    }
+   ],
+   "personKeys": [],
+   "stat": {
+    "n": 2860,
+    "range": {
+     "from": "2022-01-01",
+     "to": "2022-03-31"
+    },
+    "definition": "pattern_shift",
+    "overlap": null
+   },
+   "chart": {
+    "type": "series",
+    "unit": "permille",
+    "points": [
+     {
+      "month": "2021-07",
+      "value": 119
+     },
+     {
+      "month": "2021-08",
+      "value": 107
+     },
+     {
+      "month": "2021-09",
+      "value": 120
+     },
+     {
+      "month": "2021-10",
+      "value": 119
+     },
+     {
+      "month": "2021-11",
+      "value": 113
+     },
+     {
+      "month": "2021-12",
+      "value": 121
+     },
+     {
+      "month": "2022-01",
+      "value": 323
+     },
+     {
+      "month": "2022-02",
+      "value": 324
+     },
+     {
+      "month": "2022-03",
+      "value": 301
+     },
+     {
+      "month": "2022-04",
+      "value": 118
+     },
+     {
+      "month": "2022-05",
+      "value": 125
+     },
+     {
+      "month": "2022-06",
+      "value": 113
+     },
+     {
+      "month": "2022-07",
+      "value": 106
+     },
+     {
+      "month": "2022-08",
+      "value": 131
+     },
+     {
+      "month": "2022-09",
+      "value": 111
+     }
+    ],
+    "marks": [
+     {
+      "month": "2022-01",
+      "label": "shift starts"
+     },
+     {
+      "month": "2022-03",
+      "label": "settles"
+     }
+    ]
+   },
+   "screen": "rhythm"
+  },
+  {
+   "id": "meta_stale:running",
+   "kind": "meta_stale",
+   "strength": 700,
+   "sentence": [
+    {
+     "t": "text",
+     "v": "Meta still files you under "
+    },
+    {
+     "t": "num",
+     "v": "Running"
+    },
+    {
+     "t": "text",
+     "v": ". Your last running like was in March 2025. Since then it's been ceramics."
+    }
+   ],
+   "personKeys": [],
+   "stat": {
+    "n": 212,
+    "range": {
+     "from": "2019-01-01",
+     "to": "2026-12-01"
+    },
+    "definition": "meta_interest",
+    "overlap": null
+   },
+   "chart": {
+    "type": "bars",
+    "unit": "count",
+    "bars": [
+     {
+      "label": "Running 2024",
+      "value": 19,
+      "highlight": false
+     },
+     {
+      "label": "Running 2025",
+      "value": 5,
+      "highlight": false
+     },
+     {
+      "label": "Ceramics 2024",
+      "value": 3,
+      "highlight": false
+     },
+     {
+      "label": "Ceramics 2025",
+      "value": 88,
+      "highlight": true
+     }
+    ]
+   },
+   "screen": "meta"
+  },
+  {
+   "id": "meta_unlisted:ceramics",
+   "kind": "meta_unlisted",
+   "strength": 640,
+   "sentence": [
+    {
+     "t": "num",
+     "v": "164"
+    },
+    {
+     "t": "text",
+     "v": " likes and follows for ceramics since February 2025, and it isn't on Meta's list."
+    }
+   ],
+   "personKeys": [],
+   "stat": {
+    "n": 164,
+    "range": {
+     "from": "2025-02-01",
+     "to": "2026-12-01"
+    },
+    "definition": "meta_unlisted",
+    "overlap": null
+   },
+   "chart": {
+    "type": "bars",
+    "unit": "count",
+    "bars": [
+     {
+      "label": "2024",
+      "value": 3,
+      "highlight": false
+     },
+     {
+      "label": "2025",
+      "value": 88,
+      "highlight": true
+     },
+     {
+      "label": "2026",
+      "value": 76,
+      "highlight": true
+     }
+    ]
+   },
+   "screen": "meta"
+  },
+  {
+   "id": "watching:instagram",
+   "kind": "watching",
+   "strength": 560,
+   "sentence": [
+    {
+     "t": "text",
+     "v": "In the "
+    },
+    {
+     "t": "num",
+     "v": "90 days"
+    },
+    {
+     "t": "text",
+     "v": " Instagram logged views, you looked at "
+    },
+    {
+     "t": "num",
+     "v": "1,921"
+    },
+    {
+     "t": "text",
+     "v": " posts and videos: about "
+    },
+    {
+     "t": "num",
+     "v": "29"
+    },
+    {
+     "t": "text",
+     "v": " for every like, comment or post."
+    }
+   ],
+   "personKeys": [],
+   "stat": {
+    "n": 1921,
+    "range": {
+     "from": "2026-09-02",
+     "to": "2026-12-01"
+    },
+    "definition": "watching",
+    "overlap": null
+   },
+   "chart": {
+    "type": "bars",
+    "unit": "count",
+    "bars": [
+     {
+      "label": "Viewed",
+      "value": 1921,
+      "highlight": true
+     },
+     {
+      "label": "Liked, commented, posted",
+      "value": 67,
+      "highlight": false
+     }
+    ]
+   },
+   "screen": "watching"
+  }
+ ],
+ "rhythm": {
+  "available": true,
+  "data": {
+   "heatmap": {
+    "cells": [
+     [
+      93,
+      56,
+      32,
+      20,
+      19,
+      19,
+      46,
+      219,
+      437,
+      297,
+      235,
+      243,
+      371,
+      372,
+      200,
+      191,
+      254,
+      390,
+      412,
+      525,
+      567,
+      682,
+      491,
+      250
+     ],
+     [
+      100,
+      48,
+      40,
+      20,
+      15,
+      15,
+      58,
+      189,
+      360,
+      295,
+      255,
+      201,
+      408,
+      339,
+      238,
+      173,
+      233,
+      344,
+      455,
+      530,
+      657,
+      593,
+      482,
+      265
+     ],
+     [
+      115,
+      61,
+      35,
+      17,
+      18,
+      17,
+      51,
+      218,
+      366,
+      337,
+      240,
+      227,
+      478,
+      346,
+      225,
+      213,
+      200,
+      338,
+      493,
+      581,
+      527,
+      579,
+      528,
+      244
+     ],
+     [
+      114,
+      56,
+      34,
+      15,
+      15,
+      17,
+      56,
+      201,
+      361,
+      368,
+      214,
+      201,
+      493,
+      392,
+      194,
+      221,
+      265,
+      304,
+      425,
+      575,
+      553,
+      696,
+      471,
+      276
+     ],
+     [
+      109,
+      49,
+      34,
+      19,
+      20,
+      18,
+      57,
+      220,
+      420,
+      322,
+      272,
+      267,
+      398,
+      442,
+      231,
+      214,
+      237,
+      378,
+      501,
+      505,
+      604,
+      593,
+      545,
+      284
+     ],
+     [
+      111,
+      53,
+      35,
+      20,
+      19,
+      19,
+      59,
+      228,
+      205,
+      151,
+      442,
+      373,
+      609,
+      344,
+      208,
+      199,
+      229,
+      322,
+      410,
+      591,
+      571,
+      687,
+      507,
+      223
+     ],
+     [
+      122,
+      59,
+      40,
+      20,
+      16,
+      18,
+      46,
+      201,
+      178,
+      182,
+      428,
+      352,
+      659,
+      425,
+      248,
+      172,
+      237,
+      317,
+      435,
+      475,
+      591,
+      568,
+      484,
+      271
+     ]
+    ],
+    "max": 696,
+    "n": 45603
+   },
+   "byChannel": [
+    {
+     "channel": "messenger",
+     "heatmap": {
+      "cells": [
+       [
+        57,
+        28,
+        15,
+        7,
+        7,
+        9,
+        28,
+        112,
+        169,
+        161,
+        136,
+        120,
+        190,
+        213,
+        98,
+        108,
+        104,
+        155,
+        214,
+        268,
+        263,
+        278,
+        253,
+        126
+       ],
+       [
+        53,
+        27,
+        19,
+        10,
+        10,
+        8,
+        23,
+        95,
+        192,
+        154,
+        110,
+        105,
+        199,
+        182,
+        93,
+        109,
+        99,
+        155,
+        265,
+        263,
+        295,
+        348,
+        287,
+        140
+       ],
+       [
+        53,
+        25,
+        17,
+        9,
+        8,
+        7,
+        30,
+        96,
+        194,
+        162,
+        110,
+        104,
+        222,
+        216,
+        107,
+        109,
+        127,
+        176,
+        211,
+        296,
+        275,
+        333,
+        252,
+        134
+       ],
+       [
+        60,
+        24,
+        15,
+        7,
+        8,
+        9,
+        27,
+        95,
+        201,
+        143,
+        137,
+        129,
+        222,
+        174,
+        101,
+        98,
+        100,
+        166,
+        256,
+        263,
+        310,
+        305,
+        246,
+        143
+       ],
+       [
+        49,
+        25,
+        17,
+        8,
+        9,
+        8,
+        30,
+        102,
+        195,
+        150,
+        134,
+        104,
+        191,
+        221,
+        120,
+        113,
+        124,
+        164,
+        214,
+        319,
+        351,
+        313,
+        225,
+        137
+       ],
+       [
+        55,
+        30,
+        19,
+        9,
+        8,
+        9,
+        30,
+        122,
+        105,
+        76,
+        205,
+        162,
+        270,
+        192,
+        108,
+        112,
+        123,
+        146,
+        260,
+        303,
+        318,
+        310,
+        243,
+        140
+       ],
+       [
+        56,
+        27,
+        18,
+        9,
+        8,
+        8,
+        25,
+        106,
+        100,
+        88,
+        182,
+        203,
+        257,
+        219,
+        104,
+        94,
+        125,
+        182,
+        212,
+        291,
+        308,
+        355,
+        224,
+        124
+       ]
+      ],
+      "max": 355,
+      "n": 22875
+     }
+    },
+    {
+     "channel": "messenger_e2ee",
+     "heatmap": {
+      "cells": [
+       [
+        12,
+        6,
+        3,
+        2,
+        2,
+        2,
+        5,
+        21,
+        50,
+        34,
+        27,
+        22,
+        42,
+        44,
+        27,
+        23,
+        25,
+        42,
+        47,
+        56,
+        67,
+        77,
+        62,
+        31
+       ],
+       [
+        10,
+        5,
+        4,
+        1,
+        1,
+        2,
+        6,
+        23,
+        48,
+        38,
+        31,
+        27,
+        54,
+        47,
+        20,
+        22,
+        23,
+        42,
+        48,
+        57,
+        65,
+        70,
+        56,
+        24
+       ],
+       [
+        13,
+        6,
+        4,
+        1,
+        1,
+        1,
+        5,
+        20,
+        39,
+        37,
+        24,
+        23,
+        40,
+        38,
+        26,
+        18,
+        29,
+        33,
+        48,
+        69,
+        70,
+        66,
+        49,
+        28
+       ],
+       [
+        10,
+        5,
+        3,
+        2,
+        2,
+        2,
+        5,
+        24,
+        48,
+        34,
+        24,
+        22,
+        51,
+        39,
+        27,
+        23,
+        28,
+        42,
+        54,
+        56,
+        73,
+        81,
+        56,
+        27
+       ],
+       [
+        10,
+        6,
+        3,
+        2,
+        1,
+        1,
+        6,
+        22,
+        39,
+        32,
+        27,
+        24,
+        53,
+        45,
+        21,
+        24,
+        28,
+        42,
+        49,
+        66,
+        66,
+        69,
+        52,
+        32
+       ],
+       [
+        12,
+        5,
+        4,
+        1,
+        1,
+        1,
+        5,
+        24,
+        21,
+        17,
+        44,
+        36,
+        62,
+        46,
+        22,
+        22,
+        29,
+        41,
+        53,
+        59,
+        75,
+        71,
+        47,
+        30
+       ],
+       [
+        12,
+        5,
+        3,
+        2,
+        1,
+        2,
+        6,
+        23,
+        18,
+        17,
+        40,
+        46,
+        56,
+        42,
+        27,
+        24,
+        25,
+        36,
+        53,
+        59,
+        59,
+        76,
+        56,
+        27
+       ]
+      ],
+      "max": 81,
+      "n": 5042
+     }
+    },
+    {
+     "channel": "instagram",
+     "heatmap": {
+      "cells": [
+       [
+        30,
+        12,
+        11,
+        4,
+        4,
+        5,
+        12,
+        62,
+        122,
+        87,
+        66,
+        69,
+        137,
+        113,
+        52,
+        46,
+        70,
+        95,
+        141,
+        150,
+        145,
+        162,
+        140,
+        62
+       ],
+       [
+        33,
+        16,
+        8,
+        4,
+        5,
+        4,
+        15,
+        68,
+        110,
+        84,
+        80,
+        65,
+        103,
+        106,
+        68,
+        49,
+        71,
+        86,
+        143,
+        167,
+        158,
+        203,
+        135,
+        63
+       ],
+       [
+        31,
+        13,
+        10,
+        5,
+        4,
+        4,
+        14,
+        63,
+        121,
+        82,
+        80,
+        74,
+        112,
+        114,
+        61,
+        57,
+        63,
+        99,
+        144,
+        134,
+        191,
+        184,
+        152,
+        64
+       ],
+       [
+        26,
+        16,
+        10,
+        5,
+        5,
+        4,
+        16,
+        59,
+        96,
+        90,
+        79,
+        57,
+        133,
+        102,
+        67,
+        48,
+        68,
+        106,
+        136,
+        161,
+        183,
+        173,
+        144,
+        60
+       ],
+       [
+        28,
+        14,
+        11,
+        4,
+        5,
+        4,
+        14,
+        58,
+        103,
+        80,
+        77,
+        55,
+        117,
+        117,
+        56,
+        63,
+        56,
+        89,
+        134,
+        166,
+        165,
+        197,
+        143,
+        79
+       ],
+       [
+        33,
+        15,
+        9,
+        5,
+        4,
+        4,
+        13,
+        60,
+        48,
+        42,
+        97,
+        89,
+        145,
+        101,
+        65,
+        52,
+        56,
+        102,
+        111,
+        164,
+        154,
+        178,
+        149,
+        61
+       ],
+       [
+        28,
+        15,
+        10,
+        5,
+        4,
+        5,
+        13,
+        53,
+        58,
+        50,
+        104,
+        117,
+        149,
+        102,
+        57,
+        52,
+        74,
+        107,
+        124,
+        162,
+        176,
+        187,
+        150,
+        60
+       ]
+      ],
+      "max": 203,
+      "n": 12815
+     }
+    },
+    {
+     "channel": "whatsapp",
+     "heatmap": {
+      "cells": [
+       [
+        16,
+        8,
+        6,
+        2,
+        3,
+        3,
+        8,
+        37,
+        57,
+        56,
+        43,
+        43,
+        62,
+        67,
+        34,
+        36,
+        42,
+        51,
+        77,
+        85,
+        106,
+        112,
+        90,
+        42
+       ],
+       [
+        19,
+        7,
+        6,
+        3,
+        2,
+        2,
+        8,
+        40,
+        66,
+        51,
+        39,
+        40,
+        62,
+        63,
+        34,
+        36,
+        43,
+        61,
+        84,
+        100,
+        92,
+        100,
+        96,
+        41
+       ],
+       [
+        20,
+        9,
+        5,
+        2,
+        2,
+        2,
+        7,
+        34,
+        71,
+        46,
+        43,
+        36,
+        70,
+        63,
+        37,
+        34,
+        40,
+        59,
+        72,
+        92,
+        115,
+        94,
+        78,
+        44
+       ],
+       [
+        17,
+        8,
+        5,
+        2,
+        3,
+        3,
+        9,
+        37,
+        57,
+        46,
+        45,
+        43,
+        67,
+        66,
+        39,
+        37,
+        35,
+        65,
+        72,
+        106,
+        112,
+        111,
+        79,
+        47
+       ],
+       [
+        15,
+        8,
+        6,
+        3,
+        3,
+        3,
+        9,
+        41,
+        58,
+        46,
+        41,
+        42,
+        69,
+        66,
+        40,
+        29,
+        41,
+        60,
+        75,
+        81,
+        113,
+        123,
+        93,
+        35
+       ],
+       [
+        18,
+        8,
+        5,
+        3,
+        2,
+        3,
+        9,
+        37,
+        36,
+        26,
+        68,
+        66,
+        96,
+        72,
+        34,
+        33,
+        39,
+        58,
+        80,
+        90,
+        107,
+        107,
+        82,
+        46
+       ],
+       [
+        18,
+        8,
+        5,
+        2,
+        3,
+        2,
+        9,
+        37,
+        29,
+        29,
+        73,
+        66,
+        107,
+        70,
+        37,
+        32,
+        39,
+        60,
+        78,
+        84,
+        98,
+        97,
+        90,
+        46
+       ]
+      ],
+      "max": 123,
+      "n": 7711
+     }
+    }
+   ],
+   "lateNight": {
+    "startHour": 23,
+    "endHour": 5,
+    "byYear": [
+     {
+      "year": 2019,
+      "share": 118,
+      "n": 9120
+     },
+     {
+      "year": 2020,
+      "share": 124,
+      "n": 10340
+     },
+     {
+      "year": 2021,
+      "share": 121,
+      "n": 10860
+     },
+     {
+      "year": 2022,
+      "share": 196,
+      "n": 11210
+     },
+     {
+      "year": 2023,
+      "share": 119,
+      "n": 10470
+     },
+     {
+      "year": 2024,
+      "share": 114,
+      "n": 9980
+     },
+     {
+      "year": 2025,
+      "share": 117,
+      "n": 10230
+     },
+     {
+      "year": 2026,
+      "share": 112,
+      "n": 9370
+     }
+    ],
+    "stat": {
+     "n": 81580,
+     "range": {
+      "from": "2019-01-01",
+      "to": "2026-11-30"
+     },
+     "definition": "late_night",
+     "overlap": null
+    }
+   },
+   "quiet": [
+    {
+     "range": {
+      "from": "2020-08-03",
+      "to": "2020-08-21"
+     },
+     "days": 19
+    },
+    {
+     "range": {
+      "from": "2023-04-10",
+      "to": "2023-04-24"
+     },
+     "days": 15
+    },
+    {
+     "range": {
+      "from": "2025-07-28",
+      "to": "2025-08-09"
+     },
+     "days": 13
+    },
+    {
+     "range": {
+      "from": "2021-12-23",
+      "to": "2022-01-02"
+     },
+     "days": 11
+    },
+    {
+     "range": {
+      "from": "2024-10-14",
+      "to": "2024-10-22"
+     },
+     "days": 9
+    }
+   ],
+   "shifts": [
+    {
+     "from": "2022-01",
+     "to": "2022-03",
+     "sentence": [
+      {
+       "t": "text",
+       "v": "From January to March 2022, "
+      },
+      {
+       "t": "num",
+       "v": "31%"
+      },
+      {
+       "t": "text",
+       "v": " of your activity was late at night. Usually it's "
+      },
+      {
+       "t": "num",
+       "v": "12%"
+      },
+      {
+       "t": "text",
+       "v": "."
+      }
+     ],
+     "points": [
+      {
+       "month": "2021-07",
+       "value": 119
+      },
+      {
+       "month": "2021-08",
+       "value": 107
+      },
+      {
+       "month": "2021-09",
+       "value": 120
+      },
+      {
+       "month": "2021-10",
+       "value": 119
+      },
+      {
+       "month": "2021-11",
+       "value": 113
+      },
+      {
+       "month": "2021-12",
+       "value": 121
+      },
+      {
+       "month": "2022-01",
+       "value": 323
+      },
+      {
+       "month": "2022-02",
+       "value": 324
+      },
+      {
+       "month": "2022-03",
+       "value": 301
+      },
+      {
+       "month": "2022-04",
+       "value": 118
+      },
+      {
+       "month": "2022-05",
+       "value": 125
+      },
+      {
+       "month": "2022-06",
+       "value": 113
+      },
+      {
+       "month": "2022-07",
+       "value": 106
+      },
+      {
+       "month": "2022-08",
+       "value": 131
+      },
+      {
+       "month": "2022-09",
+       "value": 111
+      }
+     ]
+    }
+   ],
+   "stat": {
+    "n": 45603,
+    "range": {
+     "from": "2019-01-01",
+     "to": "2026-11-30"
+    },
+    "definition": "activity",
+    "overlap": null
+   }
+  },
+  "missing": null
+ },
+ "people": {
+  "available": true,
+  "data": {
+   "persons": [
+    {
+     "personKey": "p3a37dfe702393e0f",
+     "memberKeys": [
+      "p3a37dfe702393e0f"
+     ],
+     "name": "Maya Okafor",
+     "channels": [
+      "messenger"
+     ],
+     "messages": 6046,
+     "range": {
+      "from": "2019-01-04",
+      "to": "2026-11-29"
+     },
+     "coveredUntil": "2026-12-01",
+     "closeness": [
+      {
+       "month": "2019-01",
+       "value": 58
+      },
+      {
+       "month": "2019-02",
+       "value": 62
+      },
+      {
+       "month": "2019-03",
+       "value": 55
+      },
+      {
+       "month": "2019-04",
+       "value": 71
+      },
+      {
+       "month": "2019-05",
+       "value": 66
+      },
+      {
+       "month": "2019-06",
+       "value": 69
+      },
+      {
+       "month": "2019-07",
+       "value": 71
+      },
+      {
+       "month": "2019-08",
+       "value": 70
+      },
+      {
+       "month": "2019-09",
+       "value": 57
+      },
+      {
+       "month": "2019-10",
+       "value": 56
+      },
+      {
+       "month": "2019-11",
+       "value": 53
+      },
+      {
+       "month": "2019-12",
+       "value": 61
+      },
+      {
+       "month": "2020-01",
+       "value": 66
+      },
+      {
+       "month": "2020-02",
+       "value": 54
+      },
+      {
+       "month": "2020-03",
+       "value": 58
+      },
+      {
+       "month": "2020-04",
+       "value": 70
+      },
+      {
+       "month": "2020-05",
+       "value": 69
+      },
+      {
+       "month": "2020-06",
+       "value": 60
+      },
+      {
+       "month": "2020-07",
+       "value": 68
+      },
+      {
+       "month": "2020-08",
+       "value": 63
+      },
+      {
+       "month": "2020-09",
+       "value": 63
+      },
+      {
+       "month": "2020-10",
+       "value": 64
+      },
+      {
+       "month": "2020-11",
+       "value": 63
+      },
+      {
+       "month": "2020-12",
+       "value": 68
+      },
+      {
+       "month": "2021-01",
+       "value": 61
+      },
+      {
+       "month": "2021-02",
+       "value": 68
+      },
+      {
+       "month": "2021-03",
+       "value": 63
+      },
+      {
+       "month": "2021-04",
+       "value": 61
+      },
+      {
+       "month": "2021-05",
+       "value": 54
+      },
+      {
+       "month": "2021-06",
+       "value": 68
+      },
+      {
+       "month": "2021-07",
+       "value": 57
+      },
+      {
+       "month": "2021-08",
+       "value": 53
+      },
+      {
+       "month": "2021-09",
+       "value": 68
+      },
+      {
+       "month": "2021-10",
+       "value": 64
+      },
+      {
+       "month": "2021-11",
+       "value": 61
+      },
+      {
+       "month": "2021-12",
+       "value": 67
+      },
+      {
+       "month": "2022-01",
+       "value": 59
+      },
+      {
+       "month": "2022-02",
+       "value": 64
+      },
+      {
+       "month": "2022-03",
+       "value": 61
+      },
+      {
+       "month": "2022-04",
+       "value": 69
+      },
+      {
+       "month": "2022-05",
+       "value": 65
+      },
+      {
+       "month": "2022-06",
+       "value": 62
+      },
+      {
+       "month": "2022-07",
+       "value": 59
+      },
+      {
+       "month": "2022-08",
+       "value": 71
+      },
+      {
+       "month": "2022-09",
+       "value": 54
+      },
+      {
+       "month": "2022-10",
+       "value": 66
+      },
+      {
+       "month": "2022-11",
+       "value": 55
+      },
+      {
+       "month": "2022-12",
+       "value": 69
+      },
+      {
+       "month": "2023-01",
+       "value": 70
+      },
+      {
+       "month": "2023-02",
+       "value": 62
+      },
+      {
+       "month": "2023-03",
+       "value": 68
+      },
+      {
+       "month": "2023-04",
+       "value": 55
+      },
+      {
+       "month": "2023-05",
+       "value": 69
+      },
+      {
+       "month": "2023-06",
+       "value": 69
+      },
+      {
+       "month": "2023-07",
+       "value": 63
+      },
+      {
+       "month": "2023-08",
+       "value": 68
+      },
+      {
+       "month": "2023-09",
+       "value": 63
+      },
+      {
+       "month": "2023-10",
+       "value": 63
+      },
+      {
+       "month": "2023-11",
+       "value": 64
+      },
+      {
+       "month": "2023-12",
+       "value": 58
+      },
+      {
+       "month": "2024-01",
+       "value": 55
+      },
+      {
+       "month": "2024-02",
+       "value": 70
+      },
+      {
+       "month": "2024-03",
+       "value": 58
+      },
+      {
+       "month": "2024-04",
+       "value": 61
+      },
+      {
+       "month": "2024-05",
+       "value": 69
+      },
+      {
+       "month": "2024-06",
+       "value": 69
+      },
+      {
+       "month": "2024-07",
+       "value": 65
+      },
+      {
+       "month": "2024-08",
+       "value": 56
+      },
+      {
+       "month": "2024-09",
+       "value": 59
+      },
+      {
+       "month": "2024-10",
+       "value": 53
+      },
+      {
+       "month": "2024-11",
+       "value": 67
+      },
+      {
+       "month": "2024-12",
+       "value": 60
+      },
+      {
+       "month": "2025-01",
+       "value": 59
+      },
+      {
+       "month": "2025-02",
+       "value": 66
+      },
+      {
+       "month": "2025-03",
+       "value": 69
+      },
+      {
+       "month": "2025-04",
+       "value": 69
+      },
+      {
+       "month": "2025-05",
+       "value": 57
+      },
+      {
+       "month": "2025-06",
+       "value": 69
+      },
+      {
+       "month": "2025-07",
+       "value": 59
+      },
+      {
+       "month": "2025-08",
+       "value": 61
+      },
+      {
+       "month": "2025-09",
+       "value": 68
+      },
+      {
+       "month": "2025-10",
+       "value": 57
+      },
+      {
+       "month": "2025-11",
+       "value": 70
+      },
+      {
+       "month": "2025-12",
+       "value": 63
+      },
+      {
+       "month": "2026-01",
+       "value": 64
+      },
+      {
+       "month": "2026-02",
+       "value": 65
+      },
+      {
+       "month": "2026-03",
+       "value": 70
+      },
+      {
+       "month": "2026-04",
+       "value": 70
+      },
+      {
+       "month": "2026-05",
+       "value": 59
+      },
+      {
+       "month": "2026-06",
+       "value": 57
+      },
+      {
+       "month": "2026-07",
+       "value": 70
+      },
+      {
+       "month": "2026-08",
+       "value": 57
+      },
+      {
+       "month": "2026-09",
+       "value": 57
+      },
+      {
+       "month": "2026-10",
+       "value": 57
+      },
+      {
+       "month": "2026-11",
+       "value": 71
+      },
+      {
+       "month": "2026-12",
+       "value": 54
+      }
+     ],
+     "initiation": {
+      "you": 152,
+      "them": 62,
+      "share": 710,
+      "stat": {
+       "n": 214,
+       "range": {
+        "from": "2019-01-04",
+        "to": "2026-11-29"
+       },
+       "definition": "initiation",
+       "overlap": null
+      }
+     },
+     "reply": {
+      "you": 840,
+      "them": 1130,
+      "nYou": 410,
+      "nThem": 388,
+      "stat": {
+       "n": 798,
+       "range": {
+        "from": "2019-01-04",
+        "to": "2026-11-29"
+       },
+       "definition": "reply_time",
+       "overlap": null
+      }
+     },
+     "status": "steady",
+     "statusMonth": null
+    },
+    {
+     "personKey": "p413df4f73ef8c9fc",
+     "memberKeys": [
+      "p413df4f73ef8c9fc",
+      "pd698014efb68fefd"
+     ],
+     "name": "Alex Rivera",
+     "channels": [
+      "messenger",
+      "messenger_e2ee",
+      "whatsapp"
+     ],
+     "messages": 4557,
+     "range": {
+      "from": "2019-02-11",
+      "to": "2026-11-28"
+     },
+     "coveredUntil": "2026-12-01",
+     "closeness": [
+      {
+       "month": "2019-02",
+       "value": 41
+      },
+      {
+       "month": "2019-03",
+       "value": 48
+      },
+      {
+       "month": "2019-04",
+       "value": 49
+      },
+      {
+       "month": "2019-05",
+       "value": 45
+      },
+      {
+       "month": "2019-06",
+       "value": 44
+      },
+      {
+       "month": "2019-07",
+       "value": 48
+      },
+      {
+       "month": "2019-08",
+       "value": 51
+      },
+      {
+       "month": "2019-09",
+       "value": 44
+      },
+      {
+       "month": "2019-10",
+       "value": 54
+      },
+      {
+       "month": "2019-11",
+       "value": 45
+      },
+      {
+       "month": "2019-12",
+       "value": 45
+      },
+      {
+       "month": "2020-01",
+       "value": 41
+      },
+      {
+       "month": "2020-02",
+       "value": 45
+      },
+      {
+       "month": "2020-03",
+       "value": 44
+      },
+      {
+       "month": "2020-04",
+       "value": 53
+      },
+      {
+       "month": "2020-05",
+       "value": 55
+      },
+      {
+       "month": "2020-06",
+       "value": 40
+      },
+      {
+       "month": "2020-07",
+       "value": 49
+      },
+      {
+       "month": "2020-08",
+       "value": 47
+      },
+      {
+       "month": "2020-09",
+       "value": 56
+      },
+      {
+       "month": "2020-10",
+       "value": 51
+      },
+      {
+       "month": "2020-11",
+       "value": 42
+      },
+      {
+       "month": "2020-12",
+       "value": 54
+      },
+      {
+       "month": "2021-01",
+       "value": 53
+      },
+      {
+       "month": "2021-02",
+       "value": 44
+      },
+      {
+       "month": "2021-03",
+       "value": 50
+      },
+      {
+       "month": "2021-04",
+       "value": 44
+      },
+      {
+       "month": "2021-05",
+       "value": 56
+      },
+      {
+       "month": "2021-06",
+       "value": 41
+      },
+      {
+       "month": "2021-07",
+       "value": 55
+      },
+      {
+       "month": "2021-08",
+       "value": 40
+      },
+      {
+       "month": "2021-09",
+       "value": 41
+      },
+      {
+       "month": "2021-10",
+       "value": 43
+      },
+      {
+       "month": "2021-11",
+       "value": 51
+      },
+      {
+       "month": "2021-12",
+       "value": 48
+      },
+      {
+       "month": "2022-01",
+       "value": 50
+      },
+      {
+       "month": "2022-02",
+       "value": 40
+      },
+      {
+       "month": "2022-03",
+       "value": 45
+      },
+      {
+       "month": "2022-04",
+       "value": 56
+      },
+      {
+       "month": "2022-05",
+       "value": 46
+      },
+      {
+       "month": "2022-06",
+       "value": 42
+      },
+      {
+       "month": "2022-07",
+       "value": 53
+      },
+      {
+       "month": "2022-08",
+       "value": 53
+      },
+      {
+       "month": "2022-09",
+       "value": 46
+      },
+      {
+       "month": "2022-10",
+       "value": 45
+      },
+      {
+       "month": "2022-11",
+       "value": 47
+      },
+      {
+       "month": "2022-12",
+       "value": 47
+      },
+      {
+       "month": "2023-01",
+       "value": 55
+      },
+      {
+       "month": "2023-02",
+       "value": 46
+      },
+      {
+       "month": "2023-03",
+       "value": 51
+      },
+      {
+       "month": "2023-04",
+       "value": 45
+      },
+      {
+       "month": "2023-05",
+       "value": 53
+      },
+      {
+       "month": "2023-06",
+       "value": 53
+      },
+      {
+       "month": "2023-07",
+       "value": 54
+      },
+      {
+       "month": "2023-08",
+       "value": 51
+      },
+      {
+       "month": "2023-09",
+       "value": 46
+      },
+      {
+       "month": "2023-10",
+       "value": 49
+      },
+      {
+       "month": "2023-11",
+       "value": 54
+      },
+      {
+       "month": "2023-12",
+       "value": 55
+      },
+      {
+       "month": "2024-01",
+       "value": 42
+      },
+      {
+       "month": "2024-02",
+       "value": 46
+      },
+      {
+       "month": "2024-03",
+       "value": 46
+      },
+      {
+       "month": "2024-04",
+       "value": 43
+      },
+      {
+       "month": "2024-05",
+       "value": 42
+      },
+      {
+       "month": "2024-06",
+       "value": 51
+      },
+      {
+       "month": "2024-07",
+       "value": 45
+      },
+      {
+       "month": "2024-08",
+       "value": 43
+      },
+      {
+       "month": "2024-09",
+       "value": 45
+      },
+      {
+       "month": "2024-10",
+       "value": 46
+      },
+      {
+       "month": "2024-11",
+       "value": 53
+      },
+      {
+       "month": "2024-12",
+       "value": 46
+      },
+      {
+       "month": "2025-01",
+       "value": 53
+      },
+      {
+       "month": "2025-02",
+       "value": 40
+      },
+      {
+       "month": "2025-03",
+       "value": 44
+      },
+      {
+       "month": "2025-04",
+       "value": 48
+      },
+      {
+       "month": "2025-05",
+       "value": 49
+      },
+      {
+       "month": "2025-06",
+       "value": 51
+      },
+      {
+       "month": "2025-07",
+       "value": 52
+      },
+      {
+       "month": "2025-08",
+       "value": 40
+      },
+      {
+       "month": "2025-09",
+       "value": 55
+      },
+      {
+       "month": "2025-10",
+       "value": 56
+      },
+      {
+       "month": "2025-11",
+       "value": 54
+      },
+      {
+       "month": "2025-12",
+       "value": 48
+      },
+      {
+       "month": "2026-01",
+       "value": 51
+      },
+      {
+       "month": "2026-02",
+       "value": 55
+      },
+      {
+       "month": "2026-03",
+       "value": 44
+      },
+      {
+       "month": "2026-04",
+       "value": 43
+      },
+      {
+       "month": "2026-05",
+       "value": 44
+      },
+      {
+       "month": "2026-06",
+       "value": 47
+      },
+      {
+       "month": "2026-07",
+       "value": 51
+      },
+      {
+       "month": "2026-08",
+       "value": 54
+      },
+      {
+       "month": "2026-09",
+       "value": 52
+      },
+      {
+       "month": "2026-10",
+       "value": 41
+      },
+      {
+       "month": "2026-11",
+       "value": 50
+      },
+      {
+       "month": "2026-12",
+       "value": 48
+      }
+     ],
+     "initiation": {
+      "you": 98,
+      "them": 91,
+      "share": 519,
+      "stat": {
+       "n": 189,
+       "range": {
+        "from": "2019-02-11",
+        "to": "2026-11-28"
+       },
+       "definition": "initiation",
+       "overlap": null
+      }
+     },
+     "reply": {
+      "you": 1320,
+      "them": 1500,
+      "nYou": 233,
+      "nThem": 241,
+      "stat": {
+       "n": 474,
+       "range": {
+        "from": "2019-02-11",
+        "to": "2026-11-28"
+       },
+       "definition": "reply_time",
+       "overlap": null
+      }
+     },
+     "status": "steady",
+     "statusMonth": null
+    },
+    {
+     "personKey": "pbbed2cf3dfc8df07",
+     "memberKeys": [
+      "pbbed2cf3dfc8df07"
+     ],
+     "name": "Theo Lindqvist",
+     "channels": [
+      "instagram"
+     ],
+     "messages": 3082,
+     "range": {
+      "from": "2020-03-02",
+      "to": "2026-11-30"
+     },
+     "coveredUntil": "2026-12-01",
+     "closeness": [
+      {
+       "month": "2020-03",
+       "value": 41
+      },
+      {
+       "month": "2020-04",
+       "value": 32
+      },
+      {
+       "month": "2020-05",
+       "value": 38
+      },
+      {
+       "month": "2020-06",
+       "value": 38
+      },
+      {
+       "month": "2020-07",
+       "value": 36
+      },
+      {
+       "month": "2020-08",
+       "value": 39
+      },
+      {
+       "month": "2020-09",
+       "value": 44
+      },
+      {
+       "month": "2020-10",
+       "value": 43
+      },
+      {
+       "month": "2020-11",
+       "value": 39
+      },
+      {
+       "month": "2020-12",
+       "value": 44
+      },
+      {
+       "month": "2021-01",
+       "value": 39
+      },
+      {
+       "month": "2021-02",
+       "value": 32
+      },
+      {
+       "month": "2021-03",
+       "value": 44
+      },
+      {
+       "month": "2021-04",
+       "value": 35
+      },
+      {
+       "month": "2021-05",
+       "value": 35
+      },
+      {
+       "month": "2021-06",
+       "value": 31
+      },
+      {
+       "month": "2021-07",
+       "value": 32
+      },
+      {
+       "month": "2021-08",
+       "value": 40
+      },
+      {
+       "month": "2021-09",
+       "value": 31
+      },
+      {
+       "month": "2021-10",
+       "value": 32
+      },
+      {
+       "month": "2021-11",
+       "value": 39
+      },
+      {
+       "month": "2021-12",
+       "value": 45
+      },
+      {
+       "month": "2022-01",
+       "value": 38
+      },
+      {
+       "month": "2022-02",
+       "value": 40
+      },
+      {
+       "month": "2022-03",
+       "value": 32
+      },
+      {
+       "month": "2022-04",
+       "value": 37
+      },
+      {
+       "month": "2022-05",
+       "value": 43
+      },
+      {
+       "month": "2022-06",
+       "value": 41
+      },
+      {
+       "month": "2022-07",
+       "value": 43
+      },
+      {
+       "month": "2022-08",
+       "value": 40
+      },
+      {
+       "month": "2022-09",
+       "value": 38
+      },
+      {
+       "month": "2022-10",
+       "value": 40
+      },
+      {
+       "month": "2022-11",
+       "value": 38
+      },
+      {
+       "month": "2022-12",
+       "value": 39
+      },
+      {
+       "month": "2023-01",
+       "value": 31
+      },
+      {
+       "month": "2023-02",
+       "value": 33
+      },
+      {
+       "month": "2023-03",
+       "value": 45
+      },
+      {
+       "month": "2023-04",
+       "value": 36
+      },
+      {
+       "month": "2023-05",
+       "value": 33
+      },
+      {
+       "month": "2023-06",
+       "value": 31
+      },
+      {
+       "month": "2023-07",
+       "value": 32
+      },
+      {
+       "month": "2023-08",
+       "value": 37
+      },
+      {
+       "month": "2023-09",
+       "value": 32
+      },
+      {
+       "month": "2023-10",
+       "value": 33
+      },
+      {
+       "month": "2023-11",
+       "value": 39
+      },
+      {
+       "month": "2023-12",
+       "value": 44
+      },
+      {
+       "month": "2024-01",
+       "value": 35
+      },
+      {
+       "month": "2024-02",
+       "value": 31
+      },
+      {
+       "month": "2024-03",
+       "value": 31
+      },
+      {
+       "month": "2024-04",
+       "value": 42
+      },
+      {
+       "month": "2024-05",
+       "value": 32
+      },
+      {
+       "month": "2024-06",
+       "value": 43
+      },
+      {
+       "month": "2024-07",
+       "value": 40
+      },
+      {
+       "month": "2024-08",
+       "value": 39
+      },
+      {
+       "month": "2024-09",
+       "value": 32
+      },
+      {
+       "month": "2024-10",
+       "value": 42
+      },
+      {
+       "month": "2024-11",
+       "value": 44
+      },
+      {
+       "month": "2024-12",
+       "value": 45
+      },
+      {
+       "month": "2025-01",
+       "value": 36
+      },
+      {
+       "month": "2025-02",
+       "value": 42
+      },
+      {
+       "month": "2025-03",
+       "value": 33
+      },
+      {
+       "month": "2025-04",
+       "value": 35
+      },
+      {
+       "month": "2025-05",
+       "value": 38
+      },
+      {
+       "month": "2025-06",
+       "value": 34
+      },
+      {
+       "month": "2025-07",
+       "value": 36
+      },
+      {
+       "month": "2025-08",
+       "value": 42
+      },
+      {
+       "month": "2025-09",
+       "value": 45
+      },
+      {
+       "month": "2025-10",
+       "value": 38
+      },
+      {
+       "month": "2025-11",
+       "value": 42
+      },
+      {
+       "month": "2025-12",
+       "value": 34
+      },
+      {
+       "month": "2026-01",
+       "value": 37
+      },
+      {
+       "month": "2026-02",
+       "value": 34
+      },
+      {
+       "month": "2026-03",
+       "value": 39
+      },
+      {
+       "month": "2026-04",
+       "value": 44
+      },
+      {
+       "month": "2026-05",
+       "value": 44
+      },
+      {
+       "month": "2026-06",
+       "value": 36
+      },
+      {
+       "month": "2026-07",
+       "value": 37
+      },
+      {
+       "month": "2026-08",
+       "value": 31
+      },
+      {
+       "month": "2026-09",
+       "value": 38
+      },
+      {
+       "month": "2026-10",
+       "value": 34
+      },
+      {
+       "month": "2026-11",
+       "value": 40
+      },
+      {
+       "month": "2026-12",
+       "value": 33
+      }
+     ],
+     "initiation": {
+      "you": 77,
+      "them": 81,
+      "share": 487,
+      "stat": {
+       "n": 158,
+       "range": {
+        "from": "2020-03-02",
+        "to": "2026-11-30"
+       },
+       "definition": "initiation",
+       "overlap": null
+      }
+     },
+     "reply": {
+      "you": 238,
+      "them": 2710,
+      "nYou": 296,
+      "nThem": 301,
+      "stat": {
+       "n": 597,
+       "range": {
+        "from": "2020-03-02",
+        "to": "2026-11-30"
+       },
+       "definition": "reply_time",
+       "overlap": null
+      }
+     },
+     "status": "steady",
+     "statusMonth": null
+    },
+    {
+     "personKey": "p6d4e020e267318b4",
+     "memberKeys": [
+      "p6d4e020e267318b4"
+     ],
+     "name": "Sam Kowalski",
+     "channels": [
+      "messenger"
+     ],
+     "messages": 2874,
+     "range": {
+      "from": "2019-01-20",
+      "to": "2026-11-26"
+     },
+     "coveredUntil": "2026-12-01",
+     "closeness": [
+      {
+       "month": "2019-01",
+       "value": 32
+      },
+      {
+       "month": "2019-02",
+       "value": 28
+      },
+      {
+       "month": "2019-03",
+       "value": 26
+      },
+      {
+       "month": "2019-04",
+       "value": 34
+      },
+      {
+       "month": "2019-05",
+       "value": 32
+      },
+      {
+       "month": "2019-06",
+       "value": 34
+      },
+      {
+       "month": "2019-07",
+       "value": 31
+      },
+      {
+       "month": "2019-08",
+       "value": 32
+      },
+      {
+       "month": "2019-09",
+       "value": 33
+      },
+      {
+       "month": "2019-10",
+       "value": 25
+      },
+      {
+       "month": "2019-11",
+       "value": 32
+      },
+      {
+       "month": "2019-12",
+       "value": 28
+      },
+      {
+       "month": "2020-01",
+       "value": 31
+      },
+      {
+       "month": "2020-02",
+       "value": 25
+      },
+      {
+       "month": "2020-03",
+       "value": 33
+      },
+      {
+       "month": "2020-04",
+       "value": 32
+      },
+      {
+       "month": "2020-05",
+       "value": 27
+      },
+      {
+       "month": "2020-06",
+       "value": 29
+      },
+      {
+       "month": "2020-07",
+       "value": 28
+      },
+      {
+       "month": "2020-08",
+       "value": 33
+      },
+      {
+       "month": "2020-09",
+       "value": 30
+      },
+      {
+       "month": "2020-10",
+       "value": 29
+      },
+      {
+       "month": "2020-11",
+       "value": 31
+      },
+      {
+       "month": "2020-12",
+       "value": 34
+      },
+      {
+       "month": "2021-01",
+       "value": 25
+      },
+      {
+       "month": "2021-02",
+       "value": 30
+      },
+      {
+       "month": "2021-03",
+       "value": 34
+      },
+      {
+       "month": "2021-04",
+       "value": 33
+      },
+      {
+       "month": "2021-05",
+       "value": 27
+      },
+      {
+       "month": "2021-06",
+       "value": 33
+      },
+      {
+       "month": "2021-07",
+       "value": 26
+      },
+      {
+       "month": "2021-08",
+       "value": 34
+      },
+      {
+       "month": "2021-09",
+       "value": 30
+      },
+      {
+       "month": "2021-10",
+       "value": 28
+      },
+      {
+       "month": "2021-11",
+       "value": 34
+      },
+      {
+       "month": "2021-12",
+       "value": 26
+      },
+      {
+       "month": "2022-01",
+       "value": 33
+      },
+      {
+       "month": "2022-02",
+       "value": 27
+      },
+      {
+       "month": "2022-03",
+       "value": 32
+      },
+      {
+       "month": "2022-04",
+       "value": 31
+      },
+      {
+       "month": "2022-05",
+       "value": 26
+      },
+      {
+       "month": "2022-06",
+       "value": 26
+      },
+      {
+       "month": "2022-07",
+       "value": 31
+      },
+      {
+       "month": "2022-08",
+       "value": 31
+      },
+      {
+       "month": "2022-09",
+       "value": 25
+      },
+      {
+       "month": "2022-10",
+       "value": 28
+      },
+      {
+       "month": "2022-11",
+       "value": 28
+      },
+      {
+       "month": "2022-12",
+       "value": 25
+      },
+      {
+       "month": "2023-01",
+       "value": 29
+      },
+      {
+       "month": "2023-02",
+       "value": 27
+      },
+      {
+       "month": "2023-03",
+       "value": 33
+      },
+      {
+       "month": "2023-04",
+       "value": 29
+      },
+      {
+       "month": "2023-05",
+       "value": 30
+      },
+      {
+       "month": "2023-06",
+       "value": 26
+      },
+      {
+       "month": "2023-07",
+       "value": 29
+      },
+      {
+       "month": "2023-08",
+       "value": 27
+      },
+      {
+       "month": "2023-09",
+       "value": 25
+      },
+      {
+       "month": "2023-10",
+       "value": 28
+      },
+      {
+       "month": "2023-11",
+       "value": 35
+      },
+      {
+       "month": "2023-12",
+       "value": 33
+      },
+      {
+       "month": "2024-01",
+       "value": 26
+      },
+      {
+       "month": "2024-02",
+       "value": 32
+      },
+      {
+       "month": "2024-03",
+       "value": 33
+      },
+      {
+       "month": "2024-04",
+       "value": 35
+      },
+      {
+       "month": "2024-05",
+       "value": 25
+      },
+      {
+       "month": "2024-06",
+       "value": 30
+      },
+      {
+       "month": "2024-07",
+       "value": 32
+      },
+      {
+       "month": "2024-08",
+       "value": 33
+      },
+      {
+       "month": "2024-09",
+       "value": 35
+      },
+      {
+       "month": "2024-10",
+       "value": 25
+      },
+      {
+       "month": "2024-11",
+       "value": 28
+      },
+      {
+       "month": "2024-12",
+       "value": 35
+      },
+      {
+       "month": "2025-01",
+       "value": 35
+      },
+      {
+       "month": "2025-02",
+       "value": 32
+      },
+      {
+       "month": "2025-03",
+       "value": 25
+      },
+      {
+       "month": "2025-04",
+       "value": 29
+      },
+      {
+       "month": "2025-05",
+       "value": 26
+      },
+      {
+       "month": "2025-06",
+       "value": 27
+      },
+      {
+       "month": "2025-07",
+       "value": 35
+      },
+      {
+       "month": "2025-08",
+       "value": 26
+      },
+      {
+       "month": "2025-09",
+       "value": 29
+      },
+      {
+       "month": "2025-10",
+       "value": 28
+      },
+      {
+       "month": "2025-11",
+       "value": 25
+      },
+      {
+       "month": "2025-12",
+       "value": 29
+      },
+      {
+       "month": "2026-01",
+       "value": 34
+      },
+      {
+       "month": "2026-02",
+       "value": 35
+      },
+      {
+       "month": "2026-03",
+       "value": 25
+      },
+      {
+       "month": "2026-04",
+       "value": 32
+      },
+      {
+       "month": "2026-05",
+       "value": 29
+      },
+      {
+       "month": "2026-06",
+       "value": 26
+      },
+      {
+       "month": "2026-07",
+       "value": 33
+      },
+      {
+       "month": "2026-08",
+       "value": 27
+      },
+      {
+       "month": "2026-09",
+       "value": 33
+      },
+      {
+       "month": "2026-10",
+       "value": 35
+      },
+      {
+       "month": "2026-11",
+       "value": 33
+      },
+      {
+       "month": "2026-12",
+       "value": 34
+      }
+     ],
+     "initiation": {
+      "you": 121,
+      "them": 118,
+      "share": 506,
+      "stat": {
+       "n": 239,
+       "range": {
+        "from": "2019-01-20",
+        "to": "2026-11-26"
+       },
+       "definition": "initiation",
+       "overlap": null
+      }
+     },
+     "reply": {
+      "you": 790,
+      "them": 845,
+      "nYou": 352,
+      "nThem": 349,
+      "stat": {
+       "n": 701,
+       "range": {
+        "from": "2019-01-20",
+        "to": "2026-11-26"
+       },
+       "definition": "reply_time",
+       "overlap": null
+      }
+     },
+     "status": "steady",
+     "statusMonth": null
+    },
+    {
+     "personKey": "p19ae3e8e5df28fb3",
+     "memberKeys": [
+      "p19ae3e8e5df28fb3"
+     ],
+     "name": "Priya Raman",
+     "channels": [
+      "messenger"
+     ],
+     "messages": 2545,
+     "range": {
+      "from": "2019-01-08",
+      "to": "2024-02-17"
+     },
+     "coveredUntil": "2026-12-01",
+     "closeness": [
+      {
+       "month": "2019-01",
+       "value": 47
+      },
+      {
+       "month": "2019-02",
+       "value": 42
+      },
+      {
+       "month": "2019-03",
+       "value": 46
+      },
+      {
+       "month": "2019-04",
+       "value": 39
+      },
+      {
+       "month": "2019-05",
+       "value": 47
+      },
+      {
+       "month": "2019-06",
+       "value": 44
+      },
+      {
+       "month": "2019-07",
+       "value": 42
+      },
+      {
+       "month": "2019-08",
+       "value": 47
+      },
+      {
+       "month": "2019-09",
+       "value": 45
+      },
+      {
+       "month": "2019-10",
+       "value": 46
+      },
+      {
+       "month": "2019-11",
+       "value": 40
+      },
+      {
+       "month": "2019-12",
+       "value": 42
+      },
+      {
+       "month": "2020-01",
+       "value": 39
+      },
+      {
+       "month": "2020-02",
+       "value": 39
+      },
+      {
+       "month": "2020-03",
+       "value": 45
+      },
+      {
+       "month": "2020-04",
+       "value": 45
+      },
+      {
+       "month": "2020-05",
+       "value": 47
+      },
+      {
+       "month": "2020-06",
+       "value": 40
+      },
+      {
+       "month": "2020-07",
+       "value": 46
+      },
+      {
+       "month": "2020-08",
+       "value": 49
+      },
+      {
+       "month": "2020-09",
+       "value": 48
+      },
+      {
+       "month": "2020-10",
+       "value": 41
+      },
+      {
+       "month": "2020-11",
+       "value": 41
+      },
+      {
+       "month": "2020-12",
+       "value": 42
+      },
+      {
+       "month": "2021-01",
+       "value": 41
+      },
+      {
+       "month": "2021-02",
+       "value": 47
+      },
+      {
+       "month": "2021-03",
+       "value": 42
+      },
+      {
+       "month": "2021-04",
+       "value": 47
+      },
+      {
+       "month": "2021-05",
+       "value": 51
+      },
+      {
+       "month": "2021-06",
+       "value": 44
+      },
+      {
+       "month": "2021-07",
+       "value": 45
+      },
+      {
+       "month": "2021-08",
+       "value": 43
+      },
+      {
+       "month": "2021-09",
+       "value": 49
+      },
+      {
+       "month": "2021-10",
+       "value": 49
+      },
+      {
+       "month": "2021-11",
+       "value": 41
+      },
+      {
+       "month": "2021-12",
+       "value": 46
+      },
+      {
+       "month": "2022-01",
+       "value": 40
+      },
+      {
+       "month": "2022-02",
+       "value": 39
+      },
+      {
+       "month": "2022-03",
+       "value": 44
+      },
+      {
+       "month": "2022-04",
+       "value": 40
+      },
+      {
+       "month": "2022-05",
+       "value": 50
+      },
+      {
+       "month": "2022-06",
+       "value": 51
+      },
+      {
+       "month": "2022-07",
+       "value": 41
+      },
+      {
+       "month": "2022-08",
+       "value": 48
+      },
+      {
+       "month": "2022-09",
+       "value": 47
+      },
+      {
+       "month": "2022-10",
+       "value": 51
+      },
+      {
+       "month": "2022-11",
+       "value": 42
+      },
+      {
+       "month": "2022-12",
+       "value": 46
+      },
+      {
+       "month": "2023-01",
+       "value": 50
+      },
+      {
+       "month": "2023-02",
+       "value": 41
+      },
+      {
+       "month": "2023-03",
+       "value": 49
+      },
+      {
+       "month": "2023-04",
+       "value": 51
+      },
+      {
+       "month": "2023-05",
+       "value": 44
+      },
+      {
+       "month": "2023-06",
+       "value": 39
+      },
+      {
+       "month": "2023-07",
+       "value": 36
+      },
+      {
+       "month": "2023-08",
+       "value": 32
+      },
+      {
+       "month": "2023-09",
+       "value": 23
+      },
+      {
+       "month": "2023-10",
+       "value": 19
+      },
+      {
+       "month": "2023-11",
+       "value": 13
+      },
+      {
+       "month": "2023-12",
+       "value": 11
+      },
+      {
+       "month": "2024-01",
+       "value": 3
+      },
+      {
+       "month": "2024-02",
+       "value": 1
+      },
+      {
+       "month": "2024-03",
+       "value": 0
+      },
+      {
+       "month": "2024-04",
+       "value": 0
+      },
+      {
+       "month": "2024-05",
+       "value": 0
+      },
+      {
+       "month": "2024-06",
+       "value": 0
+      },
+      {
+       "month": "2024-07",
+       "value": 0
+      },
+      {
+       "month": "2024-08",
+       "value": 0
+      },
+      {
+       "month": "2024-09",
+       "value": 0
+      },
+      {
+       "month": "2024-10",
+       "value": 0
+      },
+      {
+       "month": "2024-11",
+       "value": 0
+      },
+      {
+       "month": "2024-12",
+       "value": 0
+      },
+      {
+       "month": "2025-01",
+       "value": 0
+      },
+      {
+       "month": "2025-02",
+       "value": 0
+      },
+      {
+       "month": "2025-03",
+       "value": 0
+      },
+      {
+       "month": "2025-04",
+       "value": 0
+      },
+      {
+       "month": "2025-05",
+       "value": 0
+      },
+      {
+       "month": "2025-06",
+       "value": 0
+      },
+      {
+       "month": "2025-07",
+       "value": 0
+      },
+      {
+       "month": "2025-08",
+       "value": 0
+      },
+      {
+       "month": "2025-09",
+       "value": 0
+      },
+      {
+       "month": "2025-10",
+       "value": 0
+      },
+      {
+       "month": "2025-11",
+       "value": 0
+      },
+      {
+       "month": "2025-12",
+       "value": 0
+      },
+      {
+       "month": "2026-01",
+       "value": 0
+      },
+      {
+       "month": "2026-02",
+       "value": 0
+      },
+      {
+       "month": "2026-03",
+       "value": 0
+      },
+      {
+       "month": "2026-04",
+       "value": 0
+      },
+      {
+       "month": "2026-05",
+       "value": 0
+      },
+      {
+       "month": "2026-06",
+       "value": 0
+      },
+      {
+       "month": "2026-07",
+       "value": 0
+      },
+      {
+       "month": "2026-08",
+       "value": 0
+      },
+      {
+       "month": "2026-09",
+       "value": 0
+      },
+      {
+       "month": "2026-10",
+       "value": 0
+      },
+      {
+       "month": "2026-11",
+       "value": 0
+      },
+      {
+       "month": "2026-12",
+       "value": 0
+      }
+     ],
+     "initiation": {
+      "you": 88,
+      "them": 79,
+      "share": 527,
+      "stat": {
+       "n": 167,
+       "range": {
+        "from": "2019-01-08",
+        "to": "2024-02-17"
+       },
+       "definition": "initiation",
+       "overlap": null
+      }
+     },
+     "reply": {
+      "you": 960,
+      "them": 1210,
+      "nYou": 198,
+      "nThem": 190,
+      "stat": {
+       "n": 388,
+       "range": {
+        "from": "2019-01-08",
+        "to": "2024-02-17"
+       },
+       "definition": "reply_time",
+       "overlap": null
+      }
+     },
+     "status": "drifted",
+     "statusMonth": "2024-01"
+    },
+    {
+     "personKey": "p6c03c21bb00fa9ea",
+     "memberKeys": [
+      "p6c03c21bb00fa9ea"
+     ],
+     "name": "Rafa Moreno",
+     "channels": [
+      "messenger"
+     ],
+     "messages": 1097,
+     "range": {
+      "from": "2019-03-03",
+      "to": "2026-11-21"
+     },
+     "coveredUntil": "2026-12-01",
+     "closeness": [
+      {
+       "month": "2019-03",
+       "value": 18
+      },
+      {
+       "month": "2019-04",
+       "value": 23
+      },
+      {
+       "month": "2019-05",
+       "value": 17
+      },
+      {
+       "month": "2019-06",
+       "value": 19
+      },
+      {
+       "month": "2019-07",
+       "value": 23
+      },
+      {
+       "month": "2019-08",
+       "value": 18
+      },
+      {
+       "month": "2019-09",
+       "value": 24
+      },
+      {
+       "month": "2019-10",
+       "value": 23
+      },
+      {
+       "month": "2019-11",
+       "value": 17
+      },
+      {
+       "month": "2019-12",
+       "value": 17
+      },
+      {
+       "month": "2020-01",
+       "value": 18
+      },
+      {
+       "month": "2020-02",
+       "value": 16
+      },
+      {
+       "month": "2020-03",
+       "value": 24
+      },
+      {
+       "month": "2020-04",
+       "value": 20
+      },
+      {
+       "month": "2020-05",
+       "value": 18
+      },
+      {
+       "month": "2020-06",
+       "value": 22
+      },
+      {
+       "month": "2020-07",
+       "value": 20
+      },
+      {
+       "month": "2020-08",
+       "value": 16
+      },
+      {
+       "month": "2020-09",
+       "value": 23
+      },
+      {
+       "month": "2020-10",
+       "value": 20
+      },
+      {
+       "month": "2020-11",
+       "value": 18
+      },
+      {
+       "month": "2020-12",
+       "value": 22
+      },
+      {
+       "month": "2021-01",
+       "value": 16
+      },
+      {
+       "month": "2021-02",
+       "value": 23
+      },
+      {
+       "month": "2021-03",
+       "value": 17
+      },
+      {
+       "month": "2021-04",
+       "value": 17
+      },
+      {
+       "month": "2021-05",
+       "value": 19
+      },
+      {
+       "month": "2021-06",
+       "value": 21
+      },
+      {
+       "month": "2021-07",
+       "value": 23
+      },
+      {
+       "month": "2021-08",
+       "value": 17
+      },
+      {
+       "month": "2021-09",
+       "value": 22
+      },
+      {
+       "month": "2021-10",
+       "value": 20
+      },
+      {
+       "month": "2021-11",
+       "value": 23
+      },
+      {
+       "month": "2021-12",
+       "value": 23
+      },
+      {
+       "month": "2022-01",
+       "value": 0
+      },
+      {
+       "month": "2022-02",
+       "value": 0
+      },
+      {
+       "month": "2022-03",
+       "value": 0
+      },
+      {
+       "month": "2022-04",
+       "value": 0
+      },
+      {
+       "month": "2022-05",
+       "value": 0
+      },
+      {
+       "month": "2022-06",
+       "value": 0
+      },
+      {
+       "month": "2022-07",
+       "value": 0
+      },
+      {
+       "month": "2022-08",
+       "value": 0
+      },
+      {
+       "month": "2022-09",
+       "value": 0
+      },
+      {
+       "month": "2022-10",
+       "value": 0
+      },
+      {
+       "month": "2022-11",
+       "value": 0
+      },
+      {
+       "month": "2022-12",
+       "value": 0
+      },
+      {
+       "month": "2023-01",
+       "value": 0
+      },
+      {
+       "month": "2023-02",
+       "value": 0
+      },
+      {
+       "month": "2023-03",
+       "value": 0
+      },
+      {
+       "month": "2023-04",
+       "value": 0
+      },
+      {
+       "month": "2023-05",
+       "value": 0
+      },
+      {
+       "month": "2023-06",
+       "value": 0
+      },
+      {
+       "month": "2023-07",
+       "value": 0
+      },
+      {
+       "month": "2023-08",
+       "value": 0
+      },
+      {
+       "month": "2023-09",
+       "value": 0
+      },
+      {
+       "month": "2023-10",
+       "value": 0
+      },
+      {
+       "month": "2023-11",
+       "value": 0
+      },
+      {
+       "month": "2023-12",
+       "value": 0
+      },
+      {
+       "month": "2024-01",
+       "value": 0
+      },
+      {
+       "month": "2024-02",
+       "value": 0
+      },
+      {
+       "month": "2024-03",
+       "value": 0
+      },
+      {
+       "month": "2024-04",
+       "value": 0
+      },
+      {
+       "month": "2024-05",
+       "value": 0
+      },
+      {
+       "month": "2024-06",
+       "value": 0
+      },
+      {
+       "month": "2024-07",
+       "value": 0
+      },
+      {
+       "month": "2024-08",
+       "value": 0
+      },
+      {
+       "month": "2024-09",
+       "value": 0
+      },
+      {
+       "month": "2024-10",
+       "value": 0
+      },
+      {
+       "month": "2024-11",
+       "value": 0
+      },
+      {
+       "month": "2024-12",
+       "value": 0
+      },
+      {
+       "month": "2025-01",
+       "value": 0
+      },
+      {
+       "month": "2025-02",
+       "value": 0
+      },
+      {
+       "month": "2025-03",
+       "value": 0
+      },
+      {
+       "month": "2025-04",
+       "value": 20
+      },
+      {
+       "month": "2025-05",
+       "value": 20
+      },
+      {
+       "month": "2025-06",
+       "value": 23
+      },
+      {
+       "month": "2025-07",
+       "value": 22
+      },
+      {
+       "month": "2025-08",
+       "value": 23
+      },
+      {
+       "month": "2025-09",
+       "value": 20
+      },
+      {
+       "month": "2025-10",
+       "value": 21
+      },
+      {
+       "month": "2025-11",
+       "value": 18
+      },
+      {
+       "month": "2025-12",
+       "value": 17
+      },
+      {
+       "month": "2026-01",
+       "value": 24
+      },
+      {
+       "month": "2026-02",
+       "value": 16
+      },
+      {
+       "month": "2026-03",
+       "value": 19
+      },
+      {
+       "month": "2026-04",
+       "value": 19
+      },
+      {
+       "month": "2026-05",
+       "value": 20
+      },
+      {
+       "month": "2026-06",
+       "value": 22
+      },
+      {
+       "month": "2026-07",
+       "value": 19
+      },
+      {
+       "month": "2026-08",
+       "value": 21
+      },
+      {
+       "month": "2026-09",
+       "value": 18
+      },
+      {
+       "month": "2026-10",
+       "value": 17
+      },
+      {
+       "month": "2026-11",
+       "value": 19
+      },
+      {
+       "month": "2026-12",
+       "value": 22
+      }
+     ],
+     "initiation": {
+      "you": 40,
+      "them": 37,
+      "share": 519,
+      "stat": {
+       "n": 77,
+       "range": {
+        "from": "2019-03-03",
+        "to": "2026-11-21"
+       },
+       "definition": "initiation",
+       "overlap": null
+      }
+     },
+     "reply": {
+      "you": 1500,
+      "them": 1620,
+      "nYou": 61,
+      "nThem": 59,
+      "stat": {
+       "n": 120,
+       "range": {
+        "from": "2019-03-03",
+        "to": "2026-11-21"
+       },
+       "definition": "reply_time",
+       "overlap": null
+      }
+     },
+     "status": "returned",
+     "statusMonth": "2025-04"
+    },
+    {
+     "personKey": "p0af47f492d549dc4",
+     "memberKeys": [
+      "p0af47f492d549dc4"
+     ],
+     "name": "Jo Nakamura",
+     "channels": [
+      "whatsapp"
+     ],
+     "messages": 1091,
+     "range": {
+      "from": "2020-03-15",
+      "to": "2022-09-14"
+     },
+     "coveredUntil": "2022-09-14",
+     "closeness": [
+      {
+       "month": "2020-03",
+       "value": 39
+      },
+      {
+       "month": "2020-04",
+       "value": 35
+      },
+      {
+       "month": "2020-05",
+       "value": 39
+      },
+      {
+       "month": "2020-06",
+       "value": 38
+      },
+      {
+       "month": "2020-07",
+       "value": 34
+      },
+      {
+       "month": "2020-08",
+       "value": 37
+      },
+      {
+       "month": "2020-09",
+       "value": 34
+      },
+      {
+       "month": "2020-10",
+       "value": 30
+      },
+      {
+       "month": "2020-11",
+       "value": 40
+      },
+      {
+       "month": "2020-12",
+       "value": 39
+      },
+      {
+       "month": "2021-01",
+       "value": 38
+      },
+      {
+       "month": "2021-02",
+       "value": 29
+      },
+      {
+       "month": "2021-03",
+       "value": 39
+      },
+      {
+       "month": "2021-04",
+       "value": 33
+      },
+      {
+       "month": "2021-05",
+       "value": 32
+      },
+      {
+       "month": "2021-06",
+       "value": 30
+      },
+      {
+       "month": "2021-07",
+       "value": 35
+      },
+      {
+       "month": "2021-08",
+       "value": 32
+      },
+      {
+       "month": "2021-09",
+       "value": 33
+      },
+      {
+       "month": "2021-10",
+       "value": 38
+      },
+      {
+       "month": "2021-11",
+       "value": 39
+      },
+      {
+       "month": "2021-12",
+       "value": 38
+      },
+      {
+       "month": "2022-01",
+       "value": 39
+      },
+      {
+       "month": "2022-02",
+       "value": 38
+      },
+      {
+       "month": "2022-03",
+       "value": 31
+      },
+      {
+       "month": "2022-04",
+       "value": 33
+      },
+      {
+       "month": "2022-05",
+       "value": 40
+      },
+      {
+       "month": "2022-06",
+       "value": 37
+      },
+      {
+       "month": "2022-07",
+       "value": 29
+      },
+      {
+       "month": "2022-08",
+       "value": 29
+      },
+      {
+       "month": "2022-09",
+       "value": 34
+      }
+     ],
+     "initiation": {
+      "you": 61,
+      "them": 66,
+      "share": 480,
+      "stat": {
+       "n": 127,
+       "range": {
+        "from": "2020-03-15",
+        "to": "2022-09-14"
+       },
+       "definition": "initiation",
+       "overlap": null
+      }
+     },
+     "reply": {
+      "you": 1080,
+      "them": 1020,
+      "nYou": 160,
+      "nThem": 158,
+      "stat": {
+       "n": 318,
+       "range": {
+        "from": "2020-03-15",
+        "to": "2022-09-14"
+       },
+       "definition": "reply_time",
+       "overlap": null
+      }
+     },
+     "status": "export_ended",
+     "statusMonth": null
+    },
+    {
+     "personKey": "p95b58efd9e5afe38",
+     "memberKeys": [
+      "p95b58efd9e5afe38"
+     ],
+     "name": "Δήμητρα Παππά",
+     "channels": [
+      "messenger"
+     ],
+     "messages": 987,
+     "range": {
+      "from": "2019-09-19",
+      "to": "2026-11-02"
+     },
+     "coveredUntil": "2026-12-01",
+     "closeness": [
+      {
+       "month": "2019-09",
+       "value": 11
+      },
+      {
+       "month": "2019-10",
+       "value": 12
+      },
+      {
+       "month": "2019-11",
+       "value": 13
+      },
+      {
+       "month": "2019-12",
+       "value": 11
+      },
+      {
+       "month": "2020-01",
+       "value": 10
+      },
+      {
+       "month": "2020-02",
+       "value": 15
+      },
+      {
+       "month": "2020-03",
+       "value": 9
+      },
+      {
+       "month": "2020-04",
+       "value": 15
+      },
+      {
+       "month": "2020-05",
+       "value": 13
+      },
+      {
+       "month": "2020-06",
+       "value": 11
+      },
+      {
+       "month": "2020-07",
+       "value": 7
+      },
+      {
+       "month": "2020-08",
+       "value": 15
+      },
+      {
+       "month": "2020-09",
+       "value": 11
+      },
+      {
+       "month": "2020-10",
+       "value": 15
+      },
+      {
+       "month": "2020-11",
+       "value": 14
+      },
+      {
+       "month": "2020-12",
+       "value": 11
+      },
+      {
+       "month": "2021-01",
+       "value": 13
+      },
+      {
+       "month": "2021-02",
+       "value": 11
+      },
+      {
+       "month": "2021-03",
+       "value": 10
+      },
+      {
+       "month": "2021-04",
+       "value": 14
+      },
+      {
+       "month": "2021-05",
+       "value": 9
+      },
+      {
+       "month": "2021-06",
+       "value": 12
+      },
+      {
+       "month": "2021-07",
+       "value": 15
+      },
+      {
+       "month": "2021-08",
+       "value": 11
+      },
+      {
+       "month": "2021-09",
+       "value": 11
+      },
+      {
+       "month": "2021-10",
+       "value": 11
+      },
+      {
+       "month": "2021-11",
+       "value": 8
+      },
+      {
+       "month": "2021-12",
+       "value": 10
+      },
+      {
+       "month": "2022-01",
+       "value": 7
+      },
+      {
+       "month": "2022-02",
+       "value": 10
+      },
+      {
+       "month": "2022-03",
+       "value": 12
+      },
+      {
+       "month": "2022-04",
+       "value": 12
+      },
+      {
+       "month": "2022-05",
+       "value": 8
+      },
+      {
+       "month": "2022-06",
+       "value": 12
+      },
+      {
+       "month": "2022-07",
+       "value": 13
+      },
+      {
+       "month": "2022-08",
+       "value": 13
+      },
+      {
+       "month": "2022-09",
+       "value": 14
+      },
+      {
+       "month": "2022-10",
+       "value": 13
+      },
+      {
+       "month": "2022-11",
+       "value": 8
+      },
+      {
+       "month": "2022-12",
+       "value": 12
+      },
+      {
+       "month": "2023-01",
+       "value": 13
+      },
+      {
+       "month": "2023-02",
+       "value": 14
+      },
+      {
+       "month": "2023-03",
+       "value": 12
+      },
+      {
+       "month": "2023-04",
+       "value": 13
+      },
+      {
+       "month": "2023-05",
+       "value": 12
+      },
+      {
+       "month": "2023-06",
+       "value": 7
+      },
+      {
+       "month": "2023-07",
+       "value": 12
+      },
+      {
+       "month": "2023-08",
+       "value": 13
+      },
+      {
+       "month": "2023-09",
+       "value": 12
+      },
+      {
+       "month": "2023-10",
+       "value": 11
+      },
+      {
+       "month": "2023-11",
+       "value": 14
+      },
+      {
+       "month": "2023-12",
+       "value": 7
+      },
+      {
+       "month": "2024-01",
+       "value": 12
+      },
+      {
+       "month": "2024-02",
+       "value": 13
+      },
+      {
+       "month": "2024-03",
+       "value": 14
+      },
+      {
+       "month": "2024-04",
+       "value": 7
+      },
+      {
+       "month": "2024-05",
+       "value": 7
+      },
+      {
+       "month": "2024-06",
+       "value": 11
+      },
+      {
+       "month": "2024-07",
+       "value": 15
+      },
+      {
+       "month": "2024-08",
+       "value": 15
+      },
+      {
+       "month": "2024-09",
+       "value": 7
+      },
+      {
+       "month": "2024-10",
+       "value": 8
+      },
+      {
+       "month": "2024-11",
+       "value": 12
+      },
+      {
+       "month": "2024-12",
+       "value": 13
+      },
+      {
+       "month": "2025-01",
+       "value": 11
+      },
+      {
+       "month": "2025-02",
+       "value": 13
+      },
+      {
+       "month": "2025-03",
+       "value": 11
+      },
+      {
+       "month": "2025-04",
+       "value": 11
+      },
+      {
+       "month": "2025-05",
+       "value": 7
+      },
+      {
+       "month": "2025-06",
+       "value": 10
+      },
+      {
+       "month": "2025-07",
+       "value": 10
+      },
+      {
+       "month": "2025-08",
+       "value": 7
+      },
+      {
+       "month": "2025-09",
+       "value": 8
+      },
+      {
+       "month": "2025-10",
+       "value": 10
+      },
+      {
+       "month": "2025-11",
+       "value": 9
+      },
+      {
+       "month": "2025-12",
+       "value": 7
+      },
+      {
+       "month": "2026-01",
+       "value": 12
+      },
+      {
+       "month": "2026-02",
+       "value": 15
+      },
+      {
+       "month": "2026-03",
+       "value": 14
+      },
+      {
+       "month": "2026-04",
+       "value": 8
+      },
+      {
+       "month": "2026-05",
+       "value": 15
+      },
+      {
+       "month": "2026-06",
+       "value": 15
+      },
+      {
+       "month": "2026-07",
+       "value": 7
+      },
+      {
+       "month": "2026-08",
+       "value": 11
+      },
+      {
+       "month": "2026-09",
+       "value": 9
+      },
+      {
+       "month": "2026-10",
+       "value": 8
+      },
+      {
+       "month": "2026-11",
+       "value": 13
+      },
+      {
+       "month": "2026-12",
+       "value": 10
+      }
+     ],
+     "initiation": {
+      "you": 22,
+      "them": 25,
+      "share": 468,
+      "stat": {
+       "n": 47,
+       "range": {
+        "from": "2019-09-19",
+        "to": "2026-11-02"
+       },
+       "definition": "initiation",
+       "overlap": null
+      }
+     },
+     "reply": {
+      "you": 1740,
+      "them": 1450,
+      "nYou": 31,
+      "nThem": 29,
+      "stat": {
+       "n": 60,
+       "range": {
+        "from": "2019-09-19",
+        "to": "2026-11-02"
+       },
+       "definition": "reply_time",
+       "overlap": null
+      }
+     },
+     "status": "steady",
+     "statusMonth": null
+    },
+    {
+     "personKey": "p3fe546dae72c1651",
+     "memberKeys": [
+      "p3fe546dae72c1651"
+     ],
+     "name": "Zoë Brennan",
+     "channels": [
+      "instagram"
+     ],
+     "messages": 764,
+     "range": {
+      "from": "2020-06-10",
+      "to": "2026-10-30"
+     },
+     "coveredUntil": "2026-12-01",
+     "closeness": [
+      {
+       "month": "2020-06",
+       "value": 7
+      },
+      {
+       "month": "2020-07",
+       "value": 10
+      },
+      {
+       "month": "2020-08",
+       "value": 13
+      },
+      {
+       "month": "2020-09",
+       "value": 11
+      },
+      {
+       "month": "2020-10",
+       "value": 8
+      },
+      {
+       "month": "2020-11",
+       "value": 13
+      },
+      {
+       "month": "2020-12",
+       "value": 9
+      },
+      {
+       "month": "2021-01",
+       "value": 13
+      },
+      {
+       "month": "2021-02",
+       "value": 13
+      },
+      {
+       "month": "2021-03",
+       "value": 11
+      },
+      {
+       "month": "2021-04",
+       "value": 9
+      },
+      {
+       "month": "2021-05",
+       "value": 10
+      },
+      {
+       "month": "2021-06",
+       "value": 12
+      },
+      {
+       "month": "2021-07",
+       "value": 8
+      },
+      {
+       "month": "2021-08",
+       "value": 7
+      },
+      {
+       "month": "2021-09",
+       "value": 13
+      },
+      {
+       "month": "2021-10",
+       "value": 9
+      },
+      {
+       "month": "2021-11",
+       "value": 5
+      },
+      {
+       "month": "2021-12",
+       "value": 8
+      },
+      {
+       "month": "2022-01",
+       "value": 9
+      },
+      {
+       "month": "2022-02",
+       "value": 7
+      },
+      {
+       "month": "2022-03",
+       "value": 11
+      },
+      {
+       "month": "2022-04",
+       "value": 7
+      },
+      {
+       "month": "2022-05",
+       "value": 12
+      },
+      {
+       "month": "2022-06",
+       "value": 11
+      },
+      {
+       "month": "2022-07",
+       "value": 12
+      },
+      {
+       "month": "2022-08",
+       "value": 5
+      },
+      {
+       "month": "2022-09",
+       "value": 9
+      },
+      {
+       "month": "2022-10",
+       "value": 5
+      },
+      {
+       "month": "2022-11",
+       "value": 13
+      },
+      {
+       "month": "2022-12",
+       "value": 10
+      },
+      {
+       "month": "2023-01",
+       "value": 13
+      },
+      {
+       "month": "2023-02",
+       "value": 9
+      },
+      {
+       "month": "2023-03",
+       "value": 11
+      },
+      {
+       "month": "2023-04",
+       "value": 8
+      },
+      {
+       "month": "2023-05",
+       "value": 13
+      },
+      {
+       "month": "2023-06",
+       "value": 13
+      },
+      {
+       "month": "2023-07",
+       "value": 9
+      },
+      {
+       "month": "2023-08",
+       "value": 13
+      },
+      {
+       "month": "2023-09",
+       "value": 10
+      },
+      {
+       "month": "2023-10",
+       "value": 10
+      },
+      {
+       "month": "2023-11",
+       "value": 11
+      },
+      {
+       "month": "2023-12",
+       "value": 13
+      },
+      {
+       "month": "2024-01",
+       "value": 8
+      },
+      {
+       "month": "2024-02",
+       "value": 5
+      },
+      {
+       "month": "2024-03",
+       "value": 11
+      },
+      {
+       "month": "2024-04",
+       "value": 13
+      },
+      {
+       "month": "2024-05",
+       "value": 11
+      },
+      {
+       "month": "2024-06",
+       "value": 11
+      },
+      {
+       "month": "2024-07",
+       "value": 10
+      },
+      {
+       "month": "2024-08",
+       "value": 8
+      },
+      {
+       "month": "2024-09",
+       "value": 13
+      },
+      {
+       "month": "2024-10",
+       "value": 11
+      },
+      {
+       "month": "2024-11",
+       "value": 10
+      },
+      {
+       "month": "2024-12",
+       "value": 5
+      },
+      {
+       "month": "2025-01",
+       "value": 6
+      },
+      {
+       "month": "2025-02",
+       "value": 8
+      },
+      {
+       "month": "2025-03",
+       "value": 8
+      },
+      {
+       "month": "2025-04",
+       "value": 7
+      },
+      {
+       "month": "2025-05",
+       "value": 12
+      },
+      {
+       "month": "2025-06",
+       "value": 11
+      },
+      {
+       "month": "2025-07",
+       "value": 12
+      },
+      {
+       "month": "2025-08",
+       "value": 7
+      },
+      {
+       "month": "2025-09",
+       "value": 11
+      },
+      {
+       "month": "2025-10",
+       "value": 13
+      },
+      {
+       "month": "2025-11",
+       "value": 8
+      },
+      {
+       "month": "2025-12",
+       "value": 10
+      },
+      {
+       "month": "2026-01",
+       "value": 5
+      },
+      {
+       "month": "2026-02",
+       "value": 13
+      },
+      {
+       "month": "2026-03",
+       "value": 6
+      },
+      {
+       "month": "2026-04",
+       "value": 6
+      },
+      {
+       "month": "2026-05",
+       "value": 6
+      },
+      {
+       "month": "2026-06",
+       "value": 8
+      },
+      {
+       "month": "2026-07",
+       "value": 11
+      },
+      {
+       "month": "2026-08",
+       "value": 6
+      },
+      {
+       "month": "2026-09",
+       "value": 12
+      },
+      {
+       "month": "2026-10",
+       "value": 10
+      },
+      {
+       "month": "2026-11",
+       "value": 13
+      },
+      {
+       "month": "2026-12",
+       "value": 6
+      }
+     ],
+     "initiation": {
+      "you": 18,
+      "them": 21,
+      "share": 462,
+      "stat": {
+       "n": 39,
+       "range": {
+        "from": "2020-06-10",
+        "to": "2026-10-30"
+       },
+       "definition": "initiation",
+       "overlap": null
+      }
+     },
+     "reply": {
+      "you": 2100,
+      "them": 1900,
+      "nYou": 24,
+      "nThem": 22,
+      "stat": {
+       "n": 46,
+       "range": {
+        "from": "2020-06-10",
+        "to": "2026-10-30"
+       },
+       "definition": "reply_time",
+       "overlap": null
+      }
+     },
+     "status": "steady",
+     "statusMonth": null
+    },
+    {
+     "personKey": "p1e6f046455c8dd2c",
+     "memberKeys": [
+      "p1e6f046455c8dd2c"
+     ],
+     "name": "Søren Holm",
+     "channels": [
+      "messenger"
+     ],
+     "messages": 619,
+     "range": {
+      "from": "2019-05-01",
+      "to": "2026-11-12"
+     },
+     "coveredUntil": "2026-12-01",
+     "closeness": [
+      {
+       "month": "2019-05",
+       "value": 7
+      },
+      {
+       "month": "2019-06",
+       "value": 5
+      },
+      {
+       "month": "2019-07",
+       "value": 6
+      },
+      {
+       "month": "2019-08",
+       "value": 6
+      },
+      {
+       "month": "2019-09",
+       "value": 4
+      },
+      {
+       "month": "2019-10",
+       "value": 4
+      },
+      {
+       "month": "2019-11",
+       "value": 4
+      },
+      {
+       "month": "2019-12",
+       "value": 10
+      },
+      {
+       "month": "2020-01",
+       "value": 6
+      },
+      {
+       "month": "2020-02",
+       "value": 9
+      },
+      {
+       "month": "2020-03",
+       "value": 5
+      },
+      {
+       "month": "2020-04",
+       "value": 7
+      },
+      {
+       "month": "2020-05",
+       "value": 9
+      },
+      {
+       "month": "2020-06",
+       "value": 7
+      },
+      {
+       "month": "2020-07",
+       "value": 4
+      },
+      {
+       "month": "2020-08",
+       "value": 9
+      },
+      {
+       "month": "2020-09",
+       "value": 4
+      },
+      {
+       "month": "2020-10",
+       "value": 10
+      },
+      {
+       "month": "2020-11",
+       "value": 10
+      },
+      {
+       "month": "2020-12",
+       "value": 5
+      },
+      {
+       "month": "2021-01",
+       "value": 10
+      },
+      {
+       "month": "2021-02",
+       "value": 10
+      },
+      {
+       "month": "2021-03",
+       "value": 8
+      },
+      {
+       "month": "2021-04",
+       "value": 10
+      },
+      {
+       "month": "2021-05",
+       "value": 7
+      },
+      {
+       "month": "2021-06",
+       "value": 6
+      },
+      {
+       "month": "2021-07",
+       "value": 8
+      },
+      {
+       "month": "2021-08",
+       "value": 5
+      },
+      {
+       "month": "2021-09",
+       "value": 4
+      },
+      {
+       "month": "2021-10",
+       "value": 4
+      },
+      {
+       "month": "2021-11",
+       "value": 6
+      },
+      {
+       "month": "2021-12",
+       "value": 5
+      },
+      {
+       "month": "2022-01",
+       "value": 5
+      },
+      {
+       "month": "2022-02",
+       "value": 7
+      },
+      {
+       "month": "2022-03",
+       "value": 7
+      },
+      {
+       "month": "2022-04",
+       "value": 10
+      },
+      {
+       "month": "2022-05",
+       "value": 4
+      },
+      {
+       "month": "2022-06",
+       "value": 8
+      },
+      {
+       "month": "2022-07",
+       "value": 10
+      },
+      {
+       "month": "2022-08",
+       "value": 7
+      },
+      {
+       "month": "2022-09",
+       "value": 10
+      },
+      {
+       "month": "2022-10",
+       "value": 5
+      },
+      {
+       "month": "2022-11",
+       "value": 4
+      },
+      {
+       "month": "2022-12",
+       "value": 4
+      },
+      {
+       "month": "2023-01",
+       "value": 9
+      },
+      {
+       "month": "2023-02",
+       "value": 7
+      },
+      {
+       "month": "2023-03",
+       "value": 7
+      },
+      {
+       "month": "2023-04",
+       "value": 4
+      },
+      {
+       "month": "2023-05",
+       "value": 7
+      },
+      {
+       "month": "2023-06",
+       "value": 7
+      },
+      {
+       "month": "2023-07",
+       "value": 4
+      },
+      {
+       "month": "2023-08",
+       "value": 7
+      },
+      {
+       "month": "2023-09",
+       "value": 7
+      },
+      {
+       "month": "2023-10",
+       "value": 6
+      },
+      {
+       "month": "2023-11",
+       "value": 9
+      },
+      {
+       "month": "2023-12",
+       "value": 4
+      },
+      {
+       "month": "2024-01",
+       "value": 4
+      },
+      {
+       "month": "2024-02",
+       "value": 7
+      },
+      {
+       "month": "2024-03",
+       "value": 5
+      },
+      {
+       "month": "2024-04",
+       "value": 7
+      },
+      {
+       "month": "2024-05",
+       "value": 9
+      },
+      {
+       "month": "2024-06",
+       "value": 4
+      },
+      {
+       "month": "2024-07",
+       "value": 6
+      },
+      {
+       "month": "2024-08",
+       "value": 9
+      },
+      {
+       "month": "2024-09",
+       "value": 8
+      },
+      {
+       "month": "2024-10",
+       "value": 8
+      },
+      {
+       "month": "2024-11",
+       "value": 5
+      },
+      {
+       "month": "2024-12",
+       "value": 7
+      },
+      {
+       "month": "2025-01",
+       "value": 4
+      },
+      {
+       "month": "2025-02",
+       "value": 6
+      },
+      {
+       "month": "2025-03",
+       "value": 5
+      },
+      {
+       "month": "2025-04",
+       "value": 4
+      },
+      {
+       "month": "2025-05",
+       "value": 10
+      },
+      {
+       "month": "2025-06",
+       "value": 5
+      },
+      {
+       "month": "2025-07",
+       "value": 8
+      },
+      {
+       "month": "2025-08",
+       "value": 8
+      },
+      {
+       "month": "2025-09",
+       "value": 10
+      },
+      {
+       "month": "2025-10",
+       "value": 6
+      },
+      {
+       "month": "2025-11",
+       "value": 6
+      },
+      {
+       "month": "2025-12",
+       "value": 10
+      },
+      {
+       "month": "2026-01",
+       "value": 10
+      },
+      {
+       "month": "2026-02",
+       "value": 7
+      },
+      {
+       "month": "2026-03",
+       "value": 10
+      },
+      {
+       "month": "2026-04",
+       "value": 4
+      },
+      {
+       "month": "2026-05",
+       "value": 9
+      },
+      {
+       "month": "2026-06",
+       "value": 5
+      },
+      {
+       "month": "2026-07",
+       "value": 6
+      },
+      {
+       "month": "2026-08",
+       "value": 10
+      },
+      {
+       "month": "2026-09",
+       "value": 4
+      },
+      {
+       "month": "2026-10",
+       "value": 7
+      },
+      {
+       "month": "2026-11",
+       "value": 9
+      },
+      {
+       "month": "2026-12",
+       "value": 4
+      }
+     ],
+     "initiation": {
+      "you": 14,
+      "them": 12,
+      "share": null,
+      "stat": {
+       "n": 26,
+       "range": {
+        "from": "2019-05-01",
+        "to": "2026-11-12"
+       },
+       "definition": "initiation",
+       "overlap": null
+      }
+     },
+     "reply": {
+      "you": null,
+      "them": null,
+      "nYou": 15,
+      "nThem": 13,
+      "stat": {
+       "n": 28,
+       "range": {
+        "from": "2019-05-01",
+        "to": "2026-11-12"
+       },
+       "definition": "reply_time",
+       "overlap": null
+      }
+     },
+     "status": "too_little_data",
+     "statusMonth": null
+    },
+    {
+     "personKey": "p36702ead50b5b638",
+     "memberKeys": [
+      "p36702ead50b5b638"
+     ],
+     "name": "Joaquín Solé",
+     "channels": [
+      "instagram"
+     ],
+     "messages": 479,
+     "range": {
+      "from": "2024-02-03",
+      "to": "2026-11-17"
+     },
+     "coveredUntil": "2026-12-01",
+     "closeness": [
+      {
+       "month": "2024-02",
+       "value": 11
+      },
+      {
+       "month": "2024-03",
+       "value": 11
+      },
+      {
+       "month": "2024-04",
+       "value": 11
+      },
+      {
+       "month": "2024-05",
+       "value": 11
+      },
+      {
+       "month": "2024-06",
+       "value": 16
+      },
+      {
+       "month": "2024-07",
+       "value": 10
+      },
+      {
+       "month": "2024-08",
+       "value": 12
+      },
+      {
+       "month": "2024-09",
+       "value": 17
+      },
+      {
+       "month": "2024-10",
+       "value": 18
+      },
+      {
+       "month": "2024-11",
+       "value": 10
+      },
+      {
+       "month": "2024-12",
+       "value": 14
+      },
+      {
+       "month": "2025-01",
+       "value": 16
+      },
+      {
+       "month": "2025-02",
+       "value": 15
+      },
+      {
+       "month": "2025-03",
+       "value": 18
+      },
+      {
+       "month": "2025-04",
+       "value": 17
+      },
+      {
+       "month": "2025-05",
+       "value": 13
+      },
+      {
+       "month": "2025-06",
+       "value": 10
+      },
+      {
+       "month": "2025-07",
+       "value": 16
+      },
+      {
+       "month": "2025-08",
+       "value": 14
+      },
+      {
+       "month": "2025-09",
+       "value": 12
+      },
+      {
+       "month": "2025-10",
+       "value": 14
+      },
+      {
+       "month": "2025-11",
+       "value": 18
+      },
+      {
+       "month": "2025-12",
+       "value": 12
+      },
+      {
+       "month": "2026-01",
+       "value": 16
+      },
+      {
+       "month": "2026-02",
+       "value": 10
+      },
+      {
+       "month": "2026-03",
+       "value": 11
+      },
+      {
+       "month": "2026-04",
+       "value": 17
+      },
+      {
+       "month": "2026-05",
+       "value": 16
+      },
+      {
+       "month": "2026-06",
+       "value": 17
+      },
+      {
+       "month": "2026-07",
+       "value": 17
+      },
+      {
+       "month": "2026-08",
+       "value": 12
+      },
+      {
+       "month": "2026-09",
+       "value": 10
+      },
+      {
+       "month": "2026-10",
+       "value": 14
+      },
+      {
+       "month": "2026-11",
+       "value": 11
+      },
+      {
+       "month": "2026-12",
+       "value": 12
+      }
+     ],
+     "initiation": {
+      "you": 17,
+      "them": 13,
+      "share": 567,
+      "stat": {
+       "n": 30,
+       "range": {
+        "from": "2024-02-03",
+        "to": "2026-11-17"
+       },
+       "definition": "initiation",
+       "overlap": null
+      }
+     },
+     "reply": {
+      "you": 1210,
+      "them": 980,
+      "nYou": 21,
+      "nThem": 20,
+      "stat": {
+       "n": 41,
+       "range": {
+        "from": "2024-02-03",
+        "to": "2026-11-17"
+       },
+       "definition": "reply_time",
+       "overlap": null
+      }
+     },
+     "status": "new",
+     "statusMonth": "2024-02"
+    },
+    {
+     "personKey": "p6984383d531b53a8",
+     "memberKeys": [
+      "p6984383d531b53a8"
+     ],
+     "name": "Hana Sato",
+     "channels": [
+      "instagram"
+     ],
+     "messages": 332,
+     "range": {
+      "from": "2021-01-15",
+      "to": "2026-08-22"
+     },
+     "coveredUntil": "2026-12-01",
+     "closeness": [
+      {
+       "month": "2021-01",
+       "value": 5
+      },
+      {
+       "month": "2021-02",
+       "value": 3
+      },
+      {
+       "month": "2021-03",
+       "value": 4
+      },
+      {
+       "month": "2021-04",
+       "value": 7
+      },
+      {
+       "month": "2021-05",
+       "value": 5
+      },
+      {
+       "month": "2021-06",
+       "value": 6
+      },
+      {
+       "month": "2021-07",
+       "value": 6
+      },
+      {
+       "month": "2021-08",
+       "value": 3
+      },
+      {
+       "month": "2021-09",
+       "value": 3
+      },
+      {
+       "month": "2021-10",
+       "value": 4
+      },
+      {
+       "month": "2021-11",
+       "value": 3
+      },
+      {
+       "month": "2021-12",
+       "value": 8
+      },
+      {
+       "month": "2022-01",
+       "value": 8
+      },
+      {
+       "month": "2022-02",
+       "value": 7
+      },
+      {
+       "month": "2022-03",
+       "value": 4
+      },
+      {
+       "month": "2022-04",
+       "value": 2
+      },
+      {
+       "month": "2022-05",
+       "value": 2
+      },
+      {
+       "month": "2022-06",
+       "value": 3
+      },
+      {
+       "month": "2022-07",
+       "value": 5
+      },
+      {
+       "month": "2022-08",
+       "value": 5
+      },
+      {
+       "month": "2022-09",
+       "value": 2
+      },
+      {
+       "month": "2022-10",
+       "value": 4
+      },
+      {
+       "month": "2022-11",
+       "value": 5
+      },
+      {
+       "month": "2022-12",
+       "value": 2
+      },
+      {
+       "month": "2023-01",
+       "value": 8
+      },
+      {
+       "month": "2023-02",
+       "value": 2
+      },
+      {
+       "month": "2023-03",
+       "value": 4
+      },
+      {
+       "month": "2023-04",
+       "value": 6
+      },
+      {
+       "month": "2023-05",
+       "value": 7
+      },
+      {
+       "month": "2023-06",
+       "value": 2
+      },
+      {
+       "month": "2023-07",
+       "value": 4
+      },
+      {
+       "month": "2023-08",
+       "value": 6
+      },
+      {
+       "month": "2023-09",
+       "value": 3
+      },
+      {
+       "month": "2023-10",
+       "value": 3
+      },
+      {
+       "month": "2023-11",
+       "value": 4
+      },
+      {
+       "month": "2023-12",
+       "value": 4
+      },
+      {
+       "month": "2024-01",
+       "value": 2
+      },
+      {
+       "month": "2024-02",
+       "value": 4
+      },
+      {
+       "month": "2024-03",
+       "value": 6
+      },
+      {
+       "month": "2024-04",
+       "value": 6
+      },
+      {
+       "month": "2024-05",
+       "value": 2
+      },
+      {
+       "month": "2024-06",
+       "value": 8
+      },
+      {
+       "month": "2024-07",
+       "value": 6
+      },
+      {
+       "month": "2024-08",
+       "value": 2
+      },
+      {
+       "month": "2024-09",
+       "value": 7
+      },
+      {
+       "month": "2024-10",
+       "value": 3
+      },
+      {
+       "month": "2024-11",
+       "value": 5
+      },
+      {
+       "month": "2024-12",
+       "value": 6
+      },
+      {
+       "month": "2025-01",
+       "value": 4
+      },
+      {
+       "month": "2025-02",
+       "value": 8
+      },
+      {
+       "month": "2025-03",
+       "value": 8
+      },
+      {
+       "month": "2025-04",
+       "value": 8
+      },
+      {
+       "month": "2025-05",
+       "value": 3
+      },
+      {
+       "month": "2025-06",
+       "value": 3
+      },
+      {
+       "month": "2025-07",
+       "value": 3
+      },
+      {
+       "month": "2025-08",
+       "value": 3
+      },
+      {
+       "month": "2025-09",
+       "value": 6
+      },
+      {
+       "month": "2025-10",
+       "value": 4
+      },
+      {
+       "month": "2025-11",
+       "value": 7
+      },
+      {
+       "month": "2025-12",
+       "value": 2
+      },
+      {
+       "month": "2026-01",
+       "value": 5
+      },
+      {
+       "month": "2026-02",
+       "value": 4
+      },
+      {
+       "month": "2026-03",
+       "value": 6
+      },
+      {
+       "month": "2026-04",
+       "value": 7
+      },
+      {
+       "month": "2026-05",
+       "value": 5
+      },
+      {
+       "month": "2026-06",
+       "value": 4
+      },
+      {
+       "month": "2026-07",
+       "value": 3
+      },
+      {
+       "month": "2026-08",
+       "value": 3
+      },
+      {
+       "month": "2026-09",
+       "value": 8
+      },
+      {
+       "month": "2026-10",
+       "value": 3
+      },
+      {
+       "month": "2026-11",
+       "value": 4
+      },
+      {
+       "month": "2026-12",
+       "value": 5
+      }
+     ],
+     "initiation": {
+      "you": 6,
+      "them": 9,
+      "share": null,
+      "stat": {
+       "n": 15,
+       "range": {
+        "from": "2021-01-15",
+        "to": "2026-08-22"
+       },
+       "definition": "initiation",
+       "overlap": null
+      }
+     },
+     "reply": {
+      "you": null,
+      "them": null,
+      "nYou": 8,
+      "nThem": 10,
+      "stat": {
+       "n": 18,
+       "range": {
+        "from": "2021-01-15",
+        "to": "2026-08-22"
+       },
+       "definition": "reply_time",
+       "overlap": null
+      }
+     },
+     "status": "too_little_data",
+     "statusMonth": null
+    }
+   ],
+   "more": 0,
+   "groups": [
+    {
+     "threadKey": "tc60fdb505a45030b",
+     "title": "Saturday Long Run",
+     "channel": "whatsapp",
+     "members": 9,
+     "messages": 6412,
+     "yourShare": null,
+     "range": {
+      "from": "2021-04-03",
+      "to": "2026-11-29"
+     }
+    },
+    {
+     "threadKey": "t2b964743af32c893",
+     "title": "Flat 3B",
+     "channel": "messenger",
+     "members": 4,
+     "messages": 3877,
+     "yourShare": 268,
+     "range": {
+      "from": "2019-01-02",
+      "to": "2024-07-31"
+     }
+    }
+   ],
+   "stat": {
+    "n": 24473,
+    "range": {
+     "from": "2019-01-04",
+     "to": "2026-11-30"
+    },
+    "definition": "closeness",
+    "overlap": null
+   }
+  },
+  "missing": null
+ },
+ "where": {
+  "available": true,
+  "data": {
+   "overall": [
+    {
+     "quarter": "2019-Q1",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2019-Q2",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2019-Q3",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2019-Q4",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2020-Q1",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2020-Q2",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2020-Q3",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2020-Q4",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2021-Q1",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2021-Q2",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2021-Q3",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2021-Q4",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2022-Q1",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2022-Q2",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2022-Q3",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2022-Q4",
+     "counts": [
+      1140,
+      0,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2023-Q1",
+     "counts": [
+      630,
+      450,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2023-Q2",
+     "counts": [
+      630,
+      450,
+      480,
+      120
+     ]
+    },
+    {
+     "quarter": "2023-Q3",
+     "counts": [
+      630,
+      450,
+      480,
+      285
+     ]
+    },
+    {
+     "quarter": "2023-Q4",
+     "counts": [
+      630,
+      450,
+      480,
+      285
+     ]
+    },
+    {
+     "quarter": "2024-Q1",
+     "counts": [
+      630,
+      450,
+      480,
+      285
+     ]
+    },
+    {
+     "quarter": "2024-Q2",
+     "counts": [
+      630,
+      450,
+      480,
+      285
+     ]
+    },
+    {
+     "quarter": "2024-Q3",
+     "counts": [
+      630,
+      450,
+      480,
+      285
+     ]
+    },
+    {
+     "quarter": "2024-Q4",
+     "counts": [
+      630,
+      450,
+      480,
+      285
+     ]
+    },
+    {
+     "quarter": "2025-Q1",
+     "counts": [
+      630,
+      450,
+      480,
+      285
+     ]
+    },
+    {
+     "quarter": "2025-Q2",
+     "counts": [
+      630,
+      450,
+      480,
+      285
+     ]
+    },
+    {
+     "quarter": "2025-Q3",
+     "counts": [
+      630,
+      450,
+      480,
+      285
+     ]
+    },
+    {
+     "quarter": "2025-Q4",
+     "counts": [
+      630,
+      450,
+      480,
+      285
+     ]
+    },
+    {
+     "quarter": "2026-Q1",
+     "counts": [
+      630,
+      450,
+      480,
+      285
+     ]
+    },
+    {
+     "quarter": "2026-Q2",
+     "counts": [
+      630,
+      450,
+      480,
+      285
+     ]
+    },
+    {
+     "quarter": "2026-Q3",
+     "counts": [
+      630,
+      450,
+      480,
+      285
+     ]
+    },
+    {
+     "quarter": "2026-Q4",
+     "counts": [
+      420,
+      300,
+      320,
+      190
+     ]
+    }
+   ],
+   "people": [
+    {
+     "personKey": "p413df4f73ef8c9fc",
+     "name": "Alex Rivera",
+     "quarters": [
+      {
+       "quarter": "2019-Q1",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2019-Q2",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2019-Q3",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2019-Q4",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2020-Q1",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2020-Q2",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2020-Q3",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2020-Q4",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2021-Q1",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2021-Q2",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2021-Q3",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2021-Q4",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2022-Q1",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2022-Q2",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2022-Q3",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2022-Q4",
+       "counts": [
+        150,
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2023-Q1",
+       "counts": [
+        54,
+        90,
+        0,
+        0
+       ]
+      },
+      {
+       "quarter": "2023-Q2",
+       "counts": [
+        6,
+        120,
+        0,
+        18
+       ]
+      },
+      {
+       "quarter": "2023-Q3",
+       "counts": [
+        0,
+        9,
+        0,
+        147
+       ]
+      },
+      {
+       "quarter": "2023-Q4",
+       "counts": [
+        0,
+        0,
+        0,
+        147
+       ]
+      },
+      {
+       "quarter": "2024-Q1",
+       "counts": [
+        0,
+        0,
+        0,
+        147
+       ]
+      },
+      {
+       "quarter": "2024-Q2",
+       "counts": [
+        0,
+        0,
+        0,
+        147
+       ]
+      },
+      {
+       "quarter": "2024-Q3",
+       "counts": [
+        0,
+        0,
+        0,
+        147
+       ]
+      },
+      {
+       "quarter": "2024-Q4",
+       "counts": [
+        0,
+        0,
+        0,
+        147
+       ]
+      },
+      {
+       "quarter": "2025-Q1",
+       "counts": [
+        0,
+        0,
+        0,
+        147
+       ]
+      },
+      {
+       "quarter": "2025-Q2",
+       "counts": [
+        0,
+        0,
+        0,
+        147
+       ]
+      },
+      {
+       "quarter": "2025-Q3",
+       "counts": [
+        0,
+        0,
+        0,
+        147
+       ]
+      },
+      {
+       "quarter": "2025-Q4",
+       "counts": [
+        0,
+        0,
+        0,
+        147
+       ]
+      },
+      {
+       "quarter": "2026-Q1",
+       "counts": [
+        0,
+        0,
+        0,
+        147
+       ]
+      },
+      {
+       "quarter": "2026-Q2",
+       "counts": [
+        0,
+        0,
+        0,
+        147
+       ]
+      },
+      {
+       "quarter": "2026-Q3",
+       "counts": [
+        0,
+        0,
+        0,
+        147
+       ]
+      },
+      {
+       "quarter": "2026-Q4",
+       "counts": [
+        0,
+        0,
+        0,
+        98
+       ]
+      }
+     ],
+     "moves": [
+      {
+       "from": "messenger",
+       "to": "messenger_e2ee",
+       "month": "2023-02"
+      },
+      {
+       "from": "messenger_e2ee",
+       "to": "whatsapp",
+       "month": "2023-07"
+      }
+     ]
+    }
+   ],
+   "stat": {
+    "n": 56415,
+    "range": {
+     "from": "2019-01-01",
+     "to": "2026-11-30"
+    },
+    "definition": "channel_move",
+    "overlap": {
+     "from": "2023-01-12",
+     "to": "2026-11-30"
+    }
+   }
+  },
+  "missing": null
+ },
+ "meta": {
+  "available": true,
+  "data": {
+   "interests": [
+    {
+     "label": "Running",
+     "source": "instagram",
+     "status": "stale",
+     "topic": "running",
+     "evidence": 212,
+     "lastEvidence": "2025-03"
+    },
+    {
+     "label": "Running",
+     "source": "facebook",
+     "status": "stale",
+     "topic": "running",
+     "evidence": 212,
+     "lastEvidence": "2025-03"
+    },
+    {
+     "label": "Coffee",
+     "source": "facebook",
+     "status": "backed",
+     "topic": "coffee",
+     "evidence": 41,
+     "lastEvidence": "2026-11"
+    },
+    {
+     "label": "Travel",
+     "source": "instagram",
+     "status": "backed",
+     "topic": "travel",
+     "evidence": 37,
+     "lastEvidence": "2026-10"
+    },
+    {
+     "label": "Cooking",
+     "source": "instagram",
+     "status": "backed",
+     "topic": "cooking",
+     "evidence": 19,
+     "lastEvidence": "2026-09"
+    },
+    {
+     "label": "Personal finance",
+     "source": "facebook",
+     "status": "unbacked",
+     "topic": null,
+     "evidence": 0,
+     "lastEvidence": null
+    },
+    {
+     "label": "Motorcycles",
+     "source": "facebook",
+     "status": "unbacked",
+     "topic": null,
+     "evidence": 0,
+     "lastEvidence": null
+    }
+   ],
+   "unlisted": [
+    {
+     "topic": "ceramics",
+     "evidence": 164,
+     "since": "2025-02"
+    }
+   ],
+   "topics": [
+    {
+     "topic": "running",
+     "byYear": [
+      {
+       "year": 2019,
+       "count": 31
+      },
+      {
+       "year": 2020,
+       "count": 38
+      },
+      {
+       "year": 2021,
+       "count": 44
+      },
+      {
+       "year": 2022,
+       "count": 40
+      },
+      {
+       "year": 2023,
+       "count": 35
+      },
+      {
+       "year": 2024,
+       "count": 19
+      },
+      {
+       "year": 2025,
+       "count": 5
+      },
+      {
+       "year": 2026,
+       "count": 0
+      }
+     ]
+    },
+    {
+     "topic": "ceramics",
+     "byYear": [
+      {
+       "year": 2019,
+       "count": 0
+      },
+      {
+       "year": 2020,
+       "count": 0
+      },
+      {
+       "year": 2021,
+       "count": 0
+      },
+      {
+       "year": 2022,
+       "count": 1
+      },
+      {
+       "year": 2023,
+       "count": 0
+      },
+      {
+       "year": 2024,
+       "count": 3
+      },
+      {
+       "year": 2025,
+       "count": 88
+      },
+      {
+       "year": 2026,
+       "count": 76
+      }
+     ]
+    },
+    {
+     "topic": "coffee",
+     "byYear": [
+      {
+       "year": 2019,
+       "count": 4
+      },
+      {
+       "year": 2020,
+       "count": 5
+      },
+      {
+       "year": 2021,
+       "count": 6
+      },
+      {
+       "year": 2022,
+       "count": 5
+      },
+      {
+       "year": 2023,
+       "count": 6
+      },
+      {
+       "year": 2024,
+       "count": 5
+      },
+      {
+       "year": 2025,
+       "count": 4
+      },
+      {
+       "year": 2026,
+       "count": 6
+      }
+     ]
+    }
+   ],
+   "advertisers": {
+    "count": 143,
+    "names": [
+     "Bluefin Running Co.",
+     "Brightloom Coffee",
+     "Cedar & Kiln Supply",
+     "Harbor Lane Travel",
+     "Kestrel Bikes",
+     "Lumen Outdoor Co.",
+     "Northpoint Bank",
+     "Pebble Shoes",
+     "Quillon Books",
+     "Saltmarsh Kitchen",
+     "Tidewater Insurance",
+     "Vantage Fitness"
+    ]
+   },
+   "stat": {
+    "n": 523,
+    "range": {
+     "from": "2019-01-01",
+     "to": "2026-12-01"
+    },
+    "definition": "meta_interest",
+    "overlap": null
+   }
+  },
+  "missing": null
+ },
+ "watching": {
+  "available": true,
+  "data": {
+   "window": {
+    "from": "2026-09-02",
+    "to": "2026-12-01"
+   },
+   "weeks": [
+    {
+     "week": "2026-08-31",
+     "viewed": 127,
+     "engaged": 3
+    },
+    {
+     "week": "2026-09-07",
+     "viewed": 119,
+     "engaged": 7
+    },
+    {
+     "week": "2026-09-14",
+     "viewed": 121,
+     "engaged": 6
+    },
+    {
+     "week": "2026-09-21",
+     "viewed": 131,
+     "engaged": 4
+    },
+    {
+     "week": "2026-09-28",
+     "viewed": 188,
+     "engaged": 3
+    },
+    {
+     "week": "2026-10-05",
+     "viewed": 136,
+     "engaged": 5
+    },
+    {
+     "week": "2026-10-12",
+     "viewed": 168,
+     "engaged": 5
+    },
+    {
+     "week": "2026-10-19",
+     "viewed": 114,
+     "engaged": 5
+    },
+    {
+     "week": "2026-10-26",
+     "viewed": 177,
+     "engaged": 3
+    },
+    {
+     "week": "2026-11-02",
+     "viewed": 170,
+     "engaged": 6
+    },
+    {
+     "week": "2026-11-09",
+     "viewed": 169,
+     "engaged": 7
+    },
+    {
+     "week": "2026-11-16",
+     "viewed": 153,
+     "engaged": 8
+    },
+    {
+     "week": "2026-11-23",
+     "viewed": 148,
+     "engaged": 5
+    }
+   ],
+   "totals": {
+    "postsViewed": 1311,
+    "videosWatched": 480,
+    "adsViewed": 130,
+    "likes": 50,
+    "comments": 5,
+    "posts": 2,
+    "messages": 1460
+   },
+   "viewsPerAction": 29,
+   "stat": {
+    "n": 1921,
+    "range": {
+     "from": "2026-09-02",
+     "to": "2026-12-01"
+    },
+    "definition": "watching",
+    "overlap": null
+   }
+  },
+  "missing": null
+ },
+ "voice": {
+  "available": true,
+  "data": {
+   "rows": [
+    {
+     "channel": "all",
+     "messages": 38214,
+     "medianLength": 34,
+     "emojiShare": 286,
+     "questionShare": 171,
+     "doubleTextShare": 92
+    },
+    {
+     "channel": "messenger",
+     "messages": 19870,
+     "medianLength": 38,
+     "emojiShare": 241,
+     "questionShare": 183,
+     "doubleTextShare": 88
+    },
+    {
+     "channel": "messenger_e2ee",
+     "messages": 4102,
+     "medianLength": 31,
+     "emojiShare": 302,
+     "questionShare": 166,
+     "doubleTextShare": 95
+    },
+    {
+     "channel": "instagram",
+     "messages": 7905,
+     "medianLength": 22,
+     "emojiShare": 412,
+     "questionShare": 139,
+     "doubleTextShare": 71
+    },
+    {
+     "channel": "whatsapp",
+     "messages": 6337,
+     "medianLength": 41,
+     "emojiShare": 268,
+     "questionShare": 176,
+     "doubleTextShare": 118
+    }
+   ],
+   "topEmoji": [
+    {
+     "token": "😂",
+     "count": 1840
+    },
+    {
+     "token": "🙌",
+     "count": 911
+    },
+    {
+     "token": "❤️",
+     "count": 764
+    },
+    {
+     "token": "😅",
+     "count": 602
+    },
+    {
+     "token": "🏃‍♀️",
+     "count": 311
+    },
+    {
+     "token": "☕",
+     "count": 240
+    },
+    {
+     "token": "🏺",
+     "count": 96
+    },
+    {
+     "token": "👀",
+     "count": 71
+    }
+   ],
+   "topWords": [
+    {
+     "token": "haha",
+     "count": 2210
+    },
+    {
+     "token": "tomorrow",
+     "count": 804
+    },
+    {
+     "token": "run",
+     "count": 612
+    },
+    {
+     "token": "coffee",
+     "count": 455
+    },
+    {
+     "token": "tonight",
+     "count": 431
+    },
+    {
+     "token": "sorry",
+     "count": 388
+    },
+    {
+     "token": "kiln",
+     "count": 141
+    },
+    {
+     "token": "obrigada",
+     "count": 97
+    }
+   ],
+   "lengthByYear": [
+    {
+     "year": 2019,
+     "medianLength": 37
+    },
+    {
+     "year": 2020,
+     "medianLength": 36
+    },
+    {
+     "year": 2021,
+     "medianLength": 35
+    },
+    {
+     "year": 2022,
+     "medianLength": 33
+    },
+    {
+     "year": 2023,
+     "medianLength": 34
+    },
+    {
+     "year": 2024,
+     "medianLength": 33
+    },
+    {
+     "year": 2025,
+     "medianLength": 32
+    },
+    {
+     "year": 2026,
+     "medianLength": 31
+    }
+   ],
+   "stat": {
+    "n": 38214,
+    "range": {
+     "from": "2019-01-02",
+     "to": "2026-11-30"
+    },
+    "definition": "message_length",
+    "overlap": null
+   }
+  },
+  "missing": null
+ },
+ "coverage": {
+  "bySource": [
+   {
+    "source": "facebook",
+    "spans": [
+     {
+      "exportId": "xbff37beb222f9875",
+      "range": {
+       "from": "2019-01-01",
+       "to": "2026-12-01"
+      }
+     }
+    ],
+    "months": [
+     {
+      "month": "2019-01",
+      "value": 537
+     },
+     {
+      "month": "2019-02",
+      "value": 566
+     },
+     {
+      "month": "2019-03",
+      "value": 438
+     },
+     {
+      "month": "2019-04",
+      "value": 423
+     },
+     {
+      "month": "2019-05",
+      "value": 444
+     },
+     {
+      "month": "2019-06",
+      "value": 514
+     },
+     {
+      "month": "2019-07",
+      "value": 565
+     },
+     {
+      "month": "2019-08",
+      "value": 563
+     },
+     {
+      "month": "2019-09",
+      "value": 461
+     },
+     {
+      "month": "2019-10",
+      "value": 572
+     },
+     {
+      "month": "2019-11",
+      "value": 470
+     },
+     {
+      "month": "2019-12",
+      "value": 605
+     },
+     {
+      "month": "2020-01",
+      "value": 604
+     },
+     {
+      "month": "2020-02",
+      "value": 551
+     },
+     {
+      "month": "2020-03",
+      "value": 464
+     },
+     {
+      "month": "2020-04",
+      "value": 451
+     },
+     {
+      "month": "2020-05",
+      "value": 530
+     },
+     {
+      "month": "2020-06",
+      "value": 438
+     },
+     {
+      "month": "2020-07",
+      "value": 539
+     },
+     {
+      "month": "2020-08",
+      "value": 487
+     },
+     {
+      "month": "2020-09",
+      "value": 496
+     },
+     {
+      "month": "2020-10",
+      "value": 612
+     },
+     {
+      "month": "2020-11",
+      "value": 447
+     },
+     {
+      "month": "2020-12",
+      "value": 603
+     },
+     {
+      "month": "2021-01",
+      "value": 486
+     },
+     {
+      "month": "2021-02",
+      "value": 470
+     },
+     {
+      "month": "2021-03",
+      "value": 497
+     },
+     {
+      "month": "2021-04",
+      "value": 446
+     },
+     {
+      "month": "2021-05",
+      "value": 446
+     },
+     {
+      "month": "2021-06",
+      "value": 499
+     },
+     {
+      "month": "2021-07",
+      "value": 563
+     },
+     {
+      "month": "2021-08",
+      "value": 469
+     },
+     {
+      "month": "2021-09",
+      "value": 543
+     },
+     {
+      "month": "2021-10",
+      "value": 578
+     },
+     {
+      "month": "2021-11",
+      "value": 547
+     },
+     {
+      "month": "2021-12",
+      "value": 531
+     },
+     {
+      "month": "2022-01",
+      "value": 464
+     },
+     {
+      "month": "2022-02",
+      "value": 519
+     },
+     {
+      "month": "2022-03",
+      "value": 519
+     },
+     {
+      "month": "2022-04",
+      "value": 539
+     },
+     {
+      "month": "2022-05",
+      "value": 613
+     },
+     {
+      "month": "2022-06",
+      "value": 621
+     },
+     {
+      "month": "2022-07",
+      "value": 617
+     },
+     {
+      "month": "2022-08",
+      "value": 594
+     },
+     {
+      "month": "2022-09",
+      "value": 494
+     },
+     {
+      "month": "2022-10",
+      "value": 539
+     },
+     {
+      "month": "2022-11",
+      "value": 435
+     },
+     {
+      "month": "2022-12",
+      "value": 494
+     },
+     {
+      "month": "2023-01",
+      "value": 535
+     },
+     {
+      "month": "2023-02",
+      "value": 466
+     },
+     {
+      "month": "2023-03",
+      "value": 451
+     },
+     {
+      "month": "2023-04",
+      "value": 473
+     },
+     {
+      "month": "2023-05",
+      "value": 439
+     },
+     {
+      "month": "2023-06",
+      "value": 458
+     },
+     {
+      "month": "2023-07",
+      "value": 609
+     },
+     {
+      "month": "2023-08",
+      "value": 485
+     },
+     {
+      "month": "2023-09",
+      "value": 510
+     },
+     {
+      "month": "2023-10",
+      "value": 450
+     },
+     {
+      "month": "2023-11",
+      "value": 612
+     },
+     {
+      "month": "2023-12",
+      "value": 556
+     },
+     {
+      "month": "2024-01",
+      "value": 540
+     },
+     {
+      "month": "2024-02",
+      "value": 538
+     },
+     {
+      "month": "2024-03",
+      "value": 445
+     },
+     {
+      "month": "2024-04",
+      "value": 473
+     },
+     {
+      "month": "2024-05",
+      "value": 460
+     },
+     {
+      "month": "2024-06",
+      "value": 602
+     },
+     {
+      "month": "2024-07",
+      "value": 530
+     },
+     {
+      "month": "2024-08",
+      "value": 485
+     },
+     {
+      "month": "2024-09",
+      "value": 480
+     },
+     {
+      "month": "2024-10",
+      "value": 619
+     },
+     {
+      "month": "2024-11",
+      "value": 419
+     },
+     {
+      "month": "2024-12",
+      "value": 491
+     },
+     {
+      "month": "2025-01",
+      "value": 473
+     },
+     {
+      "month": "2025-02",
+      "value": 426
+     },
+     {
+      "month": "2025-03",
+      "value": 562
+     },
+     {
+      "month": "2025-04",
+      "value": 615
+     },
+     {
+      "month": "2025-05",
+      "value": 522
+     },
+     {
+      "month": "2025-06",
+      "value": 487
+     },
+     {
+      "month": "2025-07",
+      "value": 460
+     },
+     {
+      "month": "2025-08",
+      "value": 549
+     },
+     {
+      "month": "2025-09",
+      "value": 456
+     },
+     {
+      "month": "2025-10",
+      "value": 495
+     },
+     {
+      "month": "2025-11",
+      "value": 468
+     },
+     {
+      "month": "2025-12",
+      "value": 447
+     },
+     {
+      "month": "2026-01",
+      "value": 492
+     },
+     {
+      "month": "2026-02",
+      "value": 470
+     },
+     {
+      "month": "2026-03",
+      "value": 466
+     },
+     {
+      "month": "2026-04",
+      "value": 502
+     },
+     {
+      "month": "2026-05",
+      "value": 563
+     },
+     {
+      "month": "2026-06",
+      "value": 439
+     },
+     {
+      "month": "2026-07",
+      "value": 618
+     },
+     {
+      "month": "2026-08",
+      "value": 547
+     },
+     {
+      "month": "2026-09",
+      "value": 611
+     },
+     {
+      "month": "2026-10",
+      "value": 468
+     },
+     {
+      "month": "2026-11",
+      "value": 546
+     }
+    ]
+   },
+   {
+    "source": "instagram",
+    "spans": [
+     {
+      "exportId": "x4e4d8a3a8e8487a4",
+      "range": {
+       "from": "2019-06-14",
+       "to": "2026-12-01"
+      }
+     }
+    ],
+    "months": [
+     {
+      "month": "2019-06",
+      "value": 353
+     },
+     {
+      "month": "2019-07",
+      "value": 491
+     },
+     {
+      "month": "2019-08",
+      "value": 402
+     },
+     {
+      "month": "2019-09",
+      "value": 485
+     },
+     {
+      "month": "2019-10",
+      "value": 413
+     },
+     {
+      "month": "2019-11",
+      "value": 449
+     },
+     {
+      "month": "2019-12",
+      "value": 400
+     },
+     {
+      "month": "2020-01",
+      "value": 402
+     },
+     {
+      "month": "2020-02",
+      "value": 346
+     },
+     {
+      "month": "2020-03",
+      "value": 411
+     },
+     {
+      "month": "2020-04",
+      "value": 465
+     },
+     {
+      "month": "2020-05",
+      "value": 425
+     },
+     {
+      "month": "2020-06",
+      "value": 429
+     },
+     {
+      "month": "2020-07",
+      "value": 371
+     },
+     {
+      "month": "2020-08",
+      "value": 448
+     },
+     {
+      "month": "2020-09",
+      "value": 347
+     },
+     {
+      "month": "2020-10",
+      "value": 362
+     },
+     {
+      "month": "2020-11",
+      "value": 421
+     },
+     {
+      "month": "2020-12",
+      "value": 366
+     },
+     {
+      "month": "2021-01",
+      "value": 334
+     },
+     {
+      "month": "2021-02",
+      "value": 404
+     },
+     {
+      "month": "2021-03",
+      "value": 490
+     },
+     {
+      "month": "2021-04",
+      "value": 364
+     },
+     {
+      "month": "2021-05",
+      "value": 429
+     },
+     {
+      "month": "2021-06",
+      "value": 422
+     },
+     {
+      "month": "2021-07",
+      "value": 345
+     },
+     {
+      "month": "2021-08",
+      "value": 348
+     },
+     {
+      "month": "2021-09",
+      "value": 427
+     },
+     {
+      "month": "2021-10",
+      "value": 374
+     },
+     {
+      "month": "2021-11",
+      "value": 428
+     },
+     {
+      "month": "2021-12",
+      "value": 487
+     },
+     {
+      "month": "2022-01",
+      "value": 414
+     },
+     {
+      "month": "2022-02",
+      "value": 466
+     },
+     {
+      "month": "2022-03",
+      "value": 388
+     },
+     {
+      "month": "2022-04",
+      "value": 419
+     },
+     {
+      "month": "2022-05",
+      "value": 484
+     },
+     {
+      "month": "2022-06",
+      "value": 343
+     },
+     {
+      "month": "2022-07",
+      "value": 373
+     },
+     {
+      "month": "2022-08",
+      "value": 448
+     },
+     {
+      "month": "2022-09",
+      "value": 347
+     },
+     {
+      "month": "2022-10",
+      "value": 340
+     },
+     {
+      "month": "2022-11",
+      "value": 420
+     },
+     {
+      "month": "2022-12",
+      "value": 365
+     },
+     {
+      "month": "2023-01",
+      "value": 466
+     },
+     {
+      "month": "2023-02",
+      "value": 429
+     },
+     {
+      "month": "2023-03",
+      "value": 418
+     },
+     {
+      "month": "2023-04",
+      "value": 476
+     },
+     {
+      "month": "2023-05",
+      "value": 406
+     },
+     {
+      "month": "2023-06",
+      "value": 437
+     },
+     {
+      "month": "2023-07",
+      "value": 333
+     },
+     {
+      "month": "2023-08",
+      "value": 410
+     },
+     {
+      "month": "2023-09",
+      "value": 416
+     },
+     {
+      "month": "2023-10",
+      "value": 351
+     },
+     {
+      "month": "2023-11",
+      "value": 489
+     },
+     {
+      "month": "2023-12",
+      "value": 458
+     },
+     {
+      "month": "2024-01",
+      "value": 384
+     },
+     {
+      "month": "2024-02",
+      "value": 341
+     },
+     {
+      "month": "2024-03",
+      "value": 332
+     },
+     {
+      "month": "2024-04",
+      "value": 488
+     },
+     {
+      "month": "2024-05",
+      "value": 337
+     },
+     {
+      "month": "2024-06",
+      "value": 443
+     },
+     {
+      "month": "2024-07",
+      "value": 345
+     },
+     {
+      "month": "2024-08",
+      "value": 407
+     },
+     {
+      "month": "2024-09",
+      "value": 426
+     },
+     {
+      "month": "2024-10",
+      "value": 411
+     },
+     {
+      "month": "2024-11",
+      "value": 421
+     },
+     {
+      "month": "2024-12",
+      "value": 412
+     },
+     {
+      "month": "2025-01",
+      "value": 443
+     },
+     {
+      "month": "2025-02",
+      "value": 373
+     },
+     {
+      "month": "2025-03",
+      "value": 371
+     },
+     {
+      "month": "2025-04",
+      "value": 380
+     },
+     {
+      "month": "2025-05",
+      "value": 396
+     },
+     {
+      "month": "2025-06",
+      "value": 461
+     },
+     {
+      "month": "2025-07",
+      "value": 465
+     },
+     {
+      "month": "2025-08",
+      "value": 461
+     },
+     {
+      "month": "2025-09",
+      "value": 387
+     },
+     {
+      "month": "2025-10",
+      "value": 340
+     },
+     {
+      "month": "2025-11",
+      "value": 371
+     },
+     {
+      "month": "2025-12",
+      "value": 366
+     },
+     {
+      "month": "2026-01",
+      "value": 430
+     },
+     {
+      "month": "2026-02",
+      "value": 415
+     },
+     {
+      "month": "2026-03",
+      "value": 393
+     },
+     {
+      "month": "2026-04",
+      "value": 484
+     },
+     {
+      "month": "2026-05",
+      "value": 336
+     },
+     {
+      "month": "2026-06",
+      "value": 460
+     },
+     {
+      "month": "2026-07",
+      "value": 478
+     },
+     {
+      "month": "2026-08",
+      "value": 461
+     },
+     {
+      "month": "2026-09",
+      "value": 371
+     },
+     {
+      "month": "2026-10",
+      "value": 384
+     },
+     {
+      "month": "2026-11",
+      "value": 388
+     }
+    ]
+   },
+   {
+    "source": "messenger_e2ee",
+    "spans": [
+     {
+      "exportId": "xadaafca56e7bbdc6",
+      "range": {
+       "from": "2023-01-12",
+       "to": "2026-11-30"
+      }
+     }
+    ],
+    "months": [
+     {
+      "month": "2023-01",
+      "value": 192
+     },
+     {
+      "month": "2023-02",
+      "value": 162
+     },
+     {
+      "month": "2023-03",
+      "value": 154
+     },
+     {
+      "month": "2023-04",
+      "value": 128
+     },
+     {
+      "month": "2023-05",
+      "value": 171
+     },
+     {
+      "month": "2023-06",
+      "value": 128
+     },
+     {
+      "month": "2023-07",
+      "value": 182
+     },
+     {
+      "month": "2023-08",
+      "value": 142
+     },
+     {
+      "month": "2023-09",
+      "value": 144
+     },
+     {
+      "month": "2023-10",
+      "value": 146
+     },
+     {
+      "month": "2023-11",
+      "value": 184
+     },
+     {
+      "month": "2023-12",
+      "value": 175
+     },
+     {
+      "month": "2024-01",
+      "value": 169
+     },
+     {
+      "month": "2024-02",
+      "value": 157
+     },
+     {
+      "month": "2024-03",
+      "value": 170
+     },
+     {
+      "month": "2024-04",
+      "value": 167
+     },
+     {
+      "month": "2024-05",
+      "value": 158
+     },
+     {
+      "month": "2024-06",
+      "value": 161
+     },
+     {
+      "month": "2024-07",
+      "value": 164
+     },
+     {
+      "month": "2024-08",
+      "value": 191
+     },
+     {
+      "month": "2024-09",
+      "value": 162
+     },
+     {
+      "month": "2024-10",
+      "value": 167
+     },
+     {
+      "month": "2024-11",
+      "value": 172
+     },
+     {
+      "month": "2024-12",
+      "value": 138
+     },
+     {
+      "month": "2025-01",
+      "value": 168
+     },
+     {
+      "month": "2025-02",
+      "value": 174
+     },
+     {
+      "month": "2025-03",
+      "value": 152
+     },
+     {
+      "month": "2025-04",
+      "value": 149
+     },
+     {
+      "month": "2025-05",
+      "value": 139
+     },
+     {
+      "month": "2025-06",
+      "value": 187
+     },
+     {
+      "month": "2025-07",
+      "value": 133
+     },
+     {
+      "month": "2025-08",
+      "value": 152
+     },
+     {
+      "month": "2025-09",
+      "value": 180
+     },
+     {
+      "month": "2025-10",
+      "value": 139
+     },
+     {
+      "month": "2025-11",
+      "value": 152
+     },
+     {
+      "month": "2025-12",
+      "value": 184
+     },
+     {
+      "month": "2026-01",
+      "value": 155
+     },
+     {
+      "month": "2026-02",
+      "value": 129
+     },
+     {
+      "month": "2026-03",
+      "value": 159
+     },
+     {
+      "month": "2026-04",
+      "value": 185
+     },
+     {
+      "month": "2026-05",
+      "value": 174
+     },
+     {
+      "month": "2026-06",
+      "value": 146
+     },
+     {
+      "month": "2026-07",
+      "value": 180
+     },
+     {
+      "month": "2026-08",
+      "value": 128
+     },
+     {
+      "month": "2026-09",
+      "value": 168
+     },
+     {
+      "month": "2026-10",
+      "value": 191
+     },
+     {
+      "month": "2026-11",
+      "value": 180
+     }
+    ]
+   },
+   {
+    "source": "whatsapp",
+    "spans": [
+     {
+      "exportId": "x389ecc0ada3f6dba",
+      "range": {
+       "from": "2023-04-20",
+       "to": "2026-11-28"
+      }
+     },
+     {
+      "exportId": "x8a06e8b26034a7e6",
+      "range": {
+       "from": "2021-04-03",
+       "to": "2026-11-29"
+      }
+     },
+     {
+      "exportId": "x1c50884adffa0173",
+      "range": {
+       "from": "2020-03-15",
+       "to": "2022-09-14"
+      }
+     }
+    ],
+    "months": [
+     {
+      "month": "2020-03",
+      "value": 158
+     },
+     {
+      "month": "2020-04",
+      "value": 193
+     },
+     {
+      "month": "2020-05",
+      "value": 166
+     },
+     {
+      "month": "2020-06",
+      "value": 222
+     },
+     {
+      "month": "2020-07",
+      "value": 179
+     },
+     {
+      "month": "2020-08",
+      "value": 212
+     },
+     {
+      "month": "2020-09",
+      "value": 203
+     },
+     {
+      "month": "2020-10",
+      "value": 166
+     },
+     {
+      "month": "2020-11",
+      "value": 170
+     },
+     {
+      "month": "2020-12",
+      "value": 195
+     },
+     {
+      "month": "2021-01",
+      "value": 182
+     },
+     {
+      "month": "2021-02",
+      "value": 226
+     },
+     {
+      "month": "2021-03",
+      "value": 223
+     },
+     {
+      "month": "2021-04",
+      "value": 175
+     },
+     {
+      "month": "2021-05",
+      "value": 195
+     },
+     {
+      "month": "2021-06",
+      "value": 212
+     },
+     {
+      "month": "2021-07",
+      "value": 193
+     },
+     {
+      "month": "2021-08",
+      "value": 182
+     },
+     {
+      "month": "2021-09",
+      "value": 210
+     },
+     {
+      "month": "2021-10",
+      "value": 156
+     },
+     {
+      "month": "2021-11",
+      "value": 212
+     },
+     {
+      "month": "2021-12",
+      "value": 176
+     },
+     {
+      "month": "2022-01",
+      "value": 155
+     },
+     {
+      "month": "2022-02",
+      "value": 216
+     },
+     {
+      "month": "2022-03",
+      "value": 153
+     },
+     {
+      "month": "2022-04",
+      "value": 224
+     },
+     {
+      "month": "2022-05",
+      "value": 158
+     },
+     {
+      "month": "2022-06",
+      "value": 220
+     },
+     {
+      "month": "2022-07",
+      "value": 201
+     },
+     {
+      "month": "2022-08",
+      "value": 172
+     },
+     {
+      "month": "2022-09",
+      "value": 209
+     },
+     {
+      "month": "2022-10",
+      "value": 211
+     },
+     {
+      "month": "2022-11",
+      "value": 180
+     },
+     {
+      "month": "2022-12",
+      "value": 168
+     },
+     {
+      "month": "2023-01",
+      "value": 205
+     },
+     {
+      "month": "2023-02",
+      "value": 187
+     },
+     {
+      "month": "2023-03",
+      "value": 187
+     },
+     {
+      "month": "2023-04",
+      "value": 193
+     },
+     {
+      "month": "2023-05",
+      "value": 172
+     },
+     {
+      "month": "2023-06",
+      "value": 215
+     },
+     {
+      "month": "2023-07",
+      "value": 189
+     },
+     {
+      "month": "2023-08",
+      "value": 180
+     },
+     {
+      "month": "2023-09",
+      "value": 205
+     },
+     {
+      "month": "2023-10",
+      "value": 222
+     },
+     {
+      "month": "2023-11",
+      "value": 153
+     },
+     {
+      "month": "2023-12",
+      "value": 186
+     },
+     {
+      "month": "2024-01",
+      "value": 178
+     },
+     {
+      "month": "2024-02",
+      "value": 167
+     },
+     {
+      "month": "2024-03",
+      "value": 157
+     },
+     {
+      "month": "2024-04",
+      "value": 189
+     },
+     {
+      "month": "2024-05",
+      "value": 165
+     },
+     {
+      "month": "2024-06",
+      "value": 214
+     },
+     {
+      "month": "2024-07",
+      "value": 172
+     },
+     {
+      "month": "2024-08",
+      "value": 203
+     },
+     {
+      "month": "2024-09",
+      "value": 163
+     },
+     {
+      "month": "2024-10",
+      "value": 187
+     },
+     {
+      "month": "2024-11",
+      "value": 169
+     },
+     {
+      "month": "2024-12",
+      "value": 173
+     },
+     {
+      "month": "2025-01",
+      "value": 194
+     },
+     {
+      "month": "2025-02",
+      "value": 165
+     },
+     {
+      "month": "2025-03",
+      "value": 193
+     },
+     {
+      "month": "2025-04",
+      "value": 171
+     },
+     {
+      "month": "2025-05",
+      "value": 161
+     },
+     {
+      "month": "2025-06",
+      "value": 202
+     },
+     {
+      "month": "2025-07",
+      "value": 195
+     },
+     {
+      "month": "2025-08",
+      "value": 213
+     },
+     {
+      "month": "2025-09",
+      "value": 203
+     },
+     {
+      "month": "2025-10",
+      "value": 209
+     },
+     {
+      "month": "2025-11",
+      "value": 197
+     },
+     {
+      "month": "2025-12",
+      "value": 171
+     },
+     {
+      "month": "2026-01",
+      "value": 204
+     },
+     {
+      "month": "2026-02",
+      "value": 154
+     },
+     {
+      "month": "2026-03",
+      "value": 198
+     },
+     {
+      "month": "2026-04",
+      "value": 223
+     },
+     {
+      "month": "2026-05",
+      "value": 163
+     },
+     {
+      "month": "2026-06",
+      "value": 219
+     },
+     {
+      "month": "2026-07",
+      "value": 217
+     },
+     {
+      "month": "2026-08",
+      "value": 196
+     },
+     {
+      "month": "2026-09",
+      "value": 221
+     },
+     {
+      "month": "2026-10",
+      "value": 225
+     },
+     {
+      "month": "2026-11",
+      "value": 176
+     }
+    ]
+   }
+  ],
+  "files": {
+   "read": 61,
+   "skipped": 0,
+   "notUsed": 212,
+   "mediaIgnored": 148,
+   "bytesRead": 48213990
+  },
+  "skipped": [],
+  "overlaps": [
+   {
+    "a": "facebook",
+    "b": "instagram",
+    "range": {
+     "from": "2019-06-14",
+     "to": "2026-12-01"
+    }
+   },
+   {
+    "a": "facebook",
+    "b": "messenger_e2ee",
+    "range": {
+     "from": "2023-01-12",
+     "to": "2026-11-30"
+    }
+   },
+   {
+    "a": "facebook",
+    "b": "whatsapp",
+    "range": {
+     "from": "2020-03-15",
+     "to": "2026-11-29"
+    }
+   },
+   {
+    "a": "instagram",
+    "b": "whatsapp",
+    "range": {
+     "from": "2020-03-15",
+     "to": "2026-11-29"
+    }
+   }
+  ],
+  "notices": [
+   {
+    "code": "message_requests_skipped",
+    "source": "facebook",
+    "count": 3
+   },
+   {
+    "code": "filtered_threads_skipped",
+    "source": "facebook",
+    "count": 1
+   },
+   {
+    "code": "android_minute_precision",
+    "source": "whatsapp",
+    "count": null
+   },
+   {
+    "code": "timezone_assumed",
+    "source": "whatsapp",
+    "count": null
+   },
+   {
+    "code": "whatsapp_may_be_cut",
+    "source": "whatsapp",
+    "count": null
+   },
+   {
+    "code": "short_view_window",
+    "source": "instagram",
+    "count": 90
+   }
+  ]
+ },
+ "game": [
+  {
+   "id": "texts_first",
+   "kind": "texts_first",
+   "prompt": "Who do you text first most often?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Sam Kowalski"
+    },
+    {
+     "id": "b",
+     "label": "Maya Okafor"
+    },
+    {
+     "id": "c",
+     "label": "Alex Rivera"
+    },
+    {
+     "id": "d",
+     "label": "Priya Raman"
+    }
+   ],
+   "answer": "b",
+   "reveal": [
+    {
+     "t": "person",
+     "v": "Maya",
+     "personKey": "p3a37dfe702393e0f"
+    },
+    {
+     "t": "text",
+     "v": ": you started "
+    },
+    {
+     "t": "num",
+     "v": "71%"
+    },
+    {
+     "t": "text",
+     "v": " of "
+    },
+    {
+     "t": "num",
+     "v": "214"
+    },
+    {
+     "t": "text",
+     "v": " conversations."
+    }
+   ],
+   "screen": "people"
+  },
+  {
+   "id": "fastest_reply",
+   "kind": "fastest_reply",
+   "prompt": "Who do you answer fastest?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Theo Lindqvist"
+    },
+    {
+     "id": "b",
+     "label": "Maya Okafor"
+    },
+    {
+     "id": "c",
+     "label": "Sam Kowalski"
+    },
+    {
+     "id": "d",
+     "label": "Alex Rivera"
+    }
+   ],
+   "answer": "a",
+   "reveal": [
+    {
+     "t": "person",
+     "v": "Theo",
+     "personKey": "pbbed2cf3dfc8df07"
+    },
+    {
+     "t": "text",
+     "v": ": about "
+    },
+    {
+     "t": "num",
+     "v": "4 minutes"
+    },
+    {
+     "t": "text",
+     "v": ", median of "
+    },
+    {
+     "t": "num",
+     "v": "296"
+    },
+    {
+     "t": "text",
+     "v": " replies."
+    }
+   ],
+   "screen": "people"
+  },
+  {
+   "id": "late_night_year",
+   "kind": "late_night_year",
+   "prompt": "Which year were you up latest?",
+   "options": [
+    {
+     "id": "a",
+     "label": "2020"
+    },
+    {
+     "id": "b",
+     "label": "2021"
+    },
+    {
+     "id": "c",
+     "label": "2022"
+    },
+    {
+     "id": "d",
+     "label": "2024"
+    }
+   ],
+   "answer": "c",
+   "reveal": [
+    {
+     "t": "num",
+     "v": "2022"
+    },
+    {
+     "t": "text",
+     "v": ": "
+    },
+    {
+     "t": "num",
+     "v": "20%"
+    },
+    {
+     "t": "text",
+     "v": " of your activity was between 23:00 and 04:59."
+    }
+   ],
+   "screen": "rhythm"
+  },
+  {
+   "id": "top_emoji",
+   "kind": "top_emoji",
+   "prompt": "Which emoji do you send most?",
+   "options": [
+    {
+     "id": "a",
+     "label": "❤️"
+    },
+    {
+     "id": "b",
+     "label": "😂"
+    },
+    {
+     "id": "c",
+     "label": "🙌"
+    },
+    {
+     "id": "d",
+     "label": "😅"
+    }
+   ],
+   "answer": "b",
+   "reveal": [
+    {
+     "t": "num",
+     "v": "😂"
+    },
+    {
+     "t": "text",
+     "v": ", "
+    },
+    {
+     "t": "num",
+     "v": "1,840"
+    },
+    {
+     "t": "text",
+     "v": " times."
+    }
+   ],
+   "screen": "voice"
+  },
+  {
+   "id": "busiest_hour",
+   "kind": "busiest_hour",
+   "prompt": "When are you most active?",
+   "options": [
+    {
+     "id": "a",
+     "label": "8 to 9 in the morning"
+    },
+    {
+     "id": "b",
+     "label": "Lunchtime"
+    },
+    {
+     "id": "c",
+     "label": "9 to 10 at night"
+    },
+    {
+     "id": "d",
+     "label": "After midnight"
+    }
+   ],
+   "answer": "c",
+   "reveal": [
+    {
+     "t": "text",
+     "v": "Between "
+    },
+    {
+     "t": "num",
+     "v": "21:00 and 22:00"
+    },
+    {
+     "t": "text",
+     "v": ", most days of the week."
+    }
+   ],
+   "screen": "rhythm"
+  },
+  {
+   "id": "meta_wrong",
+   "kind": "meta_wrong",
+   "prompt": "Which of these does Meta still think you're into?",
+   "options": [
+    {
+     "id": "a",
+     "label": "Ceramics"
+    },
+    {
+     "id": "b",
+     "label": "Running"
+    },
+    {
+     "id": "c",
+     "label": "Board games"
+    },
+    {
+     "id": "d",
+     "label": "Gardening"
+    }
+   ],
+   "answer": "b",
+   "reveal": [
+    {
+     "t": "num",
+     "v": "Running"
+    },
+    {
+     "t": "text",
+     "v": ". Your likes moved to ceramics in 2025; Meta's list didn't."
+    }
+   ],
+   "screen": "meta"
+  }
+ ],
+ "definitions": [
+  {
+   "id": "activity",
+   "title": "Activity",
+   "text": "Things you did yourself: messages you sent, posts, comments, likes and reactions."
+  },
+  {
+   "id": "conversation",
+   "title": "Conversation",
+   "text": "A new conversation starts after 6 hours with no message in that chat."
+  },
+  {
+   "id": "initiation",
+   "title": "Who starts",
+   "text": "Who sent the first message of each conversation. Shown with at least 30 conversations."
+  },
+  {
+   "id": "reply_time",
+   "title": "Reply time",
+   "text": "From the other person's last message in a run to the first reply, inside one conversation. Median, shown with at least 20 replies each way."
+  },
+  {
+   "id": "late_night",
+   "title": "Late night",
+   "text": "Your activity between 23:00 and 04:59 in the chosen timezone."
+  },
+  {
+   "id": "quiet_stretch",
+   "title": "Quiet stretch",
+   "text": "At least 7 days in a row with no activity, inside dates your exports cover."
+  },
+  {
+   "id": "pattern_shift",
+   "title": "Shift",
+   "text": "Months where your late-night share sat at least 8 points above your usual level."
+  },
+  {
+   "id": "closeness",
+   "title": "Closeness",
+   "text": "Messages both ways per month in one-to-one chats. Volume, not quality."
+  },
+  {
+   "id": "drift",
+   "title": "Went quiet",
+   "text": "Monthly messages fell below 20% of the year before and stayed there, while your exports still cover at least 3 more months."
+  },
+  {
+   "id": "return",
+   "title": "Came back",
+   "text": "After at least 6 quiet months, messages returned to 50% of the old level."
+  },
+  {
+   "id": "export_end",
+   "title": "Export ends",
+   "text": "The chat stops where the export stops. That says nothing about the friendship."
+  },
+  {
+   "id": "channel_move",
+   "title": "Moved apps",
+   "text": "The app holding most of your messages with someone changed and stayed changed for 3 months."
+  },
+  {
+   "id": "meta_interest",
+   "title": "Meta's guesses",
+   "text": "Interests listed in your export, checked against pages and accounts you liked or followed. Stale: nothing backs it in the 12 months before the export ends."
+  },
+  {
+   "id": "meta_unlisted",
+   "title": "Not on Meta's list",
+   "text": "Topics with at least 10 likes or follows in your last year that Meta's list doesn't mention."
+  },
+  {
+   "id": "watching",
+   "title": "Watching",
+   "text": "Posts, videos and ads Meta says you viewed, against what you did yourself, only on dates with view data."
+  },
+  {
+   "id": "message_length",
+   "title": "Message length",
+   "text": "Characters per message you sent, median."
+  },
+  {
+   "id": "emoji_share",
+   "title": "Emoji",
+   "text": "Share of your messages with at least one emoji."
+  },
+  {
+   "id": "question_share",
+   "title": "Questions",
+   "text": "Share of your messages containing a question mark."
+  },
+  {
+   "id": "double_text",
+   "title": "Double texts",
+   "text": "You wrote again at least 10 minutes later with no reply in between."
+  },
+  {
+   "id": "coverage_overlap",
+   "title": "Overlap",
+   "text": "Comparisons only use dates both sides cover, at least 30 days."
+  }
+ ]
+}
