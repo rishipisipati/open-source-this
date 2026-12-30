@@ -1,0 +1,93 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.id, d.action AS \"action: DecisionAction\", d.note, d.rationale, d.unmet_criterion_keys,\n                  d.actor_id, u.name AS actor_name, d.actor_role AS \"actor_role: Role\", d.created_at\n           FROM decisions d JOIN users u ON u.id = d.actor_id\n           WHERE d.case_id = $1 ORDER BY d.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "action: DecisionAction",
+        "type_info": {
+          "Custom": {
+            "name": "decision_action",
+            "kind": {
+              "Enum": [
+                "approve",
+                "deny",
+                "route_to_physician",
+                "request_info"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "note",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "rationale",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "unmet_criterion_keys",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 5,
+        "name": "actor_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "actor_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "actor_role: Role",
+        "type_info": {
+          "Custom": {
+            "name": "user_role",
+            "kind": {
+              "Enum": [
+                "nurse",
+                "physician",
+                "admin"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d084c295ec99f0ce33e169ab774e1dd1056b9db608ea3d6a3dac756a4abe0ee7"
+}

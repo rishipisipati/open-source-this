@@ -1,0 +1,216 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.member_id, c.member_age, c.member_sex AS \"member_sex: Sex\", c.urgency AS \"urgency: Urgency\",\n                  c.status AS \"status: CaseStatus\", c.cpt_codes, c.icd10_codes, c.service_name, c.provider_name,\n                  c.policy_id, p.name AS policy_name, p.disclaimer AS policy_disclaimer,\n                  c.policy_version_id, pv.version AS policy_version, pv.tree AS \"tree: Json<Tree>\",\n                  c.received_at, c.due_at, c.decided_at, c.recommendation AS \"recommendation: Recommendation\",\n                  c.version, u.id AS \"assignee_id?\", u.name AS \"assignee_name?\", u.role AS \"assignee_role?: Role\"\n           FROM cases c\n           JOIN policies p ON p.id = c.policy_id\n           JOIN policy_versions pv ON pv.id = c.policy_version_id\n           LEFT JOIN users u ON u.id = c.assignee_id\n           WHERE c.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "member_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "member_age",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "member_sex: Sex",
+        "type_info": {
+          "Custom": {
+            "name": "member_sex",
+            "kind": {
+              "Enum": [
+                "F",
+                "M",
+                "U"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "urgency: Urgency",
+        "type_info": {
+          "Custom": {
+            "name": "urgency",
+            "kind": {
+              "Enum": [
+                "standard",
+                "expedited"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "status: CaseStatus",
+        "type_info": {
+          "Custom": {
+            "name": "case_status",
+            "kind": {
+              "Enum": [
+                "open",
+                "with_physician",
+                "waiting_on_info",
+                "approved",
+                "denied"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "cpt_codes",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 7,
+        "name": "icd10_codes",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 8,
+        "name": "service_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "provider_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "policy_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "policy_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "policy_disclaimer",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "policy_version_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 14,
+        "name": "policy_version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 15,
+        "name": "tree: Json<Tree>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 16,
+        "name": "received_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 17,
+        "name": "due_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 18,
+        "name": "decided_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 19,
+        "name": "recommendation: Recommendation",
+        "type_info": {
+          "Custom": {
+            "name": "recommendation",
+            "kind": {
+              "Enum": [
+                "ready_to_approve",
+                "needs_physician_review",
+                "missing_information"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 21,
+        "name": "assignee_id?",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 22,
+        "name": "assignee_name?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 23,
+        "name": "assignee_role?: Role",
+        "type_info": {
+          "Custom": {
+            "name": "user_role",
+            "kind": {
+              "Enum": [
+                "nurse",
+                "physician",
+                "admin"
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "8244d9c195717467ba57eefd9ba1223331721b1b48ee62b155cb41038aee4f2c"
+}

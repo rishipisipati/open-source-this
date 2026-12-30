@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id FROM policies p\n         WHERE EXISTS (SELECT 1 FROM unnest(p.cpt_prefixes) pre, unnest($1::text[]) code WHERE starts_with(code, pre))\n         ORDER BY p.id LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "795f915d0d3854483c7ae545fbf3b5570d53102922fa3e96ee2d44679c70cd51"
+}

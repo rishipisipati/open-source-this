@@ -1,0 +1,79 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, member_id, status AS \"status: CaseStatus\", cpt_codes, icd10_codes, policy_version_id,\n                  received_at, due_at\n           FROM cases\n           WHERE policy_id = $1 AND (decided_at IS NULL OR decided_at >= $2)\n           ORDER BY received_at DESC, id DESC\n           LIMIT $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "member_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "status: CaseStatus",
+        "type_info": {
+          "Custom": {
+            "name": "case_status",
+            "kind": {
+              "Enum": [
+                "open",
+                "with_physician",
+                "waiting_on_info",
+                "approved",
+                "denied"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "cpt_codes",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 4,
+        "name": "icd10_codes",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 5,
+        "name": "policy_version_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "received_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "due_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d5938fbdc913184af0ed82c07c8a4def1eab403b1ea4c0a40a45763c4829e176"
+}

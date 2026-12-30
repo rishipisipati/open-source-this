@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COUNT(*) AS \"total!\",\n                  COUNT(*) FILTER (WHERE decided_at <= due_at) AS \"sla_met!\",\n                  percentile_disc(0.5) WITHIN GROUP (ORDER BY m) AS median_minutes,\n                  percentile_disc(0.9) WITHIN GROUP (ORDER BY m) AS p90_minutes\n           FROM (SELECT decided_at, due_at,\n                        floor(EXTRACT(EPOCH FROM (decided_at - received_at)) / 60)::int8 AS m\n                 FROM cases WHERE decided_at >= $1 AND decided_at <= $2) d",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "sla_met!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "median_minutes",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "p90_minutes",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "24982ca4bb21b7d87fc17eed510ea1f09ff63e6e31a74840c428701c3e1c0917"
+}

@@ -1,0 +1,2406 @@
+# BASE CONTRACT from the starter template. ARCH: copy to openapi.yaml (scripts/init.sh does this),
+# then add domain tags, paths and schemas. Keep the auth paths, security scheme, Problem schema and
+# shared responses unchanged: the API, the Prism mock, the web client and the tests rely on them.
+# FROZEN by ARCH for Placet (22 operations). Change only through ARCH; see handoff/arch/ADR.md.
+openapi: 3.1.0
+info:
+  title: Placet API
+  version: 0.2.0
+  description: |
+    Placet: an open-source alternative inspired by prior-authorization review tools.
+    Conventions:
+    - JSON everywhere. Timestamps are RFC3339 UTC. Dates are `YYYY-MM-DD`.
+    - Errors are `application/problem+json` (RFC 9457) with an optional `errors` map
+      (field -> messages) on 422.
+    - Every non-GET request must carry an `Origin` header matching the app origin (CSRF).
+    - Numbers: ids are int64. Rates are integer basis points (`*_bp`, 0..10000; null when the
+      denominator is under 5). Durations are integer minutes (`*_minutes`).
+    - Evidence spans are half-open `[start, end)` in UTF-16 code units of the document `text`
+      (same as JavaScript string indices and DOM Selection offsets).
+    - Every computed value (evaluation, rollup, recommendation, replay, SLA state, allowed actions)
+      comes from the API. The web never derives them.
+    - All member data is synthetic and anonymized (member ids like M-482913, age, sex; no names).
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8080
+    description: Local docker compose
+security:
+  - session: []
+tags:
+  - name: auth
+    description: Sign-in and session.
+  - name: users
+    description: Staff directory (audit filter).
+  - name: cases
+    description: Worklist, new request, case review, evidence, overrides, decisions.
+  - name: policies
+    description: Versioned criteria trees, drafts, replay, publish.
+  - name: insights
+    description: Turnaround, SLA adherence, ready on arrival, override rates.
+  - name: audit
+    description: Append-only audit log.
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password; sets the session cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: admin@example.com
+              password: correct-horse-battery
+      responses:
+        '200':
+          description: Signed in. Sets the HttpOnly session cookie (SameSite=Lax, Secure outside localhost).
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+                role: admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Delete the server-side session and clear the cookie.
+      responses:
+        '204':
+          description: Signed out.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current user (used on app load to decide sign-in vs app).
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: admin@example.com
+                name: Demo Admin
+                role: admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: All staff accounts (id, name, role), ordered by name. Feeds the audit log "User" filter.
+      responses:
+        '200':
+          description: Staff list.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserRef'
+              example:
+                - id: 1
+                  name: Demo Admin
+                  role: admin
+                - id: 2
+                  name: J. Alvarez
+                  role: nurse
+                - id: 3
+                  name: K. Imani
+                  role: physician
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/cases:
+    get:
+      tags: [cases]
+      operationId: listCases
+      summary: Worklist. Offset pagination, default sort by due time ascending.
+      parameters:
+        - name: status
+          in: query
+          description: Worklist tab. `decided` = approved or denied.
+          schema:
+            type: string
+            enum: [open, with_physician, waiting_on_info, decided]
+            default: open
+        - name: urgency
+          in: query
+          schema:
+            $ref: '#/components/schemas/Urgency'
+        - name: policy_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: mine
+          in: query
+          description: Only cases assigned to the current user.
+          schema:
+            type: boolean
+            default: false
+        - name: sla
+          in: query
+          schema:
+            type: string
+            enum: [on_track, due_soon, overdue]
+        - name: q
+          in: query
+          description: Member ID prefix (M-48) or an exact CPT/HCPCS/ICD-10 code. Case-insensitive.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 20
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [due_at, -due_at, received_at, -received_at]
+            default: due_at
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 10000
+            default: 0
+      responses:
+        '200':
+          description: One page of cases plus per-tab counts (counts apply every filter except `status`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseList'
+              example:
+                as_of: '2026-12-30T15:00:00Z'
+                total: 1
+                counts:
+                  open: 1
+                  with_physician: 0
+                  waiting_on_info: 0
+                  decided: 0
+                items:
+                  - id: 1042
+                    member:
+                      member_id: M-482913
+                      age: 57
+                      sex: F
+                    service_name: MRI lumbar spine without contrast
+                    cpt_codes:
+                      - '72148'
+                    icd10_codes:
+                      - M54.16
+                    urgency: expedited
+                    status: open
+                    recommendation: ready_to_approve
+                    policy:
+                      id: 1
+                      name: Lumbar spine MRI
+                    received_at: '2026-12-29T19:00:00Z'
+                    sla:
+                      due_at: '2027-01-01T19:00:00Z'
+                      state: on_track
+                    assignee:
+                      id: 2
+                      name: J. Alvarez
+                      role: nurse
+                    decided_at: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [cases]
+      operationId: createCase
+      summary: New request. Matches a policy by codes when `policy_id` is omitted, evaluates, returns the case.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewCase'
+            example:
+              member_id: M-482913
+              age: 57
+              sex: F
+              urgency: expedited
+              cpt_codes:
+                - '72148'
+              icd10_codes:
+                - M54.16
+              provider_name: Riverside Spine Clinic
+              policy_id: null
+              documents:
+                - kind: progress_note
+                  document_date: '2026-12-21'
+                  text: Low back pain with left leg radicular symptoms for 8 weeks.
+      responses:
+        '201':
+          description: Created. Body is the full case (as GET /api/cases/{caseId}).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseDetail'
+              examples:
+                created:
+                  $ref: '#/components/examples/CaseDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/cases/{caseId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [cases]
+      operationId: getCase
+      summary: Case review payload - header, documents, pinned criteria tree, live evaluation, decisions, allowed actions.
+      responses:
+        '200':
+          description: The case.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseDetail'
+              examples:
+                case:
+                  $ref: '#/components/examples/CaseDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/cases/{caseId}/evaluate:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    post:
+      tags: [cases]
+      operationId: evaluateCase
+      summary: Live preview. Evaluates a proposed reviewer state without saving anything (debounced ~150 ms by the UI).
+      description: |
+        `attachments` and `overrides` replace the saved ones for this evaluation only. Findings of
+        proposed attachments have `attachment_id: null`. No audit entry, no version change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluateRequest'
+            example:
+              attachments:
+                - criterion_key: neuro-deficit
+                  document_id: 301
+                  start: 229
+                  end: 256
+              overrides: []
+      responses:
+        '200':
+          description: Evaluation of the proposed state; `version` is the saved case version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseEvaluation'
+              examples:
+                evaluation:
+                  $ref: '#/components/examples/CaseEvaluation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/cases/{caseId}/evidence:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    post:
+      tags: [cases]
+      operationId: addEvidence
+      summary: Attach a selected span to a criterion. Server derives the quote, audits, re-evaluates.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvidenceInput'
+            example:
+              criterion_key: neuro-deficit
+              document_id: 301
+              start: 229
+              end: 256
+      responses:
+        '201':
+          description: Saved. Body carries the new `attachment_id` (for Undo) and the fresh evaluation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseEvaluation'
+              examples:
+                evaluation:
+                  $ref: '#/components/examples/EvidenceAdded'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/cases/{caseId}/evidence/{attachmentId}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - name: attachmentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    delete:
+      tags: [cases]
+      operationId: removeEvidence
+      summary: Remove reviewer evidence (also the toast Undo). Audits and re-evaluates.
+      responses:
+        '200':
+          description: Removed; fresh evaluation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseEvaluation'
+              examples:
+                evaluation:
+                  $ref: '#/components/examples/CaseEvaluation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/cases/{caseId}/overrides/{criterionKey}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+      - name: criterionKey
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/CriterionKey'
+    put:
+      tags: [cases]
+      operationId: setOverride
+      summary: Mark a criterion met or not met with a required reason (replaces any previous override).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OverrideInput'
+            example:
+              status: met
+              reason: X-ray report from 2026-10 is in the provider portal printout.
+      responses:
+        '200':
+          description: Saved; fresh evaluation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseEvaluation'
+              examples:
+                evaluation:
+                  $ref: '#/components/examples/CaseEvaluation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [cases]
+      operationId: clearOverride
+      summary: Clear the override; the engine result applies again.
+      responses:
+        '200':
+          description: Cleared; fresh evaluation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseEvaluation'
+              examples:
+                evaluation:
+                  $ref: '#/components/examples/CaseEvaluation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/cases/{caseId}/decisions:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    post:
+      tags: [cases]
+      operationId: decideCase
+      summary: Approve, deny, route to physician or request information. Role-checked; the engine never denies.
+      description: |
+        nurse: approve, route_to_physician (note), request_info (note).
+        physician: approve, deny (rationale + unmet_criterion_keys), request_info (note).
+        admin: all. 403 when the role may not take the action; 409 when `version` is stale
+        (`stale-version`) or the status does not allow it (`invalid-transition`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionInput'
+            example:
+              action: route_to_physician
+              note: Cauda equina symptoms denied, but neuro deficit only found by me. Please confirm.
+              version: 7
+      responses:
+        '200':
+          description: Recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DecisionResult'
+              example:
+                case_id: 1042
+                status: with_physician
+                version: 8
+                decision:
+                  id: 5120
+                  action: route_to_physician
+                  note: Cauda equina symptoms denied, but neuro deficit only found by me. Please confirm.
+                  rationale: null
+                  unmet_criterion_keys: []
+                  by:
+                    id: 2
+                    name: J. Alvarez
+                    role: nurse
+                  at: '2026-12-30T15:04:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/policies:
+    get:
+      tags: [policies]
+      operationId: listPolicies
+      summary: Policy list (Policies screen sidebar, New request "Policy" select), ordered by name.
+      responses:
+        '200':
+          description: Policies.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PolicySummary'
+              example:
+                - id: 1
+                  name: Lumbar spine MRI
+                  cpt_prefixes:
+                    - '72148'
+                    - '72149'
+                    - '72158'
+                  published_version: 3
+                  has_draft: true
+                  open_case_count: 14
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/policies/{policyId}:
+    parameters:
+      - $ref: '#/components/parameters/PolicyId'
+    get:
+      tags: [policies]
+      operationId: getPolicy
+      summary: Published version and draft (if any) with their criteria trees, plus whether the caller may edit.
+      responses:
+        '200':
+          description: The policy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyDetail'
+              example:
+                id: 1
+                name: Lumbar spine MRI
+                disclaimer: Sample policy for demonstration, not clinical guidance
+                cpt_prefixes:
+                  - '72148'
+                open_case_count: 14
+                can_edit: true
+                published:
+                  id: 13
+                  version: 3
+                  state: published
+                  revision: 4
+                  tree:
+                    type: group
+                    key: root
+                    rule: all_of
+                    n: null
+                    children:
+                      - type: criterion
+                        key: pt-6wk
+                        text: Physical therapy for 6 weeks or more
+                        matcher:
+                          kind: duration
+                          phrases:
+                            - physical therapy
+                            - PT
+                          min: 6
+                          unit: weeks
+                  updated_at: '2026-11-02T10:00:00Z'
+                  updated_by:
+                    id: 3
+                    name: K. Imani
+                    role: physician
+                  published_at: '2026-11-02T10:00:00Z'
+                draft: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/policies/{policyId}/draft:
+    parameters:
+      - $ref: '#/components/parameters/PolicyId'
+    post:
+      tags: [policies]
+      operationId: createDraft
+      summary: Create a draft copied from the published version (physician or admin). One draft per policy.
+      responses:
+        '201':
+          description: Draft created; `version` is the number it will publish as.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyVersion'
+              examples:
+                draft:
+                  $ref: '#/components/examples/DraftVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    put:
+      tags: [policies]
+      operationId: saveDraft
+      summary: Save the draft tree (physician or admin). 409 `stale-revision` if another tab saved first.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftInput'
+            example:
+              revision: 1
+              tree:
+                type: group
+                key: root
+                rule: all_of
+                n: null
+                children:
+                  - type: criterion
+                    key: pt-6wk
+                    text: Physical therapy for 8 weeks or more
+                    matcher:
+                      kind: duration
+                      phrases:
+                        - physical therapy
+                        - PT
+                      min: 8
+                      unit: weeks
+      responses:
+        '200':
+          description: Saved; `revision` incremented.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyVersion'
+              examples:
+                draft:
+                  $ref: '#/components/examples/DraftVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [policies]
+      operationId: deleteDraft
+      summary: Discard the draft (physician or admin).
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/policies/{policyId}/draft/replay:
+    parameters:
+      - $ref: '#/components/parameters/PolicyId'
+    post:
+      tags: [policies]
+      operationId: replayDraft
+      summary: Re-evaluate open and recent cases under the given (possibly unsaved) draft tree. Saves nothing.
+      description: |
+        Cases: all undecided cases of this policy plus cases decided in the last 90 days, newest
+        first, capped at 2000 (`truncated`). Each case keeps its attachments and overrides
+        (matched by criterion key). Compares to the recommendation under the case's current version.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplayRequest'
+            example:
+              tree:
+                type: group
+                key: root
+                rule: all_of
+                n: null
+                children:
+                  - type: criterion
+                    key: pt-6wk
+                    text: Physical therapy for 8 weeks or more
+                    matcher:
+                      kind: duration
+                      phrases:
+                        - physical therapy
+                      min: 8
+                      unit: weeks
+      responses:
+        '200':
+          description: Transitions grouped by (from, to); unchanged cases are only counted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Replay'
+              example:
+                policy_id: 1
+                evaluated: 41
+                changed: 3
+                open_cases: 14
+                window_days: 90
+                truncated: false
+                transitions:
+                  - from: ready_to_approve
+                    to: needs_physician_review
+                    count: 3
+                    cases:
+                      - id: 1042
+                        member_id: M-482913
+                        status: open
+                      - id: 1017
+                        member_id: M-120577
+                        status: approved
+                      - id: 998
+                        member_id: M-736104
+                        status: open
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/policies/{policyId}/draft/publish:
+    parameters:
+      - $ref: '#/components/parameters/PolicyId'
+    post:
+      tags: [policies]
+      operationId: publishDraft
+      summary: Publish the saved draft. Open cases move to it and are re-evaluated; decided cases keep their version.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishInput'
+            example:
+              revision: 2
+      responses:
+        '200':
+          description: Published.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishResult'
+              example:
+                moved_open_cases: 14
+                version:
+                  id: 14
+                  version: 4
+                  state: published
+                  revision: 2
+                  tree:
+                    type: group
+                    key: root
+                    rule: all_of
+                    n: null
+                    children:
+                      - type: criterion
+                        key: pt-6wk
+                        text: Physical therapy for 8 weeks or more
+                        matcher:
+                          kind: duration
+                          phrases:
+                            - physical therapy
+                          min: 8
+                          unit: weeks
+                  updated_at: '2026-12-30T15:10:00Z'
+                  updated_by:
+                    id: 3
+                    name: K. Imani
+                    role: physician
+                  published_at: '2026-12-30T15:12:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/insights:
+    get:
+      tags: [insights]
+      operationId: getInsights
+      summary: All Insights figures for a trailing window ending now.
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            enum: [30, 90]
+            default: 30
+        - name: top
+          in: query
+          description: Max rows in `override_rates`.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Insights.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insights'
+              example:
+                days: 30
+                from: '2026-11-30T15:00:00Z'
+                to: '2026-12-30T15:00:00Z'
+                decided_total: 48
+                sla:
+                  met: 45
+                  total: 48
+                  rate_bp: 9375
+                turnaround:
+                  median_minutes: 1260
+                  p90_minutes: 5400
+                  series:
+                    - urgency: standard
+                      points:
+                        - week_start: '2026-12-21'
+                          median_minutes: 2880
+                          count: 9
+                    - urgency: expedited
+                      points:
+                        - week_start: '2026-12-21'
+                          median_minutes: 610
+                          count: 4
+                ready_on_arrival:
+                  ready: 21
+                  total: 52
+                  rate_bp: 4038
+                outcomes:
+                  - action: approve
+                    count: 39
+                  - action: deny
+                    count: 9
+                  - action: route_to_physician
+                    count: 14
+                  - action: request_info
+                    count: 6
+                override_rates:
+                  - policy_id: 1
+                    policy_name: Lumbar spine MRI
+                    criterion_key: neuro-deficit
+                    criterion_text: Progressive neurological deficit documented
+                    evaluated: 17
+                    overridden: 6
+                    rate_bp: 3529
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/audit:
+    get:
+      tags: [audit]
+      operationId: listAudit
+      summary: Audit entries newest first, keyset-paginated by (at, id).
+      parameters:
+        - name: action
+          in: query
+          schema:
+            $ref: '#/components/schemas/AuditAction'
+        - name: actor_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: member_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/MemberId'
+        - name: case_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: from
+          in: query
+          description: Inclusive UTC date.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Inclusive UTC date.
+          schema:
+            type: string
+            format: date
+        - name: cursor
+          in: query
+          description: Opaque `next_cursor` from the previous page ("Load older entries").
+          schema:
+            type: string
+            maxLength: 100
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+              example:
+                next_cursor: MjAyNi0xMi0zMFQxNTowNDowMFo7ODgxMg
+                items:
+                  - id: 8812
+                    at: '2026-12-30T15:04:00Z'
+                    actor:
+                      id: 2
+                      name: J. Alvarez
+                      role: nurse
+                    action: override_set
+                    case_id: 1042
+                    member_id: M-482913
+                    policy_id: 1
+                    criterion_key: xray-12mo
+                    summary: Criterion 5 marked met (engine result Not found)
+                    before:
+                      status: not_found
+                    after:
+                      status: met
+                    note: X-ray report from 2026-10 is in the provider portal printout.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: placet_session
+      description: Opaque server-side session token; HttpOnly, SameSite=Lax, sliding 12 h expiry (7 days absolute).
+
+  parameters:
+    CaseId:
+      name: caseId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    PolicyId:
+      name: policyId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+
+  responses:
+    BadRequest:
+      description: Malformed request (bad JSON, bad query string).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: No valid session, or bad credentials on login.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/unauthorized
+            title: Not signed in
+            status: 401
+            detail: Email or password is incorrect.
+    Forbidden:
+      description: Not allowed (includes the CSRF Origin rejection).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/not-found
+            title: Not found
+            status: 404
+            detail: Thing 9999 does not exist.
+    Conflict:
+      description: State conflict (stale version, duplicate, invalid transition).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: Request is well-formed JSON but fails validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/validation
+            title: Validation failed
+            status: 422
+            detail: One or more fields are invalid.
+            errors:
+              email:
+                - Enter a valid email address.
+    TooManyRequests:
+      description: Too many sign-in attempts.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://example.com/problems/rate-limited
+            title: Too many attempts
+            status: 429
+            detail: Try again in 60 seconds.
+
+  examples:
+    DraftVersion:
+      summary: Draft version 4 of Lumbar spine MRI.
+      value:
+        id: 14
+        version: 4
+        state: draft
+        revision: 2
+        tree:
+          type: group
+          key: root
+          rule: all_of
+          n: null
+          children:
+            - type: criterion
+              key: pt-6wk
+              text: Physical therapy for 8 weeks or more
+              matcher:
+                kind: duration
+                phrases:
+                  - physical therapy
+                  - PT
+                min: 8
+                unit: weeks
+        updated_at: '2026-12-30T15:10:00Z'
+        updated_by:
+          id: 3
+          name: K. Imani
+          role: physician
+        published_at: null
+    CaseDetail:
+      summary: Expedited lumbar MRI request, open, reviewed by a nurse.
+      value:
+        id: 1042
+        version: 7
+        status: open
+        as_of: '2026-12-30T15:00:00Z'
+        member:
+          member_id: M-482913
+          age: 57
+          sex: F
+        service_name: MRI lumbar spine without contrast
+        cpt_codes:
+          - '72148'
+        icd10_codes:
+          - M54.16
+        urgency: expedited
+        provider_name: Riverside Spine Clinic
+        received_at: '2026-12-29T19:00:00Z'
+        sla:
+          due_at: '2027-01-01T19:00:00Z'
+          state: on_track
+        assignee:
+          id: 2
+          name: J. Alvarez
+          role: nurse
+        allowed_actions:
+          - approve
+          - route_to_physician
+          - request_info
+        editable: true
+        policy:
+          id: 1
+          name: Lumbar spine MRI
+          disclaimer: Sample policy for demonstration, not clinical guidance
+          version_id: 13
+          version: 3
+          tree:
+            type: group
+            key: root
+            rule: all_of
+            n: null
+            children:
+              - type: criterion
+                key: symptoms-6wk
+                text: Low back or radicular symptoms for 6 weeks or more
+                matcher:
+                  kind: duration
+                  phrases:
+                    - low back pain
+                    - radicular symptoms
+                  min: 6
+                  unit: weeks
+              - type: criterion
+                key: pt-6wk
+                text: Physical therapy for 6 weeks or more
+                matcher:
+                  kind: duration
+                  phrases:
+                    - physical therapy
+                    - PT
+                  min: 6
+                  unit: weeks
+              - type: group
+                key: indication
+                rule: any_of
+                n: null
+                children:
+                  - type: criterion
+                    key: neuro-deficit
+                    text: Progressive neurological deficit documented
+                    matcher:
+                      kind: phrase
+                      phrases:
+                        - foot drop
+                        - progressive weakness
+                      expect: present
+                  - type: criterion
+                    key: cauda-equina
+                    text: Bowel or bladder dysfunction
+                    matcher:
+                      kind: phrase
+                      phrases:
+                        - bowel or bladder dysfunction
+                        - saddle anesthesia
+                      expect: present
+                  - type: criterion
+                    key: xray-12mo
+                    text: Lumbar x-ray within the last 12 months
+                    matcher:
+                      kind: recency
+                      phrases:
+                        - lumbar x-ray
+                        - radiograph
+                      within_months: 12
+              - type: criterion
+                key: dx-code
+                text: Diagnosis of lumbar radiculopathy or disc disorder
+                matcher:
+                  kind: code
+                  system: icd10
+                  prefixes:
+                    - M54.1
+                    - M51
+        documents:
+          - id: 301
+            kind: progress_note
+            title: Progress note
+            document_date: '2026-12-21'
+            text: |-
+              Chief complaint: low back pain radiating to the left leg.
+              History: Low back pain with left leg radicular symptoms for 8 weeks. Completed 6 weeks of physical therapy with partial relief. Denies bowel or bladder dysfunction.
+              Exam: Decreased left ankle reflex. Strength 5/5 in both legs.
+              Plan: MRI lumbar spine without contrast.
+          - id: 302
+            kind: pt_note
+            title: PT notes
+            document_date: '2026-12-15'
+            text: Visit 12 of 12. Patient attended physical therapy twice weekly for 6 weeks. Home exercise program continued. Pain 6/10, unchanged from last visit.
+        evaluation: &eval_after_attach
+          recommendation: ready_to_approve
+          counts:
+            met: 4
+            not_met: 1
+            not_found: 1
+          criteria:
+            - key: symptoms-6wk
+              number: 1
+              status: met
+              source: engine
+              engine_status: met
+              explanation: 'Duration rule: 6 weeks or more. Found 8 weeks.'
+              override: null
+              findings:
+                - kind: engine
+                  document_id: 301
+                  start: 95
+                  end: 125
+                  quote: radicular symptoms for 8 weeks
+                  rule: duration >= 6 weeks
+                  attachment_id: null
+                  added_by: null
+            - key: pt-6wk
+              number: 2
+              status: met
+              source: engine
+              engine_status: met
+              explanation: 'Duration rule: 6 weeks or more. Found 6 weeks.'
+              override: null
+              findings:
+                - kind: engine
+                  document_id: 301
+                  start: 127
+                  end: 164
+                  quote: Completed 6 weeks of physical therapy
+                  rule: duration >= 6 weeks
+                  attachment_id: null
+                  added_by: null
+                - kind: engine
+                  document_id: 302
+                  start: 33
+                  end: 74
+                  quote: physical therapy twice weekly for 6 weeks
+                  rule: duration >= 6 weeks
+                  attachment_id: null
+                  added_by: null
+            - key: neuro-deficit
+              number: 3
+              status: met
+              source: reviewer
+              engine_status: not_found
+              explanation: 'Met by reviewer evidence. Engine result: Not found.'
+              override: null
+              findings:
+                - kind: reviewer
+                  document_id: 301
+                  start: 229
+                  end: 256
+                  quote: Decreased left ankle reflex
+                  rule: reviewer evidence
+                  attachment_id: 9001
+                  added_by:
+                    id: 2
+                    name: J. Alvarez
+                    role: nurse
+            - key: cauda-equina
+              number: 4
+              status: not_met
+              source: engine
+              engine_status: not_met
+              explanation: 'Phrase rule: bowel or bladder dysfunction. Found only a negated mention.'
+              override: null
+              findings:
+                - kind: negated
+                  document_id: 301
+                  start: 186
+                  end: 221
+                  quote: Denies bowel or bladder dysfunction
+                  rule: phrase "bowel or bladder dysfunction" (negated by "denies")
+                  attachment_id: null
+                  added_by: null
+            - key: xray-12mo
+              number: 5
+              status: not_found
+              source: engine
+              engine_status: not_found
+              explanation: 'Recency rule: within 12 months of receipt. No mention found.'
+              override: null
+              findings: []
+            - key: dx-code
+              number: 6
+              status: met
+              source: engine
+              engine_status: met
+              explanation: 'Code rule: ICD-10 starting with M54.1 or M51. Found M54.16 on the request.'
+              override: null
+              findings: []
+          groups:
+            - key: root
+              rule: all_of
+              n: null
+              met: 4
+              total: 4
+              status: met
+            - key: indication
+              rule: any_of
+              n: null
+              met: 1
+              total: 3
+              status: met
+        decisions: []
+    CaseEvaluation:
+      summary: Fresh evaluation after a reviewer change (same evaluation as the CaseDetail example).
+      value:
+        case_id: 1042
+        version: 7
+        evaluation: *eval_after_attach
+    EvidenceAdded:
+      summary: Evidence attached to criterion 3; carries the new attachment id for Undo.
+      value:
+        case_id: 1042
+        version: 7
+        attachment_id: 9001
+        evaluation: *eval_after_attach
+
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC3339 UTC.
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: object
+          description: Field path -> human-readable messages (422 only).
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+    User:
+      type: object
+      required: [id, email, name, role]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+
+    # ---------------------------------------------------------------- shared domain types
+    Role:
+      type: string
+      enum: [nurse, physician, admin]
+      description: admin holds both nurse and physician permissions.
+    UserRef:
+      type: object
+      required: [id, name, role]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+    NullableUserRef:
+      oneOf:
+        - $ref: '#/components/schemas/UserRef'
+        - type: 'null'
+    MemberId:
+      type: string
+      pattern: '^M-[0-9]{6}$'
+      examples:
+        - M-482913
+    Member:
+      type: object
+      required: [member_id, age, sex]
+      properties:
+        member_id:
+          $ref: '#/components/schemas/MemberId'
+        age:
+          type: integer
+          minimum: 0
+          maximum: 120
+        sex:
+          $ref: '#/components/schemas/Sex'
+    Sex:
+      type: string
+      enum: [F, M, U]
+      description: U = unknown or not stated.
+    Urgency:
+      type: string
+      enum: [standard, expedited]
+      description: SLA window from received_at - expedited 72 h, standard 7 x 24 h.
+    CaseStatus:
+      type: string
+      enum: [open, with_physician, waiting_on_info, approved, denied]
+    Recommendation:
+      type: string
+      enum: [ready_to_approve, needs_physician_review, missing_information]
+      description: |
+        Engine output, never a denial. ready_to_approve = root group met;
+        needs_physician_review = root group not met; missing_information = root undecidable
+        because of not_found criteria.
+    CriterionStatus:
+      type: string
+      enum: [met, not_met, not_found]
+    DecisionAction:
+      type: string
+      enum: [approve, deny, route_to_physician, request_info]
+    Sla:
+      type: object
+      required: [due_at, state]
+      properties:
+        due_at:
+          $ref: '#/components/schemas/Timestamp'
+        state:
+          type: string
+          enum: [on_track, due_soon, overdue, met, missed]
+          description: |
+            Undecided cases - on_track, due_soon (under 25% of the window left), overdue.
+            Decided cases - met (decided by due_at) or missed. Computed by the API at `as_of`.
+    CptCode:
+      type: string
+      pattern: '^[0-9A-Z][0-9]{3}[0-9A-Z]$'
+      description: CPT (5 digits, or 4 digits + F/T/U) or HCPCS Level II (letter + 4 digits).
+    Icd10Code:
+      type: string
+      pattern: '^[A-Z][0-9][0-9A-Z](\.[0-9A-Z]{1,4})?$'
+    CriterionKey:
+      type: string
+      pattern: '^[a-z0-9][a-z0-9-]{0,39}$'
+      description: Stable id of a tree node inside a policy, kept across versions. Overrides and evidence attach to it.
+    PolicyRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+
+    # ---------------------------------------------------------------- cases
+    CaseSummary:
+      type: object
+      required: [id, member, service_name, cpt_codes, icd10_codes, urgency, status, recommendation, policy, received_at, sla, assignee, decided_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        member:
+          $ref: '#/components/schemas/Member'
+        service_name:
+          type: string
+        cpt_codes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CptCode'
+        icd10_codes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Icd10Code'
+        urgency:
+          $ref: '#/components/schemas/Urgency'
+        status:
+          $ref: '#/components/schemas/CaseStatus'
+        recommendation:
+          $ref: '#/components/schemas/Recommendation'
+        policy:
+          $ref: '#/components/schemas/PolicyRef'
+        received_at:
+          $ref: '#/components/schemas/Timestamp'
+        sla:
+          $ref: '#/components/schemas/Sla'
+        assignee:
+          $ref: '#/components/schemas/NullableUserRef'
+        decided_at:
+          type: [string, 'null']
+          format: date-time
+    CaseList:
+      type: object
+      required: [as_of, total, counts, items]
+      properties:
+        as_of:
+          $ref: '#/components/schemas/Timestamp'
+        total:
+          type: integer
+          minimum: 0
+        counts:
+          type: object
+          required: [open, with_physician, waiting_on_info, decided]
+          properties:
+            open:
+              type: integer
+            with_physician:
+              type: integer
+            waiting_on_info:
+              type: integer
+            decided:
+              type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseSummary'
+    DocumentKind:
+      type: string
+      enum: [progress_note, imaging_report, sleep_study, pt_note, lab_report, consult_note, other]
+    NewDocument:
+      type: object
+      required: [kind, text]
+      properties:
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        title:
+          type: string
+          maxLength: 80
+          description: Defaults to the kind's label ("Progress note").
+        document_date:
+          type: [string, 'null']
+          format: date
+          description: Defaults to the received date.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 100000
+          description: Plain text, synthetic or anonymized only. Max 100000 UTF-16 code units.
+    NewCase:
+      type: object
+      required: [member_id, age, sex, urgency, cpt_codes, icd10_codes, documents]
+      properties:
+        member_id:
+          $ref: '#/components/schemas/MemberId'
+        age:
+          type: integer
+          minimum: 0
+          maximum: 120
+        sex:
+          $ref: '#/components/schemas/Sex'
+        urgency:
+          $ref: '#/components/schemas/Urgency'
+        cpt_codes:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/CptCode'
+        icd10_codes:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items:
+            $ref: '#/components/schemas/Icd10Code'
+        provider_name:
+          type: [string, 'null']
+          maxLength: 120
+        policy_id:
+          description: Omit or null to auto-match by CPT prefix (422 on `policy_id` when nothing matches).
+          oneOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        documents:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/NewDocument'
+    Document:
+      type: object
+      required: [id, kind, title, document_date, text]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        title:
+          type: string
+        document_date:
+          type: string
+          format: date
+        text:
+          type: string
+    CasePolicy:
+      type: object
+      description: The policy version this case is pinned to.
+      required: [id, name, disclaimer, version_id, version, tree]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        disclaimer:
+          type: string
+        version_id:
+          $ref: '#/components/schemas/Id'
+        version:
+          type: integer
+          minimum: 1
+        tree:
+          $ref: '#/components/schemas/CriteriaGroup'
+    CaseDetail:
+      type: object
+      required: [id, version, status, as_of, member, service_name, cpt_codes, icd10_codes, urgency, provider_name, received_at, sla, assignee, allowed_actions, editable, policy, documents, evaluation, decisions]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        version:
+          type: integer
+          minimum: 1
+          description: Bumped by every saved change; send it with a decision.
+        status:
+          $ref: '#/components/schemas/CaseStatus'
+        as_of:
+          $ref: '#/components/schemas/Timestamp'
+        member:
+          $ref: '#/components/schemas/Member'
+        service_name:
+          type: string
+        cpt_codes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CptCode'
+        icd10_codes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Icd10Code'
+        urgency:
+          $ref: '#/components/schemas/Urgency'
+        provider_name:
+          type: [string, 'null']
+        received_at:
+          $ref: '#/components/schemas/Timestamp'
+        sla:
+          $ref: '#/components/schemas/Sla'
+        assignee:
+          $ref: '#/components/schemas/NullableUserRef'
+        allowed_actions:
+          type: array
+          description: Decision buttons for the current user on this case (role x status). Empty when decided.
+          items:
+            $ref: '#/components/schemas/DecisionAction'
+        editable:
+          type: boolean
+          description: False when decided; evidence and override controls are hidden.
+        policy:
+          $ref: '#/components/schemas/CasePolicy'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/Document'
+        evaluation:
+          $ref: '#/components/schemas/Evaluation'
+        decisions:
+          type: array
+          description: Oldest first (route notes, info requests, the final decision).
+          items:
+            $ref: '#/components/schemas/Decision'
+
+    # ---------------------------------------------------------------- evaluation
+    EvidenceInput:
+      type: object
+      required: [criterion_key, document_id, start, end]
+      properties:
+        criterion_key:
+          $ref: '#/components/schemas/CriterionKey'
+        document_id:
+          $ref: '#/components/schemas/Id'
+        start:
+          type: integer
+          minimum: 0
+          description: UTF-16 code unit offset, inclusive.
+        end:
+          type: integer
+          minimum: 1
+          description: UTF-16 code unit offset, exclusive. 1..2000 units after start; must not split a surrogate pair.
+    OverrideInput:
+      type: object
+      required: [status, reason]
+      properties:
+        status:
+          type: string
+          enum: [met, not_met]
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Required; whitespace-only is rejected (422).
+    EvaluateRequest:
+      type: object
+      required: [attachments, overrides]
+      properties:
+        attachments:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/EvidenceInput'
+        overrides:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [criterion_key, status]
+            properties:
+              criterion_key:
+                $ref: '#/components/schemas/CriterionKey'
+              status:
+                type: string
+                enum: [met, not_met]
+    Finding:
+      type: object
+      required: [kind, document_id, start, end, quote, rule, attachment_id, added_by]
+      properties:
+        kind:
+          type: string
+          enum: [engine, negated, reviewer]
+          description: negated = engine found the phrase under a negation cue ("denies chest pain").
+        document_id:
+          $ref: '#/components/schemas/Id'
+        start:
+          type: integer
+          minimum: 0
+        end:
+          type: integer
+          minimum: 1
+        quote:
+          type: string
+          description: Exactly text[start..end] of the document.
+        rule:
+          type: string
+          description: The rule that fired, human-readable.
+        attachment_id:
+          description: Set for saved reviewer evidence (use it to remove).
+          oneOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        added_by:
+          $ref: '#/components/schemas/NullableUserRef'
+    Override:
+      type: object
+      required: [status, reason, by, at]
+      properties:
+        status:
+          type: string
+          enum: [met, not_met]
+        reason:
+          type: string
+        by:
+          $ref: '#/components/schemas/UserRef'
+        at:
+          $ref: '#/components/schemas/Timestamp'
+    CriterionResult:
+      type: object
+      required: [key, number, status, source, engine_status, explanation, findings, override]
+      properties:
+        key:
+          $ref: '#/components/schemas/CriterionKey'
+        number:
+          type: integer
+          minimum: 1
+          description: 1-based leaf position in tree order (keys 1-9 map to the first nine).
+        status:
+          $ref: '#/components/schemas/CriterionStatus'
+        source:
+          type: string
+          enum: [engine, reviewer]
+          description: reviewer when an override or reviewer evidence decided the status.
+        engine_status:
+          $ref: '#/components/schemas/CriterionStatus'
+        explanation:
+          type: string
+        findings:
+          type: array
+          description: Sorted by document order, then start.
+          items:
+            $ref: '#/components/schemas/Finding'
+        override:
+          oneOf:
+            - $ref: '#/components/schemas/Override'
+            - type: 'null'
+    GroupResult:
+      type: object
+      required: [key, rule, n, met, total, status]
+      properties:
+        key:
+          $ref: '#/components/schemas/CriterionKey'
+        rule:
+          $ref: '#/components/schemas/GroupRule'
+        n:
+          type: [integer, 'null']
+        met:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 1
+        status:
+          $ref: '#/components/schemas/CriterionStatus'
+    Evaluation:
+      type: object
+      required: [recommendation, counts, criteria, groups]
+      properties:
+        recommendation:
+          $ref: '#/components/schemas/Recommendation'
+        counts:
+          type: object
+          required: [met, not_met, not_found]
+          properties:
+            met:
+              type: integer
+            not_met:
+              type: integer
+            not_found:
+              type: integer
+        criteria:
+          type: array
+          description: Every leaf, in tree order.
+          items:
+            $ref: '#/components/schemas/CriterionResult'
+        groups:
+          type: array
+          description: Every group, in tree order (root first).
+          items:
+            $ref: '#/components/schemas/GroupResult'
+    CaseEvaluation:
+      type: object
+      required: [case_id, version, evaluation]
+      properties:
+        case_id:
+          $ref: '#/components/schemas/Id'
+        version:
+          type: integer
+          minimum: 1
+        attachment_id:
+          description: Present only on POST evidence (the new attachment).
+          $ref: '#/components/schemas/Id'
+        evaluation:
+          $ref: '#/components/schemas/Evaluation'
+
+    # ---------------------------------------------------------------- decisions
+    DecisionInput:
+      type: object
+      required: [action, version]
+      properties:
+        action:
+          $ref: '#/components/schemas/DecisionAction'
+        note:
+          type: [string, 'null']
+          maxLength: 2000
+          description: Required (non-blank) for route_to_physician and request_info; optional for approve.
+        rationale:
+          type: [string, 'null']
+          maxLength: 4000
+          description: Required (non-blank) for deny.
+        unmet_criterion_keys:
+          type: array
+          maxItems: 50
+          description: Deny only - at least one; each must currently be not_met or not_found.
+          items:
+            $ref: '#/components/schemas/CriterionKey'
+        version:
+          type: integer
+          minimum: 1
+          description: The case version the reviewer saw (409 stale-version otherwise).
+    Decision:
+      type: object
+      required: [id, action, note, rationale, unmet_criterion_keys, by, at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        action:
+          $ref: '#/components/schemas/DecisionAction'
+        note:
+          type: [string, 'null']
+        rationale:
+          type: [string, 'null']
+        unmet_criterion_keys:
+          type: array
+          items:
+            $ref: '#/components/schemas/CriterionKey'
+        by:
+          $ref: '#/components/schemas/UserRef'
+        at:
+          $ref: '#/components/schemas/Timestamp'
+    DecisionResult:
+      type: object
+      required: [case_id, status, version, decision]
+      properties:
+        case_id:
+          $ref: '#/components/schemas/Id'
+        status:
+          $ref: '#/components/schemas/CaseStatus'
+        version:
+          type: integer
+          minimum: 1
+        decision:
+          $ref: '#/components/schemas/Decision'
+
+    # ---------------------------------------------------------------- policies
+    GroupRule:
+      type: string
+      enum: [all_of, any_of, at_least]
+    CriteriaNode:
+      oneOf:
+        - $ref: '#/components/schemas/CriteriaGroup'
+        - $ref: '#/components/schemas/Criterion'
+    CriteriaGroup:
+      type: object
+      required: [type, key, rule, n, children]
+      properties:
+        type:
+          type: string
+          enum: [group]
+        key:
+          $ref: '#/components/schemas/CriterionKey'
+        rule:
+          $ref: '#/components/schemas/GroupRule'
+        n:
+          type: [integer, 'null']
+          minimum: 1
+          description: Required for at_least (1..children count), null otherwise.
+        children:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/CriteriaNode'
+    Criterion:
+      type: object
+      required: [type, key, text, matcher]
+      properties:
+        type:
+          type: string
+          enum: [criterion]
+        key:
+          $ref: '#/components/schemas/CriterionKey'
+        text:
+          type: string
+          minLength: 1
+          maxLength: 200
+        matcher:
+          $ref: '#/components/schemas/Matcher'
+    Phrases:
+      type: array
+      minItems: 1
+      maxItems: 20
+      items:
+        type: string
+        minLength: 1
+        maxLength: 80
+    Matcher:
+      oneOf:
+        - $ref: '#/components/schemas/PhraseMatcher'
+        - $ref: '#/components/schemas/NumberMatcher'
+        - $ref: '#/components/schemas/DurationMatcher'
+        - $ref: '#/components/schemas/RecencyMatcher'
+        - $ref: '#/components/schemas/CodeMatcher'
+    PhraseMatcher:
+      type: object
+      description: present - a non-negated mention is met, only negated mentions are not_met. absent - inverse.
+      required: [kind, phrases, expect]
+      properties:
+        kind:
+          type: string
+          enum: [phrase]
+        phrases:
+          $ref: '#/components/schemas/Phrases'
+        expect:
+          type: string
+          enum: [present, absent]
+    NumberMatcher:
+      type: object
+      description: A label followed by a number (and unit if given), e.g. "BMI 42.3" or "AHI 18 events/hr".
+      required: [kind, labels, comparator, value, unit]
+      properties:
+        kind:
+          type: string
+          enum: [number]
+        labels:
+          $ref: '#/components/schemas/Phrases'
+        comparator:
+          type: string
+          enum: [gte, gt, lte, lt]
+        value:
+          type: number
+          description: At most 3 decimal places; compared as fixed-point thousandths.
+        unit:
+          type: [string, 'null']
+          maxLength: 20
+    DurationMatcher:
+      type: object
+      description: A phrase with a duration nearby ("6 weeks of physical therapy"), compared in days (week 7, month 30).
+      required: [kind, phrases, min, unit]
+      properties:
+        kind:
+          type: string
+          enum: [duration]
+        phrases:
+          $ref: '#/components/schemas/Phrases'
+        min:
+          type: integer
+          minimum: 1
+          maximum: 520
+        unit:
+          type: string
+          enum: [weeks, months]
+    RecencyMatcher:
+      type: object
+      description: A phrase with a date within N calendar months before the case received_at (falls back to the document date).
+      required: [kind, phrases, within_months]
+      properties:
+        kind:
+          type: string
+          enum: [recency]
+        phrases:
+          $ref: '#/components/schemas/Phrases'
+        within_months:
+          type: integer
+          minimum: 1
+          maximum: 120
+    CodeMatcher:
+      type: object
+      description: Met when a request code starts with a prefix; not_met otherwise (never not_found).
+      required: [kind, system, prefixes]
+      properties:
+        kind:
+          type: string
+          enum: [code]
+        system:
+          type: string
+          enum: [icd10, cpt]
+        prefixes:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: string
+            pattern: '^[0-9A-Z.]{1,8}$'
+    PolicySummary:
+      type: object
+      required: [id, name, cpt_prefixes, published_version, has_draft, open_case_count]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        cpt_prefixes:
+          type: array
+          description: Request CPT/HCPCS prefixes used to auto-match a new request.
+          items:
+            type: string
+        published_version:
+          type: integer
+          minimum: 1
+        has_draft:
+          type: boolean
+        open_case_count:
+          type: integer
+          minimum: 0
+    PolicyVersion:
+      type: object
+      required: [id, version, state, revision, tree, updated_at, updated_by, published_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        version:
+          type: integer
+          minimum: 1
+          description: For a draft, the number it will publish as.
+        state:
+          type: string
+          enum: [draft, published, superseded]
+        revision:
+          type: integer
+          minimum: 1
+          description: Draft save counter; send it back on save and publish.
+        tree:
+          $ref: '#/components/schemas/CriteriaGroup'
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+        updated_by:
+          $ref: '#/components/schemas/UserRef'
+        published_at:
+          type: [string, 'null']
+          format: date-time
+    PolicyDetail:
+      type: object
+      required: [id, name, disclaimer, cpt_prefixes, open_case_count, can_edit, published, draft]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        disclaimer:
+          type: string
+        cpt_prefixes:
+          type: array
+          items:
+            type: string
+        open_case_count:
+          type: integer
+          minimum: 0
+          description: Undecided cases that will move to the next published version (publish dialog).
+        can_edit:
+          type: boolean
+          description: physician or admin. Nurses get the read-only view.
+        published:
+          $ref: '#/components/schemas/PolicyVersion'
+        draft:
+          oneOf:
+            - $ref: '#/components/schemas/PolicyVersion'
+            - type: 'null'
+    DraftInput:
+      type: object
+      required: [revision, tree]
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+        tree:
+          $ref: '#/components/schemas/CriteriaGroup'
+    ReplayRequest:
+      type: object
+      required: [tree]
+      properties:
+        tree:
+          $ref: '#/components/schemas/CriteriaGroup'
+    Replay:
+      type: object
+      required: [policy_id, evaluated, changed, open_cases, window_days, truncated, transitions]
+      properties:
+        policy_id:
+          $ref: '#/components/schemas/Id'
+        evaluated:
+          type: integer
+          minimum: 0
+          description: Cases replayed ("of {total}").
+        changed:
+          type: integer
+          minimum: 0
+        open_cases:
+          type: integer
+          minimum: 0
+        window_days:
+          type: integer
+        truncated:
+          type: boolean
+        transitions:
+          type: array
+          description: Sorted by count descending, then from, then to.
+          items:
+            type: object
+            required: [from, to, count, cases]
+            properties:
+              from:
+                $ref: '#/components/schemas/Recommendation'
+              to:
+                $ref: '#/components/schemas/Recommendation'
+              count:
+                type: integer
+                minimum: 1
+              cases:
+                type: array
+                maxItems: 50
+                description: First 50 by due time.
+                items:
+                  type: object
+                  required: [id, member_id, status]
+                  properties:
+                    id:
+                      $ref: '#/components/schemas/Id'
+                    member_id:
+                      $ref: '#/components/schemas/MemberId'
+                    status:
+                      $ref: '#/components/schemas/CaseStatus'
+    PublishInput:
+      type: object
+      required: [revision]
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+    PublishResult:
+      type: object
+      required: [version, moved_open_cases]
+      properties:
+        version:
+          $ref: '#/components/schemas/PolicyVersion'
+        moved_open_cases:
+          type: integer
+          minimum: 0
+
+    # ---------------------------------------------------------------- insights
+    RateBp:
+      type: [integer, 'null']
+      minimum: 0
+      maximum: 10000
+      description: Basis points (9375 = 93.75%); null when the denominator is under 5 ("Too few to rate").
+    Insights:
+      type: object
+      required: [days, from, to, decided_total, sla, turnaround, ready_on_arrival, outcomes, override_rates]
+      properties:
+        days:
+          type: integer
+        from:
+          $ref: '#/components/schemas/Timestamp'
+        to:
+          $ref: '#/components/schemas/Timestamp'
+        decided_total:
+          type: integer
+          minimum: 0
+          description: Approved or denied in the window. 0 drives the empty state.
+        sla:
+          type: object
+          description: Decided in window with decided_at <= due_at.
+          required: [met, total, rate_bp]
+          properties:
+            met:
+              type: integer
+              minimum: 0
+            total:
+              type: integer
+              minimum: 0
+            rate_bp:
+              $ref: '#/components/schemas/RateBp'
+        turnaround:
+          type: object
+          description: received_at -> decided_at for cases decided in window. Nearest-rank percentiles.
+          required: [median_minutes, p90_minutes, series]
+          properties:
+            median_minutes:
+              type: [integer, 'null']
+            p90_minutes:
+              type: [integer, 'null']
+            series:
+              type: array
+              items:
+                type: object
+                required: [urgency, points]
+                properties:
+                  urgency:
+                    $ref: '#/components/schemas/Urgency'
+                  points:
+                    type: array
+                    description: ISO weeks (Monday, UTC) in the window, oldest first; weeks with no decisions omitted.
+                    items:
+                      type: object
+                      required: [week_start, median_minutes, count]
+                      properties:
+                        week_start:
+                          type: string
+                          format: date
+                        median_minutes:
+                          type: integer
+                        count:
+                          type: integer
+        ready_on_arrival:
+          type: object
+          description: Cases received in window whose first evaluation was ready_to_approve.
+          required: [ready, total, rate_bp]
+          properties:
+            ready:
+              type: integer
+              minimum: 0
+            total:
+              type: integer
+              minimum: 0
+            rate_bp:
+              $ref: '#/components/schemas/RateBp'
+        outcomes:
+          type: array
+          description: Decisions recorded in window, one row per action (zeros included), enum order.
+          items:
+            type: object
+            required: [action, count]
+            properties:
+              action:
+                $ref: '#/components/schemas/DecisionAction'
+              count:
+                type: integer
+                minimum: 0
+        override_rates:
+          type: array
+          description: Per criterion over approve/deny decisions in window. Sorted by rate desc (null last), then overridden desc.
+          items:
+            type: object
+            required: [policy_id, policy_name, criterion_key, criterion_text, evaluated, overridden, rate_bp]
+            properties:
+              policy_id:
+                $ref: '#/components/schemas/Id'
+              policy_name:
+                type: string
+              criterion_key:
+                $ref: '#/components/schemas/CriterionKey'
+              criterion_text:
+                type: string
+              evaluated:
+                type: integer
+                minimum: 0
+              overridden:
+                type: integer
+                minimum: 0
+              rate_bp:
+                $ref: '#/components/schemas/RateBp'
+
+    # ---------------------------------------------------------------- audit
+    AuditAction:
+      type: string
+      enum: [case_created, evidence_added, evidence_removed, override_set, override_cleared, approved, denied, routed_to_physician, info_requested, policy_published]
+    AuditEntry:
+      type: object
+      required: [id, at, actor, action, case_id, member_id, policy_id, criterion_key, summary, before, after, note]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        at:
+          $ref: '#/components/schemas/Timestamp'
+        actor:
+          $ref: '#/components/schemas/UserRef'
+        action:
+          $ref: '#/components/schemas/AuditAction'
+        case_id:
+          type: [integer, 'null']
+        member_id:
+          type: [string, 'null']
+        policy_id:
+          type: [integer, 'null']
+        criterion_key:
+          type: [string, 'null']
+        summary:
+          type: string
+          description: One line for the Detail column, written by the API.
+        before:
+          type: [object, 'null']
+          additionalProperties: true
+        after:
+          type: [object, 'null']
+          additionalProperties: true
+        note:
+          type: [string, 'null']
+          description: Override reason, decision note or denial rationale.
+    AuditPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+        next_cursor:
+          type: [string, 'null']

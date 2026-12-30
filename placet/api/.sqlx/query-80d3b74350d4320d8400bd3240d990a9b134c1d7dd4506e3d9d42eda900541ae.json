@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM case_overrides WHERE case_id = $1 AND criterion_key = $2\n           RETURNING status AS \"status: Status\", reason",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status: Status",
+        "type_info": {
+          "Custom": {
+            "name": "criterion_status",
+            "kind": {
+              "Enum": [
+                "met",
+                "not_met",
+                "not_found"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "reason",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "80d3b74350d4320d8400bd3240d990a9b134c1d7dd4506e3d9d42eda900541ae"
+}

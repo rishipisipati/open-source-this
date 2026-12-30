@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO decisions (case_id, action, note, rationale, unmet_criterion_keys, actor_id, actor_role,\n                                policy_version_id, recommendation)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, created_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        {
+          "Custom": {
+            "name": "decision_action",
+            "kind": {
+              "Enum": [
+                "approve",
+                "deny",
+                "route_to_physician",
+                "request_info"
+              ]
+            }
+          }
+        },
+        "Text",
+        "Text",
+        "TextArray",
+        "Int8",
+        {
+          "Custom": {
+            "name": "user_role",
+            "kind": {
+              "Enum": [
+                "nurse",
+                "physician",
+                "admin"
+              ]
+            }
+          }
+        },
+        "Int8",
+        {
+          "Custom": {
+            "name": "recommendation",
+            "kind": {
+              "Enum": [
+                "ready_to_approve",
+                "needs_physician_review",
+                "missing_information"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "17276790331127cce59a448332de28a72f724068736b15d2bed44f69eba0d2e6"
+}

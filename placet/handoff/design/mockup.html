@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Placet case review</title><link rel="stylesheet" href="../../web/src/tokens.css"><style>
+@font-face{font-family:"Atkinson Hyperlegible Next Variable";src:url(fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2) format("woff2");font-weight:200 800}
+@font-face{font-family:"Atkinson Hyperlegible Mono Variable";src:url(fonts/atkinson-hyperlegible-mono-latin-wght-normal.woff2) format("woff2");font-weight:200 800}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font:13px/20px "Atkinson Hyperlegible Next Variable",sans-serif;background:var(--u-bg);color:var(--u-ink);display:grid;grid-template-rows:48px 64px minmax(0,1fr) 64px;overflow:hidden}
+.mono,kbd{font-family:"Atkinson Hyperlegible Mono Variable",monospace}
+button{font:inherit;color:inherit;cursor:pointer}
+svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+nav{display:flex;align-items:center;gap:4px;padding:0 16px;background:var(--u-surface);border-bottom:1px solid var(--u-line)}
+.logo{font-size:16px;font-weight:600;margin-right:16px}
+nav a{padding:4px 12px;border-radius:4px;color:var(--u-ink-2);font-weight:500}
+nav a[aria-current]{background:var(--u-surface-2);color:var(--u-ink)}
+nav .user{margin-left:auto;color:var(--u-ink-2)}
+header{display:flex;align-items:center;gap:32px;padding:0 24px;border-bottom:1px solid var(--u-line);background:var(--u-surface)}
+h1{font-size:18px;line-height:24px;font-weight:600}
+h1 .mono{font-weight:500}
+.meta{color:var(--u-ink-2)}
+.urg{color:var(--u-sla-soon);font-weight:600}
+.clock{margin-left:auto;text-align:right}
+.clock .mono{font-size:18px;line-height:24px;font-weight:600;color:var(--u-sla-soon)}
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(440px,1fr);min-height:0}
+.docs{display:flex;flex-direction:column;min-height:0;padding:0 24px}
+.tabs{display:flex;gap:24px;height:48px;align-items:flex-end;border-bottom:1px solid var(--u-line)}
+.tabs button{background:none;border:0;padding:0 0 8px;color:var(--u-ink-2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--u-ink);border-color:var(--u-accent)}
+.tabs span{color:var(--u-ink-3);font-weight:400;margin-left:8px}
+.page{margin-top:16px;flex:1;background:var(--u-paper);border:1px solid var(--u-line);border-bottom:0;border-radius:6px 6px 0 0;padding:32px 40px;font-size:15px;line-height:28px;overflow:hidden}
+.page p{max-width:66ch;margin-bottom:16px}
+.page b{font-weight:600}
+mark{color:inherit;padding:2px 0;border-bottom:1px solid}
+mark.met{background:var(--u-hl-met);border-color:var(--u-ok)}
+mark.not{background:var(--u-hl-not);border-color:var(--u-danger)}
+mark.att{background:var(--u-hl-attached);border-color:var(--u-override)}
+mark.active{background:var(--u-hl-active);border-bottom-width:2px}
+sup{font:600 11px/0 "Atkinson Hyperlegible Mono Variable";margin-left:2px}
+.sel{background:var(--u-accent-soft);position:relative;padding:2px 0}
+.menu{position:absolute;left:392px;top:442px;width:320px;background:var(--u-surface);border:1px solid var(--u-line-strong);border-radius:6px;box-shadow:0 8px 24px rgb(var(--u-shadow-rgb)/.18);padding:4px;font-size:13px;line-height:20px;z-index:3}
+.menu h2{font-size:12px;font-weight:600;color:var(--u-ink-2);padding:4px 8px}
+.menu div{display:flex;gap:8px;padding:4px 8px;border-radius:4px;align-items:center}
+.menu div.on{background:var(--u-surface-2)}
+aside{background:var(--u-surface);border-left:1px solid var(--u-line);overflow:hidden}
+ul{list-style:none}
+.grp{display:flex;justify-content:space-between;align-items:flex-end;height:32px;padding:0 16px 4px;font-weight:600;border-bottom:1px solid var(--u-line-strong)}
+.grp span{font-weight:400;color:var(--u-ink-2)}
+.leaf{padding:8px 16px;border-bottom:1px solid var(--u-line)}
+.leaf.in{padding-left:32px}
+.leaf.focus{background:var(--u-surface-2);outline:2px solid var(--u-accent);outline-offset:-2px}
+.r1{display:flex;gap:8px;align-items:center}
+.r1 .t{flex:1;font-weight:500}
+kbd{font-size:11px;line-height:16px;min-width:20px;text-align:center;border:1px solid var(--u-line-strong);border-radius:4px;color:var(--u-ink-2);background:var(--u-surface)}
+.pill{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:4px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill.met,.v.met{color:var(--u-ok)}.pill.met{background:var(--u-ok-soft)}
+.pill.not,.v.not{color:var(--u-danger)}.pill.not{background:var(--u-danger-soft)}
+.pill.nf,.v.nf{color:var(--u-warn)}.pill.nf{background:var(--u-warn-soft)}
+.pill.ov{color:var(--u-override);background:var(--u-override-soft)}
+.chips{margin:4px 0 0 28px}
+.chip{display:inline-flex;gap:8px;align-items:center;height:24px;padding:0 8px;border:1px solid var(--u-line);border-radius:4px;background:var(--u-surface);font-size:12px}
+.chip .src{font-size:11px;color:var(--u-ink-3)}
+.chip b{font-weight:600;color:var(--u-danger)}
+.chip.mine{background:var(--u-override-soft);border-color:transparent}
+.chip.mine .src{color:var(--u-ink-2)}
+.rule{display:flex;justify-content:space-between;align-items:center;margin:8px 0 0 28px;color:var(--u-ink-2);font-size:12px}
+.note{margin:4px 0 0 28px;color:var(--u-ink-2);font-size:12px}
+footer{display:flex;align-items:center;gap:24px;padding:0 24px;background:var(--u-surface);border-top:1px solid var(--u-line-strong)}
+.v{display:inline-flex;align-items:center;gap:6px;font-weight:500}
+.rec{font-size:15px;font-weight:600;margin-right:8px}
+.actions{margin-left:auto;display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:4px;border:1px solid var(--u-line-strong);background:var(--u-surface);font-weight:500}
+.btn.sm{height:28px}
+.btn.primary{background:var(--u-accent);border-color:var(--u-accent);color:var(--u-ink-inverse)}
+.btn.primary kbd{background:transparent;color:inherit;border-color:currentColor}
+</style></head><body>
+<nav aria-label="Main"><span class="logo">Placet</span><a>Worklist</a><a>Policies</a><a>Insights</a><a>Audit log</a><span class="user">Demo nurse</span></nav>
+<header><div><h1><span class="mono">M-482913</span> · 57 F · MRI lumbar spine</h1><div class="meta">CPT <span class="mono">72148</span>, ICD-10 <span class="mono">M54.16</span>. <span class="urg">Expedited</span>. Policy: Lumbar spine MRI, version 3</div></div>
+<div class="clock" role="timer"><div class="mono">5h 12m left</div><div class="meta">Due today 17:40</div></div></header>
+<main><section class="docs" aria-label="Documents"><div class="tabs" role="tablist"><button role="tab" aria-selected="true">Progress note<span>Dec 28</span></button><button role="tab" aria-selected="false">PT summary<span>Dec 21</span></button></div>
+<article class="page"><p><b>Chief complaint.</b> Low back pain with left leg pain.</p>
+<p><b>History.</b> 57-year-old female with low back pain <mark class="met" aria-label="Evidence for criterion 1">for the past 9 weeks<sup>1</sup></mark>, <mark class="met" aria-label="Evidence for criterion 5">radiating down the left leg to the foot<sup>5</sup></mark>. Pain is worse with sitting and on waking. She has taken <mark class="att" aria-label="Evidence for criterion 3">naproxen since early October<sup>3</sup></mark> with partial relief. She <mark class="not" aria-label="Evidence for criterion 6">denies leg weakness<sup>6</sup></mark>. <mark class="not" aria-label="Evidence for criterion 7">Denies fever, history of cancer<sup>7</sup></mark>, or recent trauma. No bowel or bladder changes.</p>
+<p><b>Therapy.</b> She <mark class="met active" aria-label="Evidence for criterion 2">completed 7 weeks of physical therapy<sup>2</sup></mark> with <span class="sel">persistent symptoms and no change in sitting tolerance</span>. Home exercise continues three days a week.</p>
+<p><b>Examination.</b> Straight leg raise positive on the left at 45 degrees. Strength 5/5 in both lower extremities. Sensation reduced over the left lateral foot. Ankle reflex 1+ on the left, 2+ on the right.</p>
+<p><b>Plan.</b> Request MRI of the lumbar spine without contrast to evaluate for nerve root compression. Return visit after imaging.</p></article></section>
+<aside aria-label="Criteria"><ul role="tree"><li class="grp">All of these<span>4 of 5 met</span></li><li role="treeitem" class="leaf "><div class="r1"><kbd>1</kbd><span class="t">Low back pain with leg symptoms for 6 weeks or more</span><span class="pill met"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"/></svg>Met</span></div><div class="chips"><button class="chip "><span class="q">“for the past 9 weeks”</span><span class="src">Progress note</span></button></div></li><li role="treeitem" class="leaf focus"><div class="r1"><kbd>2</kbd><span class="t">Physical therapy or home exercise for 6 weeks or more</span><span class="pill met"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"/></svg>Met</span></div><div class="chips"><button class="chip "><span class="q">“completed 7 weeks of physical therapy”</span><span class="src">PT summary</span></button></div><div class="rule">Duration rule: 6 weeks or more. Found 7 weeks.<span><button class="btn sm">Mark not met</button></span></div></li><li role="treeitem" class="leaf "><div class="r1"><kbd>3</kbd><span class="t">Anti-inflammatory medication for 4 weeks or more</span><span class="pill ov"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 9.5l.5-2 5-5 1.5 1.5-5 5z"/></svg>Met (override)</span></div><div class="chips"><button class="chip mine"><span class="q">“naproxen since early October”</span><span class="src">Progress note</span></button></div><div class="note">Engine result: Not found. Reason: start date gives 11 weeks of use.</div></li><li role="treeitem" class="leaf "><div class="r1"><kbd>4</kbd><span class="t">No lumbar MRI in the past 12 months</span><span class="pill nf"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.2" stroke-dasharray="2.2 2.2"/></svg>Not found</span></div></li><li class="grp">Any one of these<span>met</span></li><li role="treeitem" class="leaf in"><div class="r1"><kbd>5</kbd><span class="t">Pain radiating in a nerve root pattern</span><span class="pill met"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"/></svg>Met</span></div><div class="chips"><button class="chip "><span class="q">“radiating down the left leg to the foot”</span><span class="src">Progress note</span></button></div></li><li role="treeitem" class="leaf in"><div class="r1"><kbd>6</kbd><span class="t">Motor weakness on examination</span><span class="pill not"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg>Not met</span></div><div class="chips"><button class="chip neg"><b>Negated:</b><span class="q">“denies leg weakness”</span><span class="src">Progress note</span></button></div></li><li role="treeitem" class="leaf in"><div class="r1"><kbd>7</kbd><span class="t">History of cancer, infection or recent trauma</span><span class="pill not"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg>Not met</span></div><div class="chips"><button class="chip neg"><b>Negated:</b><span class="q">“Denies fever, history of cancer”</span><span class="src">Progress note</span></button></div></li></ul></aside></main>
+<footer><div class="v nf rec"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.2" stroke-dasharray="2.2 2.2"/></svg>Needs review</div><span class="v met"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"/></svg>4 met</span><span class="v not"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg>2 not met</span><span class="v nf"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.2" stroke-dasharray="2.2 2.2"/></svg>1 not found</span>
+<div class="actions"><button class="btn">Request information <kbd>i</kbd></button><button class="btn">Route to physician <kbd>r</kbd></button><button class="btn primary">Approve request <kbd>a</kbd></button></div></footer>
+<div class="menu" role="menu" aria-label="Assign to criterion"><h2>Assign to criterion</h2><div role="menuitem" class=""><kbd>1</kbd>Leg symptoms for 6 weeks or more</div><div role="menuitem" class="on"><kbd>2</kbd>Therapy for 6 weeks or more</div><div role="menuitem" class=""><kbd>3</kbd>Medication for 4 weeks or more</div><div role="menuitem" class=""><kbd>4</kbd>No lumbar MRI in 12 months</div><div role="menuitem" class=""><kbd>5</kbd>Nerve root pain pattern</div><div role="menuitem" class=""><kbd>6</kbd>Motor weakness</div><div role="menuitem" class=""><kbd>7</kbd>Cancer, infection or trauma</div></div>
+</body></html>

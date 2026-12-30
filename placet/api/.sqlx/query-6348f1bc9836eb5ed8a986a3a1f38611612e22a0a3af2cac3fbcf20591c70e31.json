@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE policy_versions SET tree = $3, revision = revision + 1, updated_by = $4, updated_at = now()\n         WHERE policy_id = $1 AND state = 'draft' AND revision = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4",
+        "Jsonb",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6348f1bc9836eb5ed8a986a3a1f38611612e22a0a3af2cac3fbcf20591c70e31"
+}

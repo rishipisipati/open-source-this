@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id AS policy_id, p.name AS policy_name, dc.criterion_key,\n                  (array_agg(dc.criterion_text ORDER BY d.created_at DESC, d.id DESC))[1] AS \"criterion_text!\",\n                  COUNT(*) AS \"evaluated!\", COUNT(*) FILTER (WHERE dc.overridden) AS \"overridden!\"\n           FROM decision_criteria dc\n           JOIN decisions d ON d.id = dc.decision_id\n           JOIN policy_versions pv ON pv.id = d.policy_version_id\n           JOIN policies p ON p.id = pv.policy_id\n           WHERE d.created_at >= $1 AND d.created_at <= $2 AND d.action IN ('approve', 'deny')\n           GROUP BY p.id, p.name, dc.criterion_key\n           ORDER BY p.name, dc.criterion_key",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "policy_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "policy_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "criterion_key",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "criterion_text!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "evaluated!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "overridden!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "76257504e13707e999c8f53b7cd8d2ebb6860f86575153efdd36f28f4221aac0"
+}

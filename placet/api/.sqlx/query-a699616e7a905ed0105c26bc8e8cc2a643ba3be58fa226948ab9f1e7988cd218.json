@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE cases SET recommendation = $2, met_count = $3, not_met_count = $4, not_found_count = $5,\n                version = version + 1, updated_at = now(),\n                assignee_id = CASE WHEN decided_at IS NULL THEN COALESCE(assignee_id, $6) ELSE assignee_id END\n         WHERE id = $1 RETURNING version",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "version",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        {
+          "Custom": {
+            "name": "recommendation",
+            "kind": {
+              "Enum": [
+                "ready_to_approve",
+                "needs_physician_review",
+                "missing_information"
+              ]
+            }
+          }
+        },
+        "Int2",
+        "Int2",
+        "Int2",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a699616e7a905ed0105c26bc8e8cc2a643ba3be58fa226948ab9f1e7988cd218"
+}

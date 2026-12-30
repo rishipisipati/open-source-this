@@ -1,0 +1,227 @@
+/*
+  Placet design tokens (Tailwind 4). Spec: handoff/design/spec.md.
+  Theming: raw --u-* variables hold the values (light on :root, dark via prefers-color-scheme
+  unless data-theme="light", or forced with data-theme="dark"; see stores/theme.svelte.ts and
+  public/theme-init.js). The @theme tokens reference them, so utilities such as bg-surface /
+  text-ink / border-line follow the theme.
+  Fonts: npm i @fontsource-variable/atkinson-hyperlegible-next @fontsource-variable/atkinson-hyperlegible-mono
+  and import both in main.ts.
+  Status meaning: ok = Met, danger = Not met, warn = Not found, override = changed by a reviewer.
+  Contrast: text colors clear 4.5:1 on their surfaces in both themes.
+*/
+
+:root {
+  color-scheme: light;
+  --u-bg: #f2f3f1;
+  --u-surface: #fbfbfa;
+  --u-surface-2: #eaecea;
+  --u-surface-3: #dee1df;
+  --u-line: #d8dcd9;
+  --u-line-strong: #aab1ae;
+  --u-ink: #1a1f1e;
+  --u-ink-2: #414a48;
+  --u-ink-3: #57615f;
+  --u-ink-inverse: #ffffff;
+  --u-accent: #2c4a9e;
+  --u-accent-hover: #213a80;
+  --u-accent-soft: #e2e7f6;
+  --u-accent-ink: #1f3678;
+  --u-ok: #176b45;
+  --u-ok-soft: #dcefe3;
+  --u-warn: #875300;
+  --u-warn-soft: #f8ebcc;
+  --u-danger: #ae2e2a;
+  --u-danger-soft: #f8e0dd;
+  --u-override: #73408c;
+  --u-override-soft: #efe3f4;
+  --u-info-soft: #e3ebf1;
+  --u-paper: #ffffff;
+  --u-hl-met: #cbead7;
+  --u-hl-not: #f6d3cf;
+  --u-hl-attached: #e6d3ee;
+  --u-hl-active: #ffe27a;
+  --u-sla-ok: #414a48;
+  --u-sla-soon: #875300;
+  --u-sla-over: #ae2e2a;
+  --u-chart-1: #2c4a9e;
+  --u-chart-2: #b4530f;
+  --u-chart-3: #14746b;
+  --u-chart-4: #73408c;
+  --u-focus: #2c4a9e;
+  --u-grid: #e4e7e5;
+  --u-shadow-rgb: 24 32 30;
+  --u-ghost: rgb(44 74 158 / 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --u-bg: #101312;
+    --u-surface: #171b1a;
+    --u-surface-2: #1f2423;
+    --u-surface-3: #2a302f;
+    --u-line: #2c3332;
+    --u-line-strong: #4a5451;
+    --u-ink: #e7ebe9;
+    --u-ink-2: #b6beba;
+    --u-ink-3: #949e9a;
+    --u-ink-inverse: #101312;
+    --u-accent: #96adf0;
+    --u-accent-hover: #b3c4f5;
+    --u-accent-soft: #202a47;
+    --u-accent-ink: #c6d3fa;
+    --u-ok: #62c794;
+    --u-ok-soft: #12301f;
+    --u-warn: #e8b04d;
+    --u-warn-soft: #36290c;
+    --u-danger: #f08a82;
+    --u-danger-soft: #3a1b19;
+    --u-override: #cb9be0;
+    --u-override-soft: #2e1f37;
+    --u-info-soft: #182632;
+    --u-paper: #1b201f;
+    --u-hl-met: #1d4330;
+    --u-hl-not: #54241f;
+    --u-hl-attached: #43294f;
+    --u-hl-active: #6b5606;
+    --u-sla-ok: #b6beba;
+    --u-sla-soon: #e8b04d;
+    --u-sla-over: #f08a82;
+    --u-chart-1: #96adf0;
+    --u-chart-2: #eb9457;
+    --u-chart-3: #4fc4b6;
+    --u-chart-4: #cb9be0;
+    --u-focus: #b3c4f5;
+    --u-grid: #222827;
+    --u-shadow-rgb: 0 0 0;
+    --u-ghost: rgb(150 173 240 / 0.16);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --u-bg: #101312;
+  --u-surface: #171b1a;
+  --u-surface-2: #1f2423;
+  --u-surface-3: #2a302f;
+  --u-line: #2c3332;
+  --u-line-strong: #4a5451;
+  --u-ink: #e7ebe9;
+  --u-ink-2: #b6beba;
+  --u-ink-3: #949e9a;
+  --u-ink-inverse: #101312;
+  --u-accent: #96adf0;
+  --u-accent-hover: #b3c4f5;
+  --u-accent-soft: #202a47;
+  --u-accent-ink: #c6d3fa;
+  --u-ok: #62c794;
+  --u-ok-soft: #12301f;
+  --u-warn: #e8b04d;
+  --u-warn-soft: #36290c;
+  --u-danger: #f08a82;
+  --u-danger-soft: #3a1b19;
+  --u-override: #cb9be0;
+  --u-override-soft: #2e1f37;
+  --u-info-soft: #182632;
+  --u-paper: #1b201f;
+  --u-hl-met: #1d4330;
+  --u-hl-not: #54241f;
+  --u-hl-attached: #43294f;
+  --u-hl-active: #6b5606;
+  --u-sla-ok: #b6beba;
+  --u-sla-soon: #e8b04d;
+  --u-sla-over: #f08a82;
+  --u-chart-1: #96adf0;
+  --u-chart-2: #eb9457;
+  --u-chart-3: #4fc4b6;
+  --u-chart-4: #cb9be0;
+  --u-focus: #b3c4f5;
+  --u-grid: #222827;
+  --u-shadow-rgb: 0 0 0;
+  --u-ghost: rgb(150 173 240 / 0.16);
+}
+
+@theme inline {
+  --color-bg: var(--u-bg);
+  --color-surface: var(--u-surface);
+  --color-surface-2: var(--u-surface-2);
+  --color-surface-3: var(--u-surface-3);
+  --color-line: var(--u-line);
+  --color-line-strong: var(--u-line-strong);
+  --color-ink: var(--u-ink);
+  --color-ink-2: var(--u-ink-2);
+  --color-ink-3: var(--u-ink-3);
+  --color-ink-inverse: var(--u-ink-inverse);
+  --color-accent: var(--u-accent);
+  --color-accent-hover: var(--u-accent-hover);
+  --color-accent-soft: var(--u-accent-soft);
+  --color-accent-ink: var(--u-accent-ink);
+  --color-ok: var(--u-ok);
+  --color-ok-soft: var(--u-ok-soft);
+  --color-warn: var(--u-warn);
+  --color-warn-soft: var(--u-warn-soft);
+  --color-danger: var(--u-danger);
+  --color-danger-soft: var(--u-danger-soft);
+  --color-info-soft: var(--u-info-soft);
+  --color-override: var(--u-override);
+  --color-override-soft: var(--u-override-soft);
+  --color-paper: var(--u-paper);
+  --color-hl-met: var(--u-hl-met);
+  --color-hl-not: var(--u-hl-not);
+  --color-hl-attached: var(--u-hl-attached);
+  --color-hl-active: var(--u-hl-active);
+  --color-sla-ok: var(--u-sla-ok);
+  --color-sla-soon: var(--u-sla-soon);
+  --color-sla-over: var(--u-sla-over);
+  --color-chart-1: var(--u-chart-1);
+  --color-chart-2: var(--u-chart-2);
+  --color-chart-3: var(--u-chart-3);
+  --color-chart-4: var(--u-chart-4);
+  --color-focus: var(--u-focus);
+  --color-grid: var(--u-grid);
+  --color-ghost: var(--u-ghost);
+  --shadow-1: 0 1px 2px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-2: 0 4px 14px rgb(var(--u-shadow-rgb) / 0.12), 0 1px 3px rgb(var(--u-shadow-rgb) / 0.08);
+  --shadow-3: 0 16px 40px rgb(var(--u-shadow-rgb) / 0.22), 0 2px 6px rgb(var(--u-shadow-rgb) / 0.1);
+}
+
+@theme {
+  --font-sans: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --text-2xs: 0.6875rem;  /* 11 */
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;     /* 12 */
+  --text-xs--line-height: 1.0625rem;
+  --text-sm: 0.8125rem;   /* 13 base for dense UI */
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem; /* 15 */
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    /* 18 */
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.375rem;    /* 22 */
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;    /* 28 */
+  --text-2xl--line-height: 2.125rem;
+
+  --spacing: 0.25rem; /* 4px grid: p-2 = 8px */
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --ease-out-quick: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@layer base {
+  html { background: var(--u-bg); color: var(--u-ink); font-family: var(--font-sans); font-size: 16px; }
+  body { font-size: var(--text-sm); line-height: 1.25rem; -webkit-font-smoothing: antialiased; }
+  .num, [data-num] { font-family: var(--font-mono); font-variant-numeric: tabular-nums slashed-zero; }
+  :focus-visible { outline: 2px solid var(--u-focus); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+}

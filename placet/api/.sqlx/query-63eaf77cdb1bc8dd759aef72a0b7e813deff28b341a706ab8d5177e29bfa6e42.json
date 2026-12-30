@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT action AS \"action: DecisionAction\", COUNT(*) AS \"count!\"\n           FROM decisions WHERE created_at >= $1 AND created_at <= $2 GROUP BY action",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "action: DecisionAction",
+        "type_info": {
+          "Custom": {
+            "name": "decision_action",
+            "kind": {
+              "Enum": [
+                "approve",
+                "deny",
+                "route_to_physician",
+                "request_info"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "63eaf77cdb1bc8dd759aef72a0b7e813deff28b341a706ab8d5177e29bfa6e42"
+}

@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO case_evidence (case_id, criterion_key, document_id, start_u16, end_u16, quote, added_by, added_at)\n         SELECT * FROM UNNEST($1::int8[], $2::text[], $3::int8[], $4::int4[], $5::int4[], $6::text[], $7::int8[],\n                              $8::timestamptz[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray",
+        "Int8Array",
+        "Int4Array",
+        "Int4Array",
+        "TextArray",
+        "Int8Array",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9fe393f097af1392cba433ea0a904e023e3475807db65e90a222dc0062b8007c"
+}

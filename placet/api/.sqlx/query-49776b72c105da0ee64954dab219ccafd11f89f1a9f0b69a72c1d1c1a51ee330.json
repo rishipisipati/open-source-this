@@ -1,0 +1,155 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id, a.at, a.actor_id, u.name AS actor_name, a.actor_role AS \"actor_role: Role\",\n                  a.action AS \"action: AuditAction\", a.case_id, a.member_id, a.policy_id, a.criterion_key,\n                  a.summary, a.before, a.after, a.note\n           FROM audit_log a JOIN users u ON u.id = a.actor_id\n           WHERE ($1::audit_action IS NULL OR a.action = $1)\n             AND ($2::int8 IS NULL OR a.actor_id = $2)\n             AND ($3::text IS NULL OR a.member_id = $3)\n             AND ($4::int8 IS NULL OR a.case_id = $4)\n             AND ($5::timestamptz IS NULL OR a.at >= $5)\n             AND ($6::timestamptz IS NULL OR a.at < $6)\n             AND ($7::timestamptz IS NULL OR (a.at, a.id) < ($7, $8::int8))\n           ORDER BY a.at DESC, a.id DESC\n           LIMIT $9",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "actor_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "actor_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "actor_role: Role",
+        "type_info": {
+          "Custom": {
+            "name": "user_role",
+            "kind": {
+              "Enum": [
+                "nurse",
+                "physician",
+                "admin"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "action: AuditAction",
+        "type_info": {
+          "Custom": {
+            "name": "audit_action",
+            "kind": {
+              "Enum": [
+                "case_created",
+                "evidence_added",
+                "evidence_removed",
+                "override_set",
+                "override_cleared",
+                "approved",
+                "denied",
+                "routed_to_physician",
+                "info_requested",
+                "policy_published"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "case_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "member_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "policy_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "criterion_key",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "summary",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "before",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 12,
+        "name": "after",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 13,
+        "name": "note",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        {
+          "Custom": {
+            "name": "audit_action",
+            "kind": {
+              "Enum": [
+                "case_created",
+                "evidence_added",
+                "evidence_removed",
+                "override_set",
+                "override_cleared",
+                "approved",
+                "denied",
+                "routed_to_physician",
+                "info_requested",
+                "policy_published"
+              ]
+            }
+          }
+        },
+        "Int8",
+        "Text",
+        "Int8",
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "49776b72c105da0ee64954dab219ccafd11f89f1a9f0b69a72c1d1c1a51ee330"
+}

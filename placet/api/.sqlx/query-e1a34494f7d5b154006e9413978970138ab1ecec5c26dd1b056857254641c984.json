@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO case_overrides (case_id, criterion_key, status, reason, set_by, set_at)\n         SELECT * FROM UNNEST($1::int8[], $2::text[], $3::criterion_status[], $4::text[], $5::int8[], $6::timestamptz[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray",
+        {
+          "Custom": {
+            "name": "criterion_status[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "criterion_status",
+                  "kind": {
+                    "Enum": [
+                      "met",
+                      "not_met",
+                      "not_found"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "TextArray",
+        "Int8Array",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e1a34494f7d5b154006e9413978970138ab1ecec5c26dd1b056857254641c984"
+}

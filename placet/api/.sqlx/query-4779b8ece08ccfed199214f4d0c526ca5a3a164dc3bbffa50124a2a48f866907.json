@@ -1,0 +1,116 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.id, v.policy_id, v.version, v.state AS \"state: PolicyState\", v.revision, v.tree AS \"tree: Json<Tree>\",\n                  v.updated_at, v.updated_by, u.name AS updated_by_name, u.role AS \"updated_by_role: Role\", v.published_at\n           FROM policy_versions v JOIN users u ON u.id = v.updated_by\n           WHERE v.policy_id = $1 AND v.state = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "policy_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "state: PolicyState",
+        "type_info": {
+          "Custom": {
+            "name": "policy_version_state",
+            "kind": {
+              "Enum": [
+                "draft",
+                "published",
+                "superseded"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "revision",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "tree: Json<Tree>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "updated_by",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_by_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "updated_by_role: Role",
+        "type_info": {
+          "Custom": {
+            "name": "user_role",
+            "kind": {
+              "Enum": [
+                "nurse",
+                "physician",
+                "admin"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "published_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        {
+          "Custom": {
+            "name": "policy_version_state",
+            "kind": {
+              "Enum": [
+                "draft",
+                "published",
+                "superseded"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "4779b8ece08ccfed199214f4d0c526ca5a3a164dc3bbffa50124a2a48f866907"
+}

@@ -1,0 +1,200 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.member_id, c.member_age, c.member_sex AS \"member_sex: Sex\", c.service_name,\n                  c.cpt_codes, c.icd10_codes, c.urgency AS \"urgency: Urgency\", c.status AS \"status: CaseStatus\",\n                  c.recommendation AS \"recommendation: Recommendation\", c.policy_id, p.name AS policy_name,\n                  c.received_at, c.due_at, c.decided_at,\n                  u.id AS \"assignee_id?\", u.name AS \"assignee_name?\", u.role AS \"assignee_role?: Role\"\n           FROM cases c\n           JOIN policies p ON p.id = c.policy_id\n           LEFT JOIN users u ON u.id = c.assignee_id\n           WHERE (CASE WHEN $1::text = 'decided' THEN c.decided_at IS NOT NULL ELSE c.status::text = $1 END)\n             AND ($2::urgency IS NULL OR c.urgency = $2)\n             AND ($3::int8 IS NULL OR c.policy_id = $3)\n             AND ($4::int8 IS NULL OR c.assignee_id = $4)\n             AND ($5::text IS NULL OR (c.decided_at IS NULL AND CASE $5\n                    WHEN 'overdue' THEN c.due_at <= $6\n                    WHEN 'due_soon' THEN c.due_at > $6 AND (c.due_at - $6) * 4 < (c.due_at - c.received_at)\n                    ELSE (c.due_at - $6) * 4 >= (c.due_at - c.received_at) END))\n             AND ($7::text IS NULL OR c.member_id LIKE $7)\n             AND ($8::text IS NULL OR (c.cpt_codes || c.icd10_codes) @> ARRAY[$8::text])\n           ORDER BY CASE WHEN $9 = 'due_at' THEN c.due_at END ASC,\n                    CASE WHEN $9 = '-due_at' THEN c.due_at END DESC,\n                    CASE WHEN $9 = 'received_at' THEN c.received_at END ASC,\n                    CASE WHEN $9 = '-received_at' THEN c.received_at END DESC,\n                    c.id ASC\n           LIMIT $10 OFFSET $11",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "member_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "member_age",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "member_sex: Sex",
+        "type_info": {
+          "Custom": {
+            "name": "member_sex",
+            "kind": {
+              "Enum": [
+                "F",
+                "M",
+                "U"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "service_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "cpt_codes",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 6,
+        "name": "icd10_codes",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 7,
+        "name": "urgency: Urgency",
+        "type_info": {
+          "Custom": {
+            "name": "urgency",
+            "kind": {
+              "Enum": [
+                "standard",
+                "expedited"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "status: CaseStatus",
+        "type_info": {
+          "Custom": {
+            "name": "case_status",
+            "kind": {
+              "Enum": [
+                "open",
+                "with_physician",
+                "waiting_on_info",
+                "approved",
+                "denied"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "recommendation: Recommendation",
+        "type_info": {
+          "Custom": {
+            "name": "recommendation",
+            "kind": {
+              "Enum": [
+                "ready_to_approve",
+                "needs_physician_review",
+                "missing_information"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "policy_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "policy_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "received_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 13,
+        "name": "due_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 14,
+        "name": "decided_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 15,
+        "name": "assignee_id?",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 16,
+        "name": "assignee_name?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 17,
+        "name": "assignee_role?: Role",
+        "type_info": {
+          "Custom": {
+            "name": "user_role",
+            "kind": {
+              "Enum": [
+                "nurse",
+                "physician",
+                "admin"
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        {
+          "Custom": {
+            "name": "urgency",
+            "kind": {
+              "Enum": [
+                "standard",
+                "expedited"
+              ]
+            }
+          }
+        },
+        "Int8",
+        "Int8",
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "16c0c8bbc0c43d627b649d321848a5384493ef3408c0443b3611431266a3f444"
+}

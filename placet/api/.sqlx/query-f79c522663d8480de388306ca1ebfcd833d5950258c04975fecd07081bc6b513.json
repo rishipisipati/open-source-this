@@ -1,0 +1,55 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO decision_criteria (decision_id, criterion_key, criterion_text, engine_status, final_status, overridden)\n         SELECT * FROM UNNEST($1::int8[], $2::text[], $3::text[], $4::criterion_status[], $5::criterion_status[], $6::bool[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "TextArray",
+        "TextArray",
+        {
+          "Custom": {
+            "name": "criterion_status[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "criterion_status",
+                  "kind": {
+                    "Enum": [
+                      "met",
+                      "not_met",
+                      "not_found"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "criterion_status[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "criterion_status",
+                  "kind": {
+                    "Enum": [
+                      "met",
+                      "not_met",
+                      "not_found"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "BoolArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f79c522663d8480de388306ca1ebfcd833d5950258c04975fecd07081bc6b513"
+}

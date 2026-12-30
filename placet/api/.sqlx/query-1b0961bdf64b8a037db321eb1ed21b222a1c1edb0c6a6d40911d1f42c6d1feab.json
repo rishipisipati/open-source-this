@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO case_overrides (case_id, criterion_key, status, reason, set_by) VALUES ($1, $2, $3, $4, $5)\n         ON CONFLICT (case_id, criterion_key)\n         DO UPDATE SET status = EXCLUDED.status, reason = EXCLUDED.reason, set_by = EXCLUDED.set_by, set_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        {
+          "Custom": {
+            "name": "criterion_status",
+            "kind": {
+              "Enum": [
+                "met",
+                "not_met",
+                "not_found"
+              ]
+            }
+          }
+        },
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1b0961bdf64b8a037db321eb1ed21b222a1c1edb0c6a6d40911d1f42c6d1feab"
+}

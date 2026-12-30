@@ -1,0 +1,56 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COUNT(*) FILTER (WHERE c.status = 'open') AS \"open!\",\n                  COUNT(*) FILTER (WHERE c.status = 'with_physician') AS \"with_physician!\",\n                  COUNT(*) FILTER (WHERE c.status = 'waiting_on_info') AS \"waiting_on_info!\",\n                  COUNT(*) FILTER (WHERE c.decided_at IS NOT NULL) AS \"decided!\"\n           FROM cases c\n           WHERE ($1::urgency IS NULL OR c.urgency = $1)\n             AND ($2::int8 IS NULL OR c.policy_id = $2)\n             AND ($3::int8 IS NULL OR c.assignee_id = $3)\n             AND ($4::text IS NULL OR (c.decided_at IS NULL AND CASE $4\n                    WHEN 'overdue' THEN c.due_at <= $5\n                    WHEN 'due_soon' THEN c.due_at > $5 AND (c.due_at - $5) * 4 < (c.due_at - c.received_at)\n                    ELSE (c.due_at - $5) * 4 >= (c.due_at - c.received_at) END))\n             AND ($6::text IS NULL OR c.member_id LIKE $6)\n             AND ($7::text IS NULL OR (c.cpt_codes || c.icd10_codes) @> ARRAY[$7::text])",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "open!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "with_physician!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "waiting_on_info!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "decided!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        {
+          "Custom": {
+            "name": "urgency",
+            "kind": {
+              "Enum": [
+                "standard",
+                "expedited"
+              ]
+            }
+          }
+        },
+        "Int8",
+        "Int8",
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "c317ac329eb22866bb8001fc16d59525c94efbcf9cb2b23da99000f75eda5506"
+}

@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO cases (member_id, member_age, member_sex, urgency, cpt_codes, icd10_codes, service_name,\n                            provider_name, policy_id, policy_version_id, received_at, due_at, recommendation,\n                            initial_recommendation, met_count, not_met_count, not_found_count, assignee_id, created_by)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, $14, $15, $16, $17, $17)\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int2",
+        {
+          "Custom": {
+            "name": "member_sex",
+            "kind": {
+              "Enum": [
+                "F",
+                "M",
+                "U"
+              ]
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "urgency",
+            "kind": {
+              "Enum": [
+                "standard",
+                "expedited"
+              ]
+            }
+          }
+        },
+        "TextArray",
+        "TextArray",
+        "Text",
+        "Text",
+        "Int8",
+        "Int8",
+        "Timestamptz",
+        "Timestamptz",
+        {
+          "Custom": {
+            "name": "recommendation",
+            "kind": {
+              "Enum": [
+                "ready_to_approve",
+                "needs_physician_review",
+                "missing_information"
+              ]
+            }
+          }
+        },
+        "Int2",
+        "Int2",
+        "Int2",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "26b333b3e3eeabb49c9a1c596816f1313be55c3956e565afb25e674966949fd1"
+}

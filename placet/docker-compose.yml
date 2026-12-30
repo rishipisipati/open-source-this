@@ -1,0 +1,65 @@
+# Placet local stack: Postgres 16 + Rust API + nginx web (http://localhost:8080).
+# cp .env.example .env   then   docker compose up --build
+name: placet
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: placet
+      POSTGRES_USER: placet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - placet_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U placet -d placet"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: ./api
+    environment:
+      DATABASE_URL: postgres://placet:${POSTGRES_PASSWORD}@db:5432/placet
+      PLACET_BIND: 0.0.0.0:8080
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      PLACET_TRUSTED_PROXY_HOPS: "1"
+      SEED_DEMO: ${SEED_DEMO:-true}
+      DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-admin@placet.dev}
+      # also the password of the seeded nurse@placet.dev and physician@placet.dev demo users
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?set DEMO_ADMIN_PASSWORD in .env}
+      DEMO_ADMIN_NAME: ${DEMO_ADMIN_NAME:-Demo Admin}
+      RUST_LOG: ${RUST_LOG:-info,tower_http=info,sqlx=warn}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/placet-api", "healthcheck"]
+      interval: 10s
+      timeout: 4s
+      start_period: 20s
+      retries: 5
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  placet_pgdata:

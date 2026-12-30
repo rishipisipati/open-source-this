@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE cases SET status = $2,\n                decided_at = CASE WHEN $2 IN ('approved'::case_status, 'denied'::case_status) THEN now() ELSE NULL END,\n                assignee_id = CASE WHEN $3 THEN NULL ELSE COALESCE(assignee_id, $4) END,\n                version = version + 1, updated_at = now()\n         WHERE id = $1 RETURNING version",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "version",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        {
+          "Custom": {
+            "name": "case_status",
+            "kind": {
+              "Enum": [
+                "open",
+                "with_physician",
+                "waiting_on_info",
+                "approved",
+                "denied"
+              ]
+            }
+          }
+        },
+        "Bool",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b82b92a098693cfcba2fcf37f472aaea0679028ec3cd444845b4a01cc9bc3a71"
+}

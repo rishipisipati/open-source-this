@@ -1,0 +1,98 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO decisions (case_id, action, note, rationale, unmet_criterion_keys, actor_id, actor_role,\n                                policy_version_id, recommendation, created_at)\n         SELECT u.cid, u.act, u.note, u.rat, string_to_array(u.unmet, ','), u.by, u.role, u.ver, u.rec, u.at\n         FROM UNNEST($1::int8[], $2::decision_action[], $3::text[], $4::text[], $5::text[], $6::int8[],\n                     $7::user_role[], $8::int8[], $9::recommendation[], $10::timestamptz[])\n              AS u(cid, act, note, rat, unmet, by, role, ver, rec, at)\n         RETURNING id, case_id, created_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "case_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        {
+          "Custom": {
+            "name": "decision_action[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "decision_action",
+                  "kind": {
+                    "Enum": [
+                      "approve",
+                      "deny",
+                      "route_to_physician",
+                      "request_info"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int8Array",
+        {
+          "Custom": {
+            "name": "user_role[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "user_role",
+                  "kind": {
+                    "Enum": [
+                      "nurse",
+                      "physician",
+                      "admin"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "Int8Array",
+        {
+          "Custom": {
+            "name": "recommendation[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "recommendation",
+                  "kind": {
+                    "Enum": [
+                      "ready_to_approve",
+                      "needs_physician_review",
+                      "missing_information"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3b9d21f91c6b97326cc356de4c2a426e89a8e212dbbbada3a2d36aaea6dd03a0"
+}

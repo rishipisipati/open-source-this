@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sessions\n           SET last_seen_at = now(),\n               expires_at = LEAST(now() + make_interval(hours => $2), created_at + interval '7 days')\n           WHERE token_hash = $1\n           RETURNING EXTRACT(EPOCH FROM (expires_at - now()))::int8 AS \"secs!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "secs!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a06b45dd59a6a1e0fbfc6348ff4c529715bf46f9517248ef42498220234b4799"
+}

@@ -1,0 +1,140 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO cases (member_id, member_age, member_sex, urgency, status, cpt_codes, icd10_codes, service_name,\n                              provider_name, policy_id, policy_version_id, received_at, due_at, recommendation,\n                              initial_recommendation, met_count, not_met_count, not_found_count, assignee_id, version,\n                              decided_at, created_by, created_at, updated_at)\n           SELECT u.m, u.age, u.sex, u.urg, u.st, string_to_array(u.cpt, ','), string_to_array(u.icd, ','), u.svc,\n                  u.prov, u.pid, u.vid, u.recv, u.due, u.rec, u.init, u.met, u.nm, u.nf, u.asg, u.ver, u.dec, u.cby,\n                  u.recv, COALESCE(u.dec, u.recv)\n           FROM UNNEST($1::text[], $2::int2[], $3::member_sex[], $4::urgency[], $5::case_status[], $6::text[],\n                       $7::text[], $8::text[], $9::text[], $10::int8[], $11::int8[], $12::timestamptz[],\n                       $13::timestamptz[], $14::recommendation[], $15::recommendation[], $16::int2[], $17::int2[],\n                       $18::int2[], $19::int8[], $20::int4[], $21::timestamptz[], $22::int8[])\n                AS u(m, age, sex, urg, st, cpt, icd, svc, prov, pid, vid, recv, due, rec, init, met, nm, nf, asg, ver,\n                     dec, cby)\n           RETURNING id, member_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "member_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int2Array",
+        {
+          "Custom": {
+            "name": "member_sex[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "member_sex",
+                  "kind": {
+                    "Enum": [
+                      "F",
+                      "M",
+                      "U"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "urgency[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "urgency",
+                  "kind": {
+                    "Enum": [
+                      "standard",
+                      "expedited"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "case_status[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "case_status",
+                  "kind": {
+                    "Enum": [
+                      "open",
+                      "with_physician",
+                      "waiting_on_info",
+                      "approved",
+                      "denied"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int8Array",
+        "Int8Array",
+        "TimestamptzArray",
+        "TimestamptzArray",
+        {
+          "Custom": {
+            "name": "recommendation[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "recommendation",
+                  "kind": {
+                    "Enum": [
+                      "ready_to_approve",
+                      "needs_physician_review",
+                      "missing_information"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "recommendation[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "recommendation",
+                  "kind": {
+                    "Enum": [
+                      "ready_to_approve",
+                      "needs_physician_review",
+                      "missing_information"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "Int2Array",
+        "Int2Array",
+        "Int2Array",
+        "Int8Array",
+        "Int4Array",
+        "TimestamptzArray",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "209d1aad09b6ffb0268c93fe19e86bce270bc1d8c11c7b3df7d23f6c32b15e65"
+}

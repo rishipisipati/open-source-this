@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO policy_versions (policy_id, version, state, tree, revision, updated_by)\n         SELECT $1, (SELECT MAX(version) + 1 FROM policy_versions WHERE policy_id = $1), 'draft', tree, 1, $2\n         FROM policy_versions WHERE policy_id = $1 AND state = 'published'\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4751f74ed0a452941f24238a545f11ffdccddc67e7f349f25d2006ac1afa441c"
+}

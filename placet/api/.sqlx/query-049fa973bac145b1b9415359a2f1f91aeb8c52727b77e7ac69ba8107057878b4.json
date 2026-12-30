@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO audit_log (at, actor_id, actor_role, action, case_id, member_id, policy_id, criterion_key,\n                                summary, before, after, note)\n         SELECT COALESCE(u.at, now()), u.actor, u.role, u.action, u.case_id, u.member, u.policy, u.key, u.summary,\n                u.before::jsonb, u.after::jsonb, u.note\n         FROM UNNEST($1::timestamptz[], $2::int8[], $3::user_role[], $4::audit_action[], $5::int8[], $6::text[],\n                     $7::int8[], $8::text[], $9::text[], $10::text[], $11::text[], $12::text[])\n              AS u(at, actor, role, action, case_id, member, policy, key, summary, before, after, note)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TimestamptzArray",
+        "Int8Array",
+        {
+          "Custom": {
+            "name": "user_role[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "user_role",
+                  "kind": {
+                    "Enum": [
+                      "nurse",
+                      "physician",
+                      "admin"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "audit_action[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "audit_action",
+                  "kind": {
+                    "Enum": [
+                      "case_created",
+                      "evidence_added",
+                      "evidence_removed",
+                      "override_set",
+                      "override_cleared",
+                      "approved",
+                      "denied",
+                      "routed_to_physician",
+                      "info_requested",
+                      "policy_published"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "Int8Array",
+        "TextArray",
+        "Int8Array",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "049fa973bac145b1b9415359a2f1f91aeb8c52727b77e7ac69ba8107057878b4"
+}

@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO policies (slug, name, cpt_prefixes, created_at)\n         SELECT u.slug, u.name, string_to_array(u.prefixes, ','), $4\n         FROM UNNEST($1::text[], $2::text[], $3::text[]) AS u(slug, name, prefixes)\n         RETURNING id, slug",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "bd5d06e345150e45261f0f629236b157d29854618e022baa88df6ffcb38dfa49"
+}

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COUNT(*) FILTER (WHERE initial_recommendation = 'ready_to_approve') AS \"ready!\", COUNT(*) AS \"total!\"\n           FROM cases WHERE received_at >= $1 AND received_at <= $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ready!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "total!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "175054a9f9e39bbf1cca65e7c57443b58ffbc4cd613c298e5a95b64e45190939"
+}

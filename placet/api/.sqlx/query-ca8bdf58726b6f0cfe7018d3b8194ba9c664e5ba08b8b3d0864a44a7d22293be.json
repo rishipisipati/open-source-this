@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM policy_versions WHERE policy_id = $1 AND state = 'draft'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ca8bdf58726b6f0cfe7018d3b8194ba9c664e5ba08b8b3d0864a44a7d22293be"
+}
