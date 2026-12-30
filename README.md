@@ -53,6 +53,7 @@ Each project comes out of one automated run.
 | [**Heisen**](heisen/) | Flaky-test detection for CI | A test is only called flaky when it passed and failed on the same commit, and you can see both runs. Quarantines have an owner and expire (after 14 days by default). |
 | [**Fogline**](fogline/) | Dota 2 match analysis and live-game companions | Runs on your own machine and records your games through Dota's official game state feed. A review timeline you can scrub second by second, where every flagged moment shows its numbers, and trends that compare you with your own past games instead of a global average. |
 | [**Stile**](stile/) | Step-based math tutoring with a live teacher view | Every algebra line a student types is checked for equivalence, so any valid path counts, and wrong lines get a message about the specific mistake. Mastery bars open the knowledge-tracing math behind them, and a simulated classroom drives the live view. |
+| [**Tells**](tells/) | Personal data exports from social and messaging apps | Drop in your Facebook, Instagram, Messenger and WhatsApp exports and see your own habits: who you text first, who drifted, and the platform's interest guesses next to what you actually liked. Everything runs in the browser in a Rust/WASM worker; the page can't make network requests, and tests check that a wipe leaves nothing behind. |
 
 Every web project starts the same way (the VR projects are [below](#vr)):
 
@@ -72,7 +73,6 @@ Same experiment, different medium: can an LLM build a VR game that's actually fu
 | [**Breakpoint VR**](breakpoint-vr/) | A first-person boss rush built on posture duels. Deflect on the chime, physically duck red sweeps and sidestep thrusts, then break the boss's guard for a deathblow. | Unity 6, URP, OpenXR, Input System | Quest (standalone or Link), or mouse and keyboard |
 | [**Fieldhouse VR**](fieldhouse-vr/) | Sports training with two skills: swinging a bat and shooting a basketball. Every rep is measured (exit velocity, timing in ms, entry angle, depth) and the coach gives you one fix. Simulated players over a lossy network join you for a Home Run Derby or Around the World. | Unity 6, URP, OpenXR, Input System | Quest (standalone or Link), or mouse and keyboard |
 | [**Gatecrash**](gatecrash/) | The adaptive quiz on a motorcycle, played first person in a headset, with the question on the dashboard. | Svelte, Three.js, WebXR | Quest Browser (`npm run dev:vr`), or any browser |
-| [**Tells**](tells/) | Personal data exports from social and messaging apps | Drop in your Facebook, Instagram, Messenger and WhatsApp exports and see your own habits: who you text first, who drifted, and the platform's interest guesses next to what you actually liked. Everything runs in the browser in a Rust/WASM worker; the page can't make network requests, and tests check that a wipe leaves nothing behind. |
 
 The Unity projects work differently from the web apps:
 
